@@ -1,0 +1,382 @@
+using System.Collections.Concurrent;
+using System.Diagnostics;
+using System.Text.Json;
+using Kakiwari.Language;
+using Kakiwari.Render;
+using Kakiwari.Syntax;
+using StreamJsonRpc;
+
+namespace Kakiwari.Lsp;
+
+/// <summary>
+/// The language server. Each change recompiles the document from the previous compilation, so only the
+/// slides whose text changed are laid out again; the preview is sent only the SVG of slides that changed.
+/// </summary>
+public sealed class Server(JsonRpc rpc)
+{
+    private sealed class Document
+    {
+        public required string Uri { get; init; }
+        public required string Path { get; init; }
+        public int Version { get; set; }
+        public Compilation? Compilation { get; set; }
+        /// <summary>The SVG last sent for each slide, so an unchanged slide is not sent again.</summary>
+        public List<string> Sent { get; } = [];
+    }
+
+    /// <summary>A server listening on a pair of streams (stdio in the real thing, a pipe in the tests).</summary>
+    public static JsonRpc Listen(Stream output, Stream input)
+    {
+        var handler = new HeaderDelimitedMessageHandler(output, input, Formatter());
+        var rpc = new JsonRpc(handler);
+        rpc.AddLocalRpcTarget(new Server(rpc), new JsonRpcTargetOptions { UseSingleObjectParameterDeserialization = true });
+        rpc.StartListening();
+        return rpc;
+    }
+
+    public static SystemTextJsonFormatter Formatter()
+    {
+        var formatter = new SystemTextJsonFormatter();
+        formatter.JsonSerializerOptions.PropertyNamingPolicy = JsonNamingPolicy.CamelCase;
+        formatter.JsonSerializerOptions.DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull;
+        return formatter;
+    }
+
+    private readonly ConcurrentDictionary<string, Document> _documents = new();
+    private readonly SemaphoreSlim _gate = new(1, 1);
+
+    // ---- lifecycle --------------------------------------------------------------------------------
+
+    [JsonRpcMethod("initialize")]
+    public object Initialize(JsonElement _) => new
+    {
+        capabilities = new
+        {
+            textDocumentSync = new { openClose = true, change = 1 /* full */, save = true },
+            completionProvider = new { triggerCharacters = new[] { " " } },
+            hoverProvider = true,
+            documentSymbolProvider = true,
+        },
+        serverInfo = new { name = "kakiwari-lsp", version = "0.1" },
+    };
+
+    [JsonRpcMethod("initialized")]
+    public void Initialized(JsonElement _) { }
+
+    [JsonRpcMethod("shutdown")]
+    public object? Shutdown() => null;
+
+    [JsonRpcMethod("exit")]
+    public void Exit() => Environment.Exit(0);
+
+    // ---- documents --------------------------------------------------------------------------------
+
+    [JsonRpcMethod("textDocument/didOpen")]
+    public Task DidOpen(JsonElement p)
+    {
+        var item = p.GetProperty("textDocument");
+        var uri = item.GetProperty("uri").GetString()!;
+        var doc = new Document { Uri = uri, Path = PathOf(uri), Version = item.GetProperty("version").GetInt32() };
+        _documents[uri] = doc;
+        return Update(doc, item.GetProperty("text").GetString()!);
+    }
+
+    [JsonRpcMethod("textDocument/didChange")]
+    public Task DidChange(JsonElement p)
+    {
+        var id = p.GetProperty("textDocument");
+        if (!_documents.TryGetValue(id.GetProperty("uri").GetString()!, out var doc)) return Task.CompletedTask;
+        doc.Version = id.GetProperty("version").GetInt32();
+        var changes = p.GetProperty("contentChanges");
+        var text = changes[changes.GetArrayLength() - 1].GetProperty("text").GetString()!;
+        return Update(doc, text);
+    }
+
+    [JsonRpcMethod("textDocument/didSave")]
+    public void DidSave(JsonElement _) { }
+
+    [JsonRpcMethod("textDocument/didClose")]
+    public Task DidClose(JsonElement p)
+    {
+        var uri = p.GetProperty("textDocument").GetProperty("uri").GetString()!;
+        _documents.TryRemove(uri, out _);
+        return rpc.NotifyWithParameterObjectAsync("textDocument/publishDiagnostics", new { uri, diagnostics = Array.Empty<object>() });
+    }
+
+    /// <summary>The client asks for every slide again (a preview panel just opened).</summary>
+    [JsonRpcMethod("kakiwari/refreshPreview")]
+    public Task RefreshPreview(JsonElement p)
+    {
+        if (!_documents.TryGetValue(p.GetProperty("uri").GetString()!, out var doc) || doc.Compilation is null) return Task.CompletedTask;
+        doc.Sent.Clear();
+        return SendPreview(doc, doc.Compilation, 0, 0);
+    }
+
+    [JsonRpcMethod("kakiwari/story")]
+    public string Story(JsonElement p) =>
+        _documents.TryGetValue(p.GetProperty("uri").GetString()!, out var doc) && doc.Compilation is { } c ? Report.Story(c) : "";
+
+    private async Task Update(Document doc, string text)
+    {
+        await _gate.WaitAsync();
+        try
+        {
+            var watch = Stopwatch.StartNew();
+            var compilation = Compilation.Create(text, doc.Path, doc.Compilation);
+            doc.Compilation = compilation;
+            var ms = watch.Elapsed.TotalMilliseconds;
+
+            var source = compilation.Tree.Text;
+            var diagnostics = compilation.Diagnostics.Select(d => new
+            {
+                range = Range(source, d.Span),
+                severity = d.Severity switch { Severity.Error => 1, Severity.Warning => 2, _ => 3 },
+                code = d.Code,
+                source = "kakiwari",
+                message = d.Hint is null ? d.Message : $"{d.Message}\n→ {d.Hint}",
+            }).ToArray();
+            await rpc.NotifyWithParameterObjectAsync("textDocument/publishDiagnostics",
+                new { uri = doc.Uri, version = doc.Version, diagnostics });
+            await SendPreview(doc, compilation, compilation.LaidOut, ms);
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    private Task SendPreview(Document doc, Compilation compilation, int laidOut, double ms)
+    {
+        var source = compilation.Tree.Text;
+        var slides = new List<object>();
+        for (var i = 0; i < compilation.Slides.Count; i++)
+        {
+            var layout = compilation.Slides[i];
+            var slide = compilation.Deck.Slides[i];
+            var svg = SvgRenderer.Render(layout, compilation.Fonts);
+            var changed = i >= doc.Sent.Count || doc.Sent[i] != svg;
+            if (i < doc.Sent.Count) doc.Sent[i] = svg; else doc.Sent.Add(svg);
+
+            var span = slide.Node.Span;
+            slides.Add(new
+            {
+                index = i,
+                kind = slide.Kind.Name,
+                svg = changed ? svg : null,
+                startLine = source.GetLinePosition(span.Start).Line,
+                endLine = source.GetLinePosition(span.End).Line,
+                errors = layout.Diagnostics.Count(d => d.Severity == Severity.Error),
+                warnings = layout.Diagnostics.Count(d => d.Severity == Severity.Warning),
+            });
+        }
+        if (doc.Sent.Count > compilation.Slides.Count) doc.Sent.RemoveRange(compilation.Slides.Count, doc.Sent.Count - compilation.Slides.Count);
+
+        return rpc.NotifyWithParameterObjectAsync("kakiwari/preview", new
+        {
+            uri = doc.Uri,
+            version = doc.Version,
+            slides,
+            laidOut,
+            ms = Math.Round(ms, 1),
+            title = compilation.Deck.Title,
+        });
+    }
+
+    // ---- language features ----------------------------------------------------------------------
+
+    [JsonRpcMethod("textDocument/completion")]
+    public object Completion(JsonElement p)
+    {
+        if (Locate(p) is not var (doc, position) || doc.Compilation is null) return Array.Empty<object>();
+        var text = doc.Compilation.Tree.Text;
+        var lp = text.GetLinePosition(position);
+        var lineText = text.Text[text.LineStart(lp.Line)..position];
+        var indent = lineText.Length - lineText.TrimStart().Length;
+        var words = lineText.TrimStart().Split(' ');
+        var typingFirstWord = words.Length == 1;
+
+        IEnumerable<(string Label, string Doc)> items = [];
+        if (indent == 0)
+        {
+            if (typingFirstWord) items = Spec.TopLevel.Select(k => (k.Key, k.Value));
+            else if (words[0] == "slide" && words.Length == 2) items = Spec.Kinds.Select(k => (k.Name, k.Doc));
+        }
+        else if (Header(text, lp.Line) is var (headerWord, headerValue, headerIndentDepth) && headerIndentDepth == 1)
+        {
+            if (typingFirstWord)
+            {
+                items = headerWord switch
+                {
+                    "deck" => Spec.DeckFields.Select(f => (f.Name, f.Doc)),
+                    "section" => Spec.SectionFields.Select(f => (f.Name, f.Doc)),
+                    "slide" when Spec.Kind(headerValue) is { } kind =>
+                        Spec.FieldsOf(kind).Select(f => (f.Name, f.Doc))
+                            .Concat(kind.Item is null ? [] : [(kind.Item, kind.ItemDoc ?? "")]),
+                    _ => [],
+                };
+            }
+            else if (words.Length == 2)
+            {
+                items = words[0] switch
+                {
+                    "look" => Spec.Looks.Select(l => (l, "A look.")),
+                    "tone" => Spec.Tones.Select(t => (t, "A tone.")),
+                    _ => [],
+                };
+            }
+        }
+
+        return items.Select(i => new
+        {
+            label = i.Label,
+            kind = 14, // keyword
+            documentation = new { kind = "markdown", value = i.Doc },
+        }).ToArray();
+    }
+
+    [JsonRpcMethod("textDocument/hover")]
+    public object? Hover(JsonElement p)
+    {
+        if (Locate(p) is not var (doc, position) || doc.Compilation is null) return null;
+        var tree = doc.Compilation.Tree;
+        var token = tree.Root.DescendantTokens().FirstOrDefault(t => t.Span.Contains(position) || t.Span.End == position);
+        if (token is null) return null;
+
+        string? markdown = null;
+        if (token.Kind == SyntaxKind.KeywordToken)
+        {
+            var depth = Depth(token.Parent);
+            markdown = depth == 0
+                ? Spec.TopLevel.GetValueOrDefault(token.Text)
+                : AllFields().FirstOrDefault(f => f.Name == token.Text)?.Doc
+                  ?? Spec.Kinds.FirstOrDefault(k => k.Item == token.Text)?.ItemDoc;
+        }
+        else if (token.Kind == SyntaxKind.ValueToken && token.Parent.TokenOf(SyntaxKind.KeywordToken)?.Text == "slide")
+        {
+            var kind = Spec.Kind(token.Text.Split(' ')[0]);
+            if (kind is not null) markdown = $"**{kind.Name}** — {kind.Doc}\n\n```kakiwari\n{kind.Example}\n```";
+        }
+
+        return markdown is null ? null : new { contents = new { kind = "markdown", value = markdown }, range = Range(tree.Text, token.Span) };
+    }
+
+    /// <summary>The outline is the story: sections, and under each the slides with their points.</summary>
+    [JsonRpcMethod("textDocument/documentSymbol")]
+    public object DocumentSymbol(JsonElement p)
+    {
+        var uri = p.GetProperty("textDocument").GetProperty("uri").GetString()!;
+        if (!_documents.TryGetValue(uri, out var doc) || doc.Compilation is null) return Array.Empty<object>();
+        var c = doc.Compilation;
+        var text = c.Tree.Text;
+        var top = new List<object>();
+        List<object>? children = null;
+        Section? section = null;
+
+        object SlideSymbol(Slide s)
+        {
+            var label = s.Kind.Name switch
+            {
+                "cover" => s.Field("title")?.Plain,
+                "divider" => s.Section?.Title,
+                _ => s.Field("point")?.Plain,
+            } ?? "";
+            return new
+            {
+                name = $"{s.Index + 1}. {label.Replace('\n', ' ')}",
+                detail = s.Kind.Name,
+                kind = 19, // object
+                range = Range(text, s.Node.Span),
+                selectionRange = Range(text, s.HeaderSpan),
+            };
+        }
+
+        foreach (var slide in c.Deck.Slides)
+        {
+            if (slide.Section != section && slide.Section is { } sec)
+            {
+                section = sec;
+                children = [];
+                var end = c.Deck.Slides.Last(s => s.Section == sec).Node.Span.End;
+                top.Add(new
+                {
+                    name = $"{sec.Ordinal}. {sec.Title}",
+                    detail = sec.Story?.Plain ?? "",
+                    kind = 3, // namespace
+                    range = Range(text, TextSpan.FromBounds(sec.Span.Start, Math.Max(end, sec.Span.End))),
+                    selectionRange = Range(text, sec.Span),
+                    children,
+                });
+            }
+            if (children is not null && slide.Section is not null) children.Add(SlideSymbol(slide));
+            else top.Add(SlideSymbol(slide));
+        }
+        return top;
+    }
+
+    // ---- helpers --------------------------------------------------------------------------------
+
+    private static IEnumerable<FieldSpec> AllFields() =>
+        Spec.DeckFields.Concat(Spec.SectionFields).Concat(Spec.CommonFields).Concat(Spec.Kinds.SelectMany(k => k.Fields));
+
+    private static int Depth(SyntaxNode node)
+    {
+        var depth = 0;
+        for (var n = node.Parent; n is not null && n.Kind != SyntaxKind.Document; n = n.Parent) depth++;
+        return depth;
+    }
+
+    /// <summary>The block header (a line at the left edge) above <paramref name="line"/>, and how deep the line is under it.</summary>
+    private static (string Word, string Value, int Depth)? Header(SourceText text, int line)
+    {
+        var current = LineText(text, line);
+        var indent = current.Length - current.TrimStart().Length;
+        var depth = 1;
+        var nearest = indent;
+        for (var l = line - 1; l >= 0; l--)
+        {
+            var t = LineText(text, l);
+            if (t.Trim().Length == 0 || t.TrimStart().StartsWith("//", StringComparison.Ordinal)) continue;
+            var i = t.Length - t.TrimStart().Length;
+            if (i == 0)
+            {
+                var words = t.Trim().Split(' ', 2);
+                return (words[0], words.Length > 1 ? words[1].Split(' ')[0] : "", depth);
+            }
+            if (i < nearest) { depth++; nearest = i; }
+        }
+        return null;
+    }
+
+    private static string LineText(SourceText text, int line)
+    {
+        var start = text.LineStart(line);
+        var end = line + 1 < text.LineCount ? text.LineStart(line + 1) : text.Length;
+        return text.Text[start..end].TrimEnd('\r', '\n');
+    }
+
+    private (Document Doc, int Position)? Locate(JsonElement p)
+    {
+        var uri = p.GetProperty("textDocument").GetProperty("uri").GetString()!;
+        if (!_documents.TryGetValue(uri, out var doc) || doc.Compilation is null) return null;
+        var pos = p.GetProperty("position");
+        var position = doc.Compilation.Tree.Text.GetPosition(new LinePosition(pos.GetProperty("line").GetInt32(), pos.GetProperty("character").GetInt32()));
+        return (doc, position);
+    }
+
+    private static object Range(SourceText text, TextSpan span)
+    {
+        var start = text.GetLinePosition(span.Start);
+        var end = text.GetLinePosition(span.End);
+        return new
+        {
+            start = new { line = start.Line, character = start.Character },
+            end = new { line = end.Line, character = end.Character },
+        };
+    }
+
+    private static string PathOf(string uri)
+    {
+        try { return new Uri(uri).LocalPath; }
+        catch (UriFormatException) { return uri; }
+    }
+}

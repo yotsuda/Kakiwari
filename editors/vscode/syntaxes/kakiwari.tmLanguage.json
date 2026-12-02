@@ -1,0 +1,74 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "Kakiwari",
+  "scopeName": "source.kakiwari",
+  "patterns": [
+    { "include": "#comment" },
+    { "include": "#fence" },
+    { "include": "#block" },
+    { "include": "#point" },
+    { "include": "#item" },
+    { "include": "#field" },
+    { "include": "#bullet" },
+    { "include": "#row" },
+    { "include": "#inline" }
+  ],
+  "repository": {
+    "comment": {
+      "match": "^\\s*//.*$",
+      "name": "comment.line.double-slash.kakiwari"
+    },
+    "block": {
+      "match": "^(deck|section|slide)\\b(?:\\s+(\\S+))?(.*)$",
+      "captures": {
+        "1": { "name": "keyword.control.kakiwari" },
+        "2": { "name": "entity.name.type.kakiwari" },
+        "3": { "name": "entity.name.section.kakiwari" }
+      }
+    },
+    "point": {
+      "begin": "^(\\s+)(point)\\b",
+      "end": "$",
+      "beginCaptures": { "2": { "name": "keyword.other.point.kakiwari" } },
+      "contentName": "markup.heading.kakiwari",
+      "patterns": [{ "include": "#inline" }]
+    },
+    "item": {
+      "begin": "^(\\s+)(card|stat|step|side)\\b",
+      "end": "$",
+      "beginCaptures": { "2": { "name": "storage.type.item.kakiwari" } },
+      "contentName": "entity.name.function.kakiwari",
+      "patterns": [{ "include": "#inline" }]
+    },
+    "field": {
+      "begin": "^(\\s{1,3})([a-z]+)\\b",
+      "end": "$",
+      "beginCaptures": { "2": { "name": "variable.other.field.kakiwari" } },
+      "patterns": [
+        { "match": "#[0-9A-Fa-f]{6}\\b", "name": "constant.other.color.kakiwari" },
+        { "include": "#inline" }
+      ]
+    },
+    "bullet": {
+      "match": "^\\s*(-)\\s",
+      "captures": { "1": { "name": "punctuation.definition.list.kakiwari" } }
+    },
+    "row": {
+      "match": "^\\s*\\|.*$",
+      "name": "markup.table.kakiwari"
+    },
+    "fence": {
+      "begin": "^(\\s*)(```)(\\S*)",
+      "end": "^\\s*```",
+      "beginCaptures": { "2": { "name": "punctuation.definition.fence.kakiwari" }, "3": { "name": "entity.name.tag.kakiwari" } },
+      "endCaptures": { "0": { "name": "punctuation.definition.fence.kakiwari" } },
+      "contentName": "markup.raw.kakiwari"
+    },
+    "inline": {
+      "patterns": [
+        { "match": "\\*\\*[^*]+\\*\\*", "name": "markup.bold.kakiwari" },
+        { "match": "`[^`]+`", "name": "markup.inline.raw.kakiwari" }
+      ]
+    }
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "comments": {
+    "lineComment": "//"
+  },
+  "brackets": [
+    ["「", "」"],
+    ["(", ")"]
+  ],
+  "autoClosingPairs": [
+    { "open": "**", "close": "**" },
+    { "open": "`", "close": "`" },
+    { "open": "「", "close": "」" }
+  ],
+  "indentationRules": {
+    "increaseIndentPattern": "^(deck|section|slide|card|stat|step|side)\\b.*$",
+    "decreaseIndentPattern": "^$"
+  },
+  "onEnterRules": [
+    {
+      "beforeText": "^\\s*- .+$",
+      "action": { "indent": "none", "appendText": "- " }
+    }
+  ]
+}

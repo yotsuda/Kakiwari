@@ -1,0 +1,83 @@
+using System.Collections.Concurrent;
+using System.Text.Json;
+using Kakiwari.Lsp;
+using Nerdbank.Streams;
+using StreamJsonRpc;
+
+namespace Kakiwari.Tests;
+
+/// <summary>The server driven over a pipe exactly as VS Code drives it over stdio.</summary>
+public class LspTests
+{
+    private sealed class Client
+    {
+        public BlockingCollection<JsonElement> Previews { get; } = [];
+        public BlockingCollection<JsonElement> Diagnostics { get; } = [];
+
+        [JsonRpcMethod("kakiwari/preview")]
+        public void Preview(JsonElement p) => Previews.Add(p.Clone());
+
+        [JsonRpcMethod("textDocument/publishDiagnostics")]
+        public void Publish(JsonElement p) => Diagnostics.Add(p.Clone());
+    }
+
+    private static (JsonRpc Rpc, Client Client) Start()
+    {
+        var (a, b) = FullDuplexStream.CreatePair();
+        Server.Listen(a, a);
+        var client = new Client();
+        var rpc = new JsonRpc(new HeaderDelimitedMessageHandler(b, b, Server.Formatter()));
+        rpc.AddLocalRpcTarget(client, new JsonRpcTargetOptions { UseSingleObjectParameterDeserialization = true });
+        rpc.StartListening();
+        return (rpc, client);
+    }
+
+    private static JsonElement Take(BlockingCollection<JsonElement> queue) =>
+        queue.TryTake(out var item, TimeSpan.FromSeconds(20)) ? item : throw new TimeoutException();
+
+    private const string Uri = "file:///c:/decks/test.kwr";
+
+    private const string Text = "deck T\n  goal g\n  audience a\n\nslide statement\n  point one\n\nslide statement\n  point two\n";
+
+    [Fact]
+    public async Task Open_edit_and_complete()
+    {
+        var (rpc, client) = Start();
+        await rpc.InvokeWithParameterObjectAsync<JsonElement>("initialize", new { capabilities = new { } });
+
+        await rpc.NotifyWithParameterObjectAsync("textDocument/didOpen",
+            new { textDocument = new { uri = Uri, languageId = "kakiwari", version = 1, text = Text } });
+        Assert.Equal(0, Take(client.Diagnostics).GetProperty("diagnostics").GetArrayLength());
+        var first = Take(client.Previews);
+        Assert.Equal(2, first.GetProperty("slides").GetArrayLength());
+        Assert.Equal(2, first.GetProperty("laidOut").GetInt32());
+        Assert.All(first.GetProperty("slides").EnumerateArray(), s => Assert.StartsWith("<svg", s.GetProperty("svg").GetString()));
+
+        // One slide edited: one laid out, one SVG sent; the other slide comes without its SVG.
+        await rpc.NotifyWithParameterObjectAsync("textDocument/didChange", new
+        {
+            textDocument = new { uri = Uri, version = 2 },
+            contentChanges = new[] { new { text = Text.Replace("two", "two, edited") } },
+        });
+        Take(client.Diagnostics);
+        var second = Take(client.Previews);
+        Assert.Equal(1, second.GetProperty("laidOut").GetInt32());
+        var slides = second.GetProperty("slides").EnumerateArray().ToList();
+        Assert.False(slides[0].TryGetProperty("svg", out _));
+        Assert.True(slides[1].TryGetProperty("svg", out _));
+
+        var completion = await rpc.InvokeWithParameterObjectAsync<JsonElement>("textDocument/completion",
+            new { textDocument = new { uri = Uri }, position = new { line = 4, character = 6 } });
+        var labels = completion.EnumerateArray().Select(i => i.GetProperty("label").GetString()).ToList();
+        Assert.Contains("cards", labels);
+        Assert.Contains("statement", labels);
+
+        var fields = await rpc.InvokeWithParameterObjectAsync<JsonElement>("textDocument/completion",
+            new { textDocument = new { uri = Uri }, position = new { line = 5, character = 3 } });
+        Assert.Contains("point", fields.EnumerateArray().Select(i => i.GetProperty("label").GetString()));
+
+        var symbols = await rpc.InvokeWithParameterObjectAsync<JsonElement>("textDocument/documentSymbol",
+            new { textDocument = new { uri = Uri } });
+        Assert.Equal("2. two, edited", symbols[1].GetProperty("name").GetString());
+    }
+}

@@ -1,0 +1,102 @@
+{
+  "name": "kakiwari",
+  "displayName": "Kakiwari",
+  "description": "Slides an AI can typeset: write what each slide says, Kakiwari measures and lays it out.",
+  "version": "0.1.0",
+  "publisher": "yotsuda",
+  "private": true,
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Programming Languages"
+  ],
+  "activationEvents": [
+    "onLanguage:kakiwari"
+  ],
+  "main": "./out/extension.js",
+  "contributes": {
+    "languages": [
+      {
+        "id": "kakiwari",
+        "aliases": [
+          "Kakiwari"
+        ],
+        "extensions": [
+          ".kwr"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "kakiwari",
+        "scopeName": "source.kakiwari",
+        "path": "./syntaxes/kakiwari.tmLanguage.json"
+      },
+      {
+        "scopeName": "markdown.kakiwari.codeblock",
+        "path": "./syntaxes/kakiwari.markdown.json",
+        "injectTo": [
+          "text.html.markdown"
+        ],
+        "embeddedLanguages": {
+          "meta.embedded.block.kakiwari": "kakiwari"
+        }
+      }
+    ],
+    "commands": [
+      {
+        "command": "kakiwari.openPreview",
+        "title": "Open Preview to the Side",
+        "category": "Kakiwari",
+        "icon": "$(open-preview)"
+      },
+      {
+        "command": "kakiwari.showStory",
+        "title": "Show the Story (one point per slide)",
+        "category": "Kakiwari"
+      }
+    ],
+    "menus": {
+      "editor/title": [
+        {
+          "command": "kakiwari.openPreview",
+          "when": "editorLangId == kakiwari",
+          "group": "navigation"
+        }
+      ]
+    },
+    "keybindings": [
+      {
+        "command": "kakiwari.openPreview",
+        "key": "ctrl+k v",
+        "mac": "cmd+k v",
+        "when": "editorLangId == kakiwari"
+      }
+    ],
+    "configuration": {
+      "title": "Kakiwari",
+      "properties": {
+        "kakiwari.server.path": {
+          "type": "string",
+          "default": "",
+          "description": "The language server (kakiwari-lsp). Empty: the one shipped with the extension, or in development the repository's build."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "build": "esbuild src/extension.ts --bundle --outfile=out/extension.js --external:vscode --format=cjs --platform=node --target=node18 --sourcemap",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "@types/vscode": "^1.90.0",
+    "esbuild": "^0.25.0",
+    "typescript": "^5.6.0"
+  },
+  "dependencies": {
+    "vscode-languageclient": "^9.0.1"
+  }
+}
