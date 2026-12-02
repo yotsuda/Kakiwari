@@ -1,7 +1,7 @@
 // 図の型の見本。構造だけを書き、配置はエンジンが決める。
 deck 図の型
   audience Kakiwari で資料を作る人
-  goal timeline と tree を使い分けられるようになる
+  goal 図の型を使い分けられるようになる
   time 5m
   look field
 
@@ -36,3 +36,47 @@ slide tree
       node 営業
       node サポート
         24 時間の窓口
+
+slide cycle
+  point 1 枚のスライドは、同じ輪を何度も回る
+  stage 書く
+    point と型を決める
+  stage 測る
+    実際のフォントで組む
+  stage 直す
+    指摘に従って削る
+  stage 見る
+    一覧画像で流れを確かめる
+
+slide matrix
+  point まず「重要で急ぐもの」から手を付ける
+  x-axis 緊急度
+  y-axis 重要度
+  quadrant 計画する
+    重要だが急がない
+  quadrant **すぐやる**
+    重要で急ぐ
+  quadrant やめる
+    重要でも急ぎでもない
+  quadrant 任せる
+    急ぐが重要ではない
+
+slide pyramid
+  point 判断は、下の層に支えられている
+  level 判断
+    何をするかを決める
+  level 知見
+    なぜそうなるかを知る
+  level 情報
+    整理された事実
+  level データ
+    測った値そのもの
+
+slide funnel
+  point 試した人の 1 割強が使い続ける
+  level 訪問
+    10,000 人
+  level 試用
+    800 人
+  level 継続
+    90 人

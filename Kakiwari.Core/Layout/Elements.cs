@@ -11,12 +11,43 @@ public sealed record RectElement(float X, float Y, float W, float H, Rgb Fill, f
 /// <summary>A vertical fade of one color, from <see cref="AlphaTop"/> to <see cref="AlphaBottom"/>: the scrim under text on a photo.</summary>
 public sealed record GradientElement(float X, float Y, float W, float H, Rgb Color, float AlphaTop, float AlphaBottom) : Element;
 
-public sealed record LineElement(float X1, float Y1, float X2, float Y2, Rgb Stroke, float Width) : Element;
+public sealed record LineElement(float X1, float Y1, float X2, float Y2, Rgb Stroke, float Width) : Element
+{
+    /// <summary>An arrowhead at the (X2, Y2) end.</summary>
+    public bool Arrow { get; init; }
+
+    /// <summary>The arrowhead's triangle, and where the shaft stops so that it does not poke through the tip.</summary>
+    public ((float X, float Y)[] Head, float ShaftX, float ShaftY) ArrowGeometry()
+    {
+        var length = MathF.Max(14, Width * 4);
+        var (dx, dy) = (X2 - X1, Y2 - Y1);
+        var d = MathF.Max(1e-3f, MathF.Sqrt(dx * dx + dy * dy));
+        var (ux, uy) = (dx / d, dy / d);
+        var (bx, by) = (X2 - ux * length, Y2 - uy * length);
+        var half = length * 0.55f;
+        return ([(X2, Y2), (bx - uy * half, by + ux * half), (bx + uy * half, by - ux * half)], bx + ux * 2, by + uy * 2);
+    }
+}
+
+/// <summary>A filled polygon: the bands of a pyramid or a funnel.</summary>
+public sealed record PolygonElement(IReadOnlyList<(float X, float Y)> Points, Rgb Fill) : Element;
 
 public sealed record EllipseElement(float Cx, float Cy, float R, Rgb Fill) : Element;
 
 /// <summary>One run of text in one style, its left end at <see cref="X"/> and its baseline at <see cref="Baseline"/>.</summary>
-public sealed record TextElement(float X, float Baseline, string Text, float Size, FaceKind Face, Rgb Fill) : Element;
+public sealed record TextElement(float X, float Baseline, string Text, float Size, FaceKind Face, Rgb Fill) : Element
+{
+    /// <summary>Part of a <see cref="TextBox"/>: exporters that keep text editable write the box instead.</summary>
+    public bool Boxed { get; init; }
+}
+
+/// <summary>
+/// A laid-out block of text as a whole: its box, its lines (as the layout broke them) and its runs.
+/// The SVG and Skia renderers paint the <see cref="TextElement"/>s; the PPTX writer writes this, so the
+/// text stays one editable text box with the layout's line breaks.
+/// </summary>
+public sealed record TextBox(float X, float Y, float W, float LineHeight, float Size, bool Center,
+    IReadOnlyList<IReadOnlyList<(string Text, FaceKind Face, Rgb Fill)>> Lines) : Element;
 
 /// <summary>
 /// A picture in the box X, Y, W, H. <see cref="Crop"/>, in the picture's own pixels, is the part shown;

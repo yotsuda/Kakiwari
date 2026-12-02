@@ -27,8 +27,18 @@ public static class SvgRenderer
                         $"<rect x=\"{F(r.X)}\" y=\"{F(r.Y)}\" width=\"{F(r.W)}\" height=\"{F(r.H)}\" rx=\"{F(r.Radius)}\" fill=\"{r.Fill.Hex}\"/>");
                     break;
                 case LineElement l:
+                    var (x2, y2) = (l.X2, l.Y2);
+                    if (l.Arrow)
+                    {
+                        var (head, sx, sy) = l.ArrowGeometry();
+                        (x2, y2) = (sx, sy);
+                        sb.Append(CultureInfo.InvariantCulture, $"<polygon points=\"{Points(head)}\" fill=\"{l.Stroke.Hex}\"/>");
+                    }
                     sb.Append(CultureInfo.InvariantCulture,
-                        $"<line x1=\"{F(l.X1)}\" y1=\"{F(l.Y1)}\" x2=\"{F(l.X2)}\" y2=\"{F(l.Y2)}\" stroke=\"{l.Stroke.Hex}\" stroke-width=\"{F(l.Width)}\"/>");
+                        $"<line x1=\"{F(l.X1)}\" y1=\"{F(l.Y1)}\" x2=\"{F(x2)}\" y2=\"{F(y2)}\" stroke=\"{l.Stroke.Hex}\" stroke-width=\"{F(l.Width)}\"/>");
+                    break;
+                case PolygonElement p:
+                    sb.Append(CultureInfo.InvariantCulture, $"<polygon points=\"{Points(p.Points)}\" fill=\"{p.Fill.Hex}\"/>");
                     break;
                 case EllipseElement c:
                     sb.Append(CultureInfo.InvariantCulture,
@@ -71,6 +81,8 @@ public static class SvgRenderer
         sb.Append("</svg>");
         return sb.ToString();
     }
+
+    private static string Points(IEnumerable<(float X, float Y)> points) => string.Join(" ", points.Select(p => $"{F(p.X)},{F(p.Y)}"));
 
     private static string F(float v) => v.ToString("0.##", CultureInfo.InvariantCulture);
 

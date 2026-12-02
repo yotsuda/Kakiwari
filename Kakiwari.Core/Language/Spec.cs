@@ -119,6 +119,24 @@ public static class Spec
             [Point], Item: "node", ItemDoc: "`node <label>`; indented under it, more `node` lines are its children, other lines its text.", MinItems: 1, MaxItems: 3,
             Example: "slide tree\n  point Decisions flow down three levels\n  node Board\n    node Engineering\n      node Team A\n      node Team B\n    node Sales"),
 
+        new("cycle", "Stages that repeat: each leads to the next, the last back to the first.",
+            [Point], Item: "stage", ItemDoc: "`stage <label>`, a line or two under it.", MinItems: 3, MaxItems: 6,
+            Example: "slide cycle\n  point Every edit goes round the same loop\n  stage Write\n  stage Measure\n  stage Fix"),
+
+        new("matrix", "Four quadrants on two axes: where things stand on two questions at once.",
+            [Point, new("x-axis", "What the horizontal axis measures, low to high (shown under the grid)."),
+             new("y-axis", "What the vertical axis measures, low to high (shown above the grid).")],
+            Item: "quadrant", ItemDoc: "`quadrant <label>`, in reading order: top left, top right, bottom left, bottom right.", MinItems: 4, MaxItems: 4,
+            Example: "slide matrix\n  point Do first what matters and is urgent\n  x-axis Urgency\n  y-axis Importance\n  quadrant Plan\n  quadrant Do now\n  quadrant Drop\n  quadrant Delegate"),
+
+        new("pyramid", "Levels that build on each other, the narrowest on top.",
+            [Point], Item: "level", ItemDoc: "`level <label>`, top first; its text indented under it goes beside the pyramid.", MinItems: 2, MaxItems: 5,
+            Example: "slide pyramid\n  point Each layer rests on the one below\n  level Insight\n  level Knowledge\n  level Data"),
+
+        new("funnel", "Stages that narrow: many in, few out, the widest on top.",
+            [Point], Item: "level", ItemDoc: "`level <label>`, top first; its text indented under it goes beside the funnel.", MinItems: 2, MaxItems: 5,
+            Example: "slide funnel\n  point Most visitors leave before trying it\n  level Visit\n    10,000\n  level Try\n    800\n  level Buy\n    90"),
+
         new("list", "A short list. Prefer `cards`, `table` or `steps`: a list is the last resort.",
             [Point], Bullets: true, MinItems: 2, MaxItems: 6,
             Example: "slide list\n  point What the prototype does\n  - Parses losslessly\n  - Measures every line\n  - Previews as you type"),

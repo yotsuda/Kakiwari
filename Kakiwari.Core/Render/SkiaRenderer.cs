@@ -24,11 +24,24 @@ public static class SkiaRenderer
                     else canvas.DrawRect(r.X, r.Y, r.W, r.H, paint);
                     break;
                 case LineElement l:
+                    var (x2, y2) = (l.X2, l.Y2);
+                    paint.Color = Color(l.Stroke);
+                    if (l.Arrow)
+                    {
+                        var (head, sx, sy) = l.ArrowGeometry();
+                        (x2, y2) = (sx, sy);
+                        paint.Style = SKPaintStyle.Fill;
+                        using (var arrow = Polygon(head)) canvas.DrawPath(arrow, paint);
+                    }
                     paint.Style = SKPaintStyle.Stroke;
                     paint.StrokeWidth = l.Width;
-                    paint.Color = Color(l.Stroke);
-                    canvas.DrawLine(l.X1, l.Y1, l.X2, l.Y2, paint);
+                    canvas.DrawLine(l.X1, l.Y1, x2, y2, paint);
                     paint.Style = SKPaintStyle.Fill;
+                    break;
+                case PolygonElement p:
+                    paint.Style = SKPaintStyle.Fill;
+                    paint.Color = Color(p.Fill);
+                    using (var polygon = Polygon(p.Points)) canvas.DrawPath(polygon, paint);
                     break;
                 case EllipseElement c:
                     paint.Style = SKPaintStyle.Fill;
@@ -143,6 +156,15 @@ public static class SkiaRenderer
         using var image = surface.Snapshot();
         using var data = image.Encode(SKEncodedImageFormat.Png, 100);
         return data.ToArray();
+    }
+
+    private static SKPath Polygon(IReadOnlyList<(float X, float Y)> points)
+    {
+        var path = new SKPath();
+        path.MoveTo(points[0].X, points[0].Y);
+        for (var i = 1; i < points.Count; i++) path.LineTo(points[i].X, points[i].Y);
+        path.Close();
+        return path;
     }
 
     private static SKColor Color(Rgb c) => new(c.R, c.G, c.B);

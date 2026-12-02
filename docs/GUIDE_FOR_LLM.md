@@ -68,6 +68,10 @@ all points in one grammar. A point fits in two lines (KW311).
 | a sequence                           | `steps`     |
 | dated events: a history, a plan      | `timeline`  |
 | a hierarchy: an organization, a breakdown | `tree` |
+| stages that repeat                   | `cycle`     |
+| where things stand on two questions  | `matrix`    |
+| layers that build on each other      | `pyramid`   |
+| stages that narrow: many in, few out | `funnel`    |
 | before / after, theirs / ours        | `compare`   |
 | a comparison over several attributes | `table`     |
 | someone else's words                 | `quote`     |

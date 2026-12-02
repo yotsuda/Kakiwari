@@ -81,6 +81,42 @@ public class DiagramTests
     }
 
     [Fact]
+    public void Cycle_joins_each_stage_to_the_next_with_an_arrow()
+    {
+        var c = Compile("slide cycle\n  point p\n  stage One\n  stage Two\n  stage Three\n  stage Four");
+        var arrows = c.Slides[0].Elements.OfType<LineElement>().Where(l => l.Arrow).ToList();
+        Assert.Equal(4, arrows.Count);
+        Assert.DoesNotContain(c.Diagnostics, d => d.Code.StartsWith("KW3", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Matrix_quadrants_overflow_at_their_own_edge()
+    {
+        var fits = Compile("slide matrix\n  point p\n  quadrant A\n  quadrant B\n  quadrant C\n  quadrant D");
+        Assert.DoesNotContain(fits.Diagnostics, d => d.Code.StartsWith("KW3", StringComparison.Ordinal));
+        var lines = string.Join("\n", Enumerable.Range(1, 8).Select(i => $"    line {i} of a quadrant that says far too much"));
+        var full = Compile($"slide matrix\n  point p\n  quadrant A\n{lines}\n  quadrant B\n  quadrant C\n  quadrant D");
+        Assert.Contains(full.Diagnostics, d => d.Code == "KW301");
+        Assert.Equal(1, Compile("slide matrix\n  point p\n  quadrant A\n  quadrant B\n  quadrant C").Diagnostics.Count(d => d.Code == "KW204"));
+    }
+
+    [Fact]
+    public void Pyramid_narrows_upward_and_funnel_downward()
+    {
+        static float TopWidth(Compilation c, int band)
+        {
+            var p = c.Slides[0].Elements.OfType<PolygonElement>().ElementAt(band).Points;
+            return p[1].X - p[0].X;
+        }
+        var pyramid = Compile("slide pyramid\n  point p\n  level A\n  level B\n  level C");
+        var funnel = Compile("slide funnel\n  point p\n  level A\n  level B\n  level C");
+        Assert.True(TopWidth(pyramid, 0) < TopWidth(pyramid, 2));
+        Assert.True(TopWidth(funnel, 0) > TopWidth(funnel, 2));
+        var crowded = Compile("slide pyramid\n  point p\n  level A label far too long to sit inside the narrow top band\n  level B");
+        Assert.Contains(crowded.Diagnostics, d => d.Code == "KW307");
+    }
+
+    [Fact]
     public void Timeline_needs_two_events()
     {
         var c = Compile("slide timeline\n  point p\n  event 2026\n    Only");

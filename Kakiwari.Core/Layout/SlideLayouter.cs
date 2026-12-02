@@ -79,6 +79,10 @@ public sealed class SlideLayouter(Deck deck, FontSet fonts, string? baseDirector
             case "figure": Figure(); break;
             case "timeline": Timeline(); break;
             case "tree": Tree(); break;
+            case "cycle": Cycle(); break;
+            case "matrix": Matrix(); break;
+            case "pyramid": Stack(narrowTop: true); break;
+            case "funnel": Stack(narrowTop: false); break;
             case "photo": Photo(); break;
         }
 
@@ -601,6 +605,165 @@ public sealed class SlideLayouter(Deck deck, FontSet fonts, string? baseDirector
         }
     }
 
+    /// <summary>
+    /// Stages on an ellipse, clockwise from the top, each box joined to the next by an arrow that runs
+    /// from edge to edge. The ellipse is as large as the body allows; boxes that would collide are reported.
+    /// </summary>
+    private void Cycle()
+    {
+        var top = Headline();
+        var items = _slide.Items;
+        if (items.Count == 0) return;
+        const float pad = 24;
+        var boxW = MathF.Min(380, ContentWidth * 0.26f);
+        var inner = boxW - 2 * pad;
+        var labelStyle = Body with { Bold = true, Leading = 1.35f };
+        var textStyle = Small with { Leading = 1.45f };
+
+        var laid = items.Select(item =>
+        {
+            var label = TextLayout.Typeset(item.Head, labelStyle, inner, Wrap.Balance, fonts);
+            var text = item.Body.Select(p => TextLayout.Typeset(p, textStyle, inner, Wrap.Pretty, fonts)).ToList();
+            return (item, label, text, h: 2 * pad + label.Height + (text.Count > 0 ? 6 + ParasHeight(item.Body, text) : 0));
+        }).ToList();
+        var boxH = laid.Max(l => l.h);
+
+        var cx = W / 2;
+        var cy = (top + SafeBottom) / 2;
+        var ry = MathF.Max(0, (SafeBottom - top - boxH) / 2);
+        var rx = MathF.Min((ContentWidth - boxW) / 2, MathF.Max(ry * 1.8f, boxW * 0.9f));
+        var centers = laid.Select((_, i) =>
+        {
+            var a = -MathF.PI / 2 + i * 2 * MathF.PI / laid.Count;
+            return (X: cx + rx * MathF.Cos(a), Y: cy + ry * MathF.Sin(a));
+        }).ToList();
+
+        for (var i = 0; i < centers.Count; i++)
+        {
+            var (a, b) = (centers[i], centers[(i + 1) % centers.Count]);
+            var (dx, dy) = (b.X - a.X, b.Y - a.Y);
+            var d = MathF.Sqrt(dx * dx + dy * dy);
+            if (d < 1) continue;
+            var (ux, uy) = (dx / d, dy / d);
+            // From the edge of one box to the edge of the next, with a little air at both ends.
+            var edge = MathF.Min(boxW / 2 / MathF.Max(1e-3f, MathF.Abs(ux)), boxH / 2 / MathF.Max(1e-3f, MathF.Abs(uy))) + 14;
+            if (d <= 2 * edge + 24)
+            {
+                _out.Diagnostics.Add(Diagnostic.Warning("KW307", $"{laid.Count} stages do not fit around the cycle: boxes touch.", _slide.HeaderSpan,
+                    "Use fewer stages or shorter text; a cycle reads best with three to five."));
+                break;
+            }
+            _out.Elements.Add(new LineElement(a.X + ux * edge, a.Y + uy * edge, b.X - ux * edge, b.Y - uy * edge, _p.Muted, 4) { Arrow = true });
+        }
+
+        for (var i = 0; i < laid.Count; i++)
+        {
+            var (item, label, text, _) = laid[i];
+            var (x, y) = (centers[i].X - boxW / 2, centers[i].Y - boxH / 2);
+            _out.Elements.Add(new RectElement(x, y, boxW, boxH, _p.Surface, 12));
+            _out.Elements.Add(new RectElement(x, y, 8, boxH, _p.Accent));
+            var ly = Draw(label, x + pad, y + pad, _p.Fg, item.Head.Span, centerIn: inner);
+            for (var t = 0; t < text.Count; t++)
+                ly = Draw(text[t], x + pad, ly + (t == 0 ? 6 : textStyle.Size * 0.35f), _p.Muted, item.Body[t].Span, centerIn: inner);
+            Region(item.Span, x, y, boxW, boxH);
+            Check(y + boxH, item.Span);
+        }
+    }
+
+    /// <summary>Two by two, in reading order, with the axes named above (vertical) and below (horizontal).</summary>
+    private void Matrix()
+    {
+        var top = Headline();
+        var items = _slide.Items;
+        if (items.Count == 0) return;
+        const float gap = 16, pad = 36;
+        var axisStyle = Small with { Bold = true };
+        var y = top;
+        if (_slide.Field("y-axis") is { } yAxis)
+        {
+            var label = TextLayout.Typeset(Plain("↑ " + yAxis.Plain, yAxis.Span), axisStyle, ContentWidth, Wrap.None, fonts);
+            y = Draw(label, Margin, y, _p.Muted, yAxis.Span) + 12;
+        }
+        var bottom = SafeBottom;
+        TextBlock? xLabel = null;
+        if (_slide.Field("x-axis") is { } xAxis)
+        {
+            xLabel = TextLayout.Typeset(Plain(xAxis.Plain + " →", xAxis.Span), axisStyle, ContentWidth, Wrap.None, fonts);
+            bottom -= xLabel.Height + 12;
+        }
+
+        var cellW = (ContentWidth - gap) / 2;
+        var cellH = (bottom - y - gap) / 2;
+        var heading = Sub with { Bold = true, Leading = 1.3f };
+        for (var i = 0; i < Math.Min(4, items.Count); i++)
+        {
+            var item = items[i];
+            var x = Margin + (i % 2) * (cellW + gap);
+            var cy = y + (i / 2) * (cellH + gap);
+            _out.Elements.Add(new RectElement(x, cy, cellW, cellH, _p.Surface, 8));
+            var head = TextLayout.Typeset(item.Head, heading, cellW - 2 * pad, Wrap.Balance, fonts);
+            var body = item.Body.Select(p => TextLayout.Typeset(p, Body, cellW - 2 * pad - (p.Bullet ? BulletIndent : 0), Wrap.Pretty, fonts)).ToList();
+            var saved = _bottomLimit;
+            _bottomLimit = cy + cellH - pad;   // a quadrant overflows at its own edge
+            var ty = Draw(head, x + pad, cy + pad, _p.Fg, item.Head.Span);
+            if (body.Count > 0) DrawParas(item.Body, body, x + pad, ty + 12, cellW - 2 * pad, _p.Muted);
+            _bottomLimit = saved;
+            Region(item.Span, x, cy, cellW, cellH);
+        }
+        if (xLabel is not null) Draw(xLabel, Right - xLabel.Width, bottom + 12, _p.Muted, _slide.Field("x-axis")!.Span);
+    }
+
+    /// <summary>
+    /// A pyramid (narrow on top) or a funnel (wide on top): one band per level, the label inside it, the
+    /// level's text beside it. Band colors step from the accent toward the background; each label takes
+    /// whichever text color reads on its band.
+    /// </summary>
+    private void Stack(bool narrowTop)
+    {
+        var top = Headline();
+        var items = _slide.Items;
+        if (items.Count == 0) return;
+        const float gap = 10;
+        var shapeW = MathF.Round(ContentWidth * 0.5f);
+        var textX = Margin + shapeW + 64;
+        var textW = Right - textX;
+        var total = MathF.Min(SafeBottom - top, items.Count * 150 + (items.Count - 1) * gap);
+        var bandH = (total - gap * (items.Count - 1)) / items.Count;
+        var y0 = top + (SafeBottom - top - total) / 2;
+        var center = Margin + shapeW / 2;
+        var (wTop, wBottom) = narrowTop ? (shapeW * 0.2f, shapeW) : (shapeW, shapeW * 0.28f);
+        float WidthAt(float y) => wTop + (wBottom - wTop) * ((y - y0) / total);
+        var labelStyle = Body with { Bold = true, Leading = 1.3f };
+
+        for (var i = 0; i < items.Count; i++)
+        {
+            var item = items[i];
+            var (a, b) = (y0 + i * (bandH + gap), y0 + i * (bandH + gap) + bandH);
+            var (wa, wb) = (WidthAt(a), WidthAt(b));
+            var fill = _p.Accent.Mix(_p.Bg, items.Count == 1 ? 0 : 0.6f * i / (items.Count - 1));
+            _out.Elements.Add(new PolygonElement([(center - wa / 2, a), (center + wa / 2, a), (center + wb / 2, b), (center - wb / 2, b)], fill));
+
+            var room = MathF.Min(wa, wb) - 32;
+            var label = TextLayout.Typeset(item.Head, labelStyle, MathF.Max(room, labelStyle.Size * 2), Wrap.Balance, fonts);
+            if (label.Width > room || label.Height > bandH - 8)
+            {
+                _out.Diagnostics.Add(Diagnostic.Warning("KW307", "This label does not fit inside its band.", item.Head.Span,
+                    "Shorten it to a word or two, and move the rest into the level's text."));
+            }
+            var ink = Rgb.Contrast(_p.OnAccent, fill) >= Rgb.Contrast(_p.Fg, fill) ? _p.OnAccent : _p.Fg;
+            Draw(label, center - label.Width / 2, (a + b) / 2 - label.Height / 2, ink, item.Head.Span, centerIn: label.Width);
+
+            if (item.Body.Count > 0)
+            {
+                var body = item.Body.Select(p => TextLayout.Typeset(p, Body, textW - (p.Bullet ? BulletIndent : 0), Wrap.Pretty, fonts)).ToList();
+                var h = ParasHeight(item.Body, body);
+                DrawParas(item.Body, body, textX, (a + b) / 2 - h / 2, textW, _p.Fg);
+            }
+            Region(item.Span, Margin, a, ContentWidth, bandH);
+            Check(b, item.Span);
+        }
+    }
+
     // ---- pictures -------------------------------------------------------------------------------
 
     private const float ItemImageHeight = 200;
@@ -824,19 +987,25 @@ public sealed class SlideLayouter(Deck deck, FontSet fonts, string? baseDirector
     private float Draw(TextBlock block, float x, float y, Rgb color, TextSpan? span, float? centerIn = null)
     {
         var top = y;
+        var lines = new List<IReadOnlyList<(string, FaceKind, Rgb)>>();
         foreach (var line in block.Lines)
         {
             var baseline = Baseline(y, block.Style);
             var offset = centerIn is { } w ? (w - line.Width) / 2 : 0;
+            var runs = new List<(string, FaceKind, Rgb)>();
             foreach (var run in line.Runs)
             {
                 var strong = run.Style.HasFlag(InlineStyle.Strong);
-                _out.Elements.Add(new TextElement(x + offset + run.X, baseline, run.Text, block.Style.Size,
-                    TextLayout.FaceOf(run.Style, block.Style), strong ? _p.Accent : color));
+                var face = TextLayout.FaceOf(run.Style, block.Style);
+                var fill = strong ? _p.Accent : color;
+                _out.Elements.Add(new TextElement(x + offset + run.X, baseline, run.Text, block.Style.Size, face, fill) { Boxed = true });
+                runs.Add((run.Text, face, fill));
             }
+            lines.Add(runs);
             _maxRight = MathF.Max(_maxRight, x + line.Width);
             y += block.Style.LineHeight;
         }
+        _out.Elements.Add(new TextBox(x, top, centerIn ?? block.Width, block.Style.LineHeight, block.Style.Size, centerIn is not null, lines));
         if (span is { } s)
         {
             Region(s, x, top, block.Width, y - top);
