@@ -231,6 +231,9 @@ public sealed class Server(JsonRpc rpc)
                 {
                     "look" or "base" => Spec.Looks.Select(l => (l, "A look.")),
                     "section-label" => new[] { ("on", "Show the section above each headline."), ("off", "Do not.") },
+                    "fit" => Spec.Fits.Select(f => (f, f == "cover" ? "Fill the space; crop what overflows." : "Show all of the picture.")),
+                    "focus" => Spec.Focuses.Select(f => (f, "What to keep when the picture is cropped.")),
+                    "side" => new[] { ("left", "The picture on the left."), ("right", "The picture on the right.") },
                     "tone" => Spec.Tones.Select(t => (t, "A tone.")),
                     _ => [],
                 };

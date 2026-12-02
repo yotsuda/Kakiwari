@@ -31,12 +31,22 @@ public sealed class SlideLayouter(Deck deck, FontSet fonts, string? baseDirector
     private (float Over, TextSpan Span)? _overflow;
     private float _maxRight;
 
-    private Palette PaletteOf(Slide slide) => deck.Theme.For(slide.Field("tone")?.Plain.Trim() ?? slide.Kind.Name switch
+    private Palette PaletteOf(Slide slide)
     {
-        "divider" => "alt",
-        "closing" => "accent",
-        _ => "base",
-    });
+        if (slide.Kind.Name == "photo")
+        {
+            // Light text over a dark scrim, whatever the look: Bg is the scrim's color.
+            var t = deck.Theme;
+            var (light, dark) = t.Bg.Luminance > t.Fg.Luminance ? (t.Bg, t.Fg) : (t.Fg, t.Bg);
+            return new Palette(dark, dark, light, light, light, dark, light);
+        }
+        return deck.Theme.For(slide.Field("tone")?.Plain.Trim() ?? slide.Kind.Name switch
+        {
+            "divider" => "alt",
+            "closing" => "accent",
+            _ => "base",
+        });
+    }
 
     /// <summary>
     /// The slide without its page number, so that it depends on nothing but its own text, its section
@@ -66,10 +76,14 @@ public sealed class SlideLayouter(Deck deck, FontSet fonts, string? baseDirector
             case "table": Table(); break;
             case "code": Code(); break;
             case "image": Image(); break;
+            case "figure": Figure(); break;
+            case "photo": Photo(); break;
         }
 
         Frame();
-        if (slide.Kind.Name != "cover" && slide.Field("source") is { } source) Source(source);
+        // On a photo the caption is the credit, set where a source goes.
+        var source = slide.Field("source") ?? (slide.Kind.Name == "photo" ? slide.Field("caption") : null);
+        if (slide.Kind.Name != "cover" && source is not null) Source(source);
         ReportOverflow();
         CheckDensity();
         return _out;
@@ -188,7 +202,7 @@ public sealed class SlideLayouter(Deck deck, FontSet fonts, string? baseDirector
             var (item, value, label, _) = columns[i];
             var x = Margin + i * (colW + gap);
             var y = Draw(value, x, y0, _p.Accent, item.Head.Span);
-            y = DrawParas(item.Body, label, x, y + 12, _p.Muted);
+            y = DrawParas(item.Body, label, x, y + 12, colW, _p.Muted);
             Region(item.Span, x, y0, colW, y - y0);
         }
     }
@@ -223,7 +237,7 @@ public sealed class SlideLayouter(Deck deck, FontSet fonts, string? baseDirector
             _out.Elements.Add(new RectElement(x, top, colW, cardH, _p.Surface, 6));
             _out.Elements.Add(new RectElement(x, top, colW, bar, _p.Accent));
             var y = Draw(head, x + pad, top + bar + pad, _p.Fg, item.Head.Span);
-            DrawParas(item.Body, body, x + pad, y + 20, _p.Fg);
+            DrawParas(item.Body, body, x + pad, y + 20, inner, _p.Fg);
             Region(item.Span, x, top, colW, cardH);
         }
         Check(top + cardH, laid.First(c => c.height == laid.Max(d => d.height)).item.Span);
@@ -252,7 +266,7 @@ public sealed class SlideLayouter(Deck deck, FontSet fonts, string? baseDirector
             var head = TextLayout.Typeset(items[i].Head, heading, colW, Wrap.Balance, fonts);
             var y = Draw(head, x, top + 2 * r + 32, _p.Fg, items[i].Head.Span);
             var body = items[i].Body.Select(p => TextLayout.Typeset(p, Body, colW - (p.Bullet ? BulletIndent : 0), Wrap.Pretty, fonts)).ToList();
-            y = DrawParas(items[i].Body, body, x, y + 16, _p.Muted);
+            y = DrawParas(items[i].Body, body, x, y + 16, colW, _p.Muted);
             Region(items[i].Span, x, top, colW, y - top);
             Check(y, items[i].Span);
         }
@@ -275,7 +289,7 @@ public sealed class SlideLayouter(Deck deck, FontSet fonts, string? baseDirector
             var y = Draw(head, x, top, favored ? _p.Accent : _p.Muted, items[i].Head.Span);
             _out.Elements.Add(new RectElement(x, y + 12, colW, 6, favored ? _p.Accent : _p.Line));
             var body = items[i].Body.Select(p => TextLayout.Typeset(p, Body, colW - (p.Bullet ? BulletIndent : 0), Wrap.Pretty, fonts)).ToList();
-            y = DrawParas(items[i].Body, body, x, y + 44, _p.Fg);
+            y = DrawParas(items[i].Body, body, x, y + 44, colW, _p.Fg);
             Region(items[i].Span, x, top, colW, y - top);
             Check(y, items[i].Span);
         }
@@ -371,29 +385,151 @@ public sealed class SlideLayouter(Deck deck, FontSet fonts, string? baseDirector
         if (src is null) return;
         var caption = Typeset(_slide.Field("caption"), Small, ContentWidth, Wrap.Balance);
         var captionH = caption.Count > 0 ? 20 + Sum(caption) : 0;
-        var path = Path.Combine(baseDirectory ?? ".", src.Plain.Trim());
-        if (!File.Exists(path))
+        var placed = PlaceImage(src, Margin, top, ContentWidth, SafeBottom - top - captionH, center: true);
+        if (placed is var (_, y, _, h) && caption.Count > 0) Draw(caption, Margin, y + h + 20, _p.Muted, _slide.Field("caption")!.Span);
+    }
+
+    private void Figure()
+    {
+        var top = Headline();
+        const float gap = 64;
+        var imageW = MathF.Round(ContentWidth * 0.55f);
+        var textW = ContentWidth - imageW - gap;
+        var right = _slide.Field("side")?.Plain.Trim() == "right";
+        var imageX = right ? Right - imageW : Margin;
+        var textX = right ? Margin : Margin + imageW + gap;
+
+        var caption = Typeset(_slide.Field("caption"), Small, imageW, Wrap.Balance);
+        var captionH = caption.Count > 0 ? 20 + Sum(caption) : 0;
+        if (_slide.Field("src") is { } src && PlaceImage(src, imageX, top, imageW, SafeBottom - top - captionH, center: false) is var (_, y, _, h)
+            && caption.Count > 0)
         {
-            _out.Diagnostics.Add(Diagnostic.Error("KW209", $"No image at `{src.Plain.Trim()}`.", src.Span, "The path is relative to the deck file."));
-            return;
+            Draw(caption, imageX, y + h + 20, _p.Muted, _slide.Field("caption")!.Span);
         }
 
-        var data = File.ReadAllBytes(path);
-        using var codec = SKCodec.Create(new SKMemoryStream(data));
-        if (codec is null)
+        var paras = (_slide.Field("body")?.Lines ?? []).Concat(_slide.Bullets).ToList();
+        var blocks = paras.Select(p => TextLayout.Typeset(p, Body, textW - (p.Bullet ? BulletIndent : 0), Wrap.Pretty, fonts)).ToList();
+        DrawParas(paras, blocks, textX, top, textW, _p.Fg);
+    }
+
+    /// <summary>
+    /// A photograph over the whole slide with the point on it. The scrim is as dark as it must be, and
+    /// no darker: the brightest tenth of the photo under the text is measured, and the scrim's opacity is
+    /// the least that gives the text 4.5:1 against it.
+    /// </summary>
+    private void Photo()
+    {
+        var src = _slide.Field("src");
+        if (src is null || LoadImage(src) is not { } image) return;
+        var (fx, fy) = FocusOf(_slide.Field("focus"));
+        var crop = Images.Cover(image, W, H, fx, fy);
+        _out.Elements.Add(new ImageElement(0, 0, W, H, image) { Crop = crop });
+        Region(src.Span, 0, 0, W, H);
+        CheckResolution(image, W / crop.W, src.Span);
+
+        var point = _slide.Field("point");
+        var main = Typeset(point, Display, ContentWidth * 0.85f, Wrap.Balance);
+        var sub = Typeset(_slide.Field("sub"), Sub, ContentWidth * 0.75f, Wrap.Balance);
+        var gap = sub.Count > 0 ? 32 : 0;
+        var height = Sum(main) + gap + Sum(sub);
+        var top = SafeBottom - height;
+        var width = MathF.Max(main.Select(b => b.Width).DefaultIfEmpty(0).Max(), sub.Select(b => b.Width).DefaultIfEmpty(0).Max());
+
+        // The text's box, in the photo's own pixels.
+        var region = (crop.X + Margin / W * crop.W, crop.Y + top / H * crop.H, width / W * crop.W, height / H * crop.H);
+        var bright = Images.Brightest(image, region);
+        float alpha = 0.3f;
+        while (alpha < 0.9f && Rgb.Contrast(_p.Fg, bright.Mix(_p.Bg, alpha)) < 4.5) alpha += 0.05f;
+        if (Rgb.Contrast(_p.Fg, bright.Mix(_p.Bg, alpha)) < 4.5 && point is not null)
         {
-            _out.Diagnostics.Add(Diagnostic.Error("KW209", "This image cannot be read.", src.Span, "Use PNG or JPEG."));
-            return;
+            _out.Diagnostics.Add(Diagnostic.Warning("KW305", "The text cannot be made to read on this photo, even over the darkest scrim.", point.Span,
+                "Use `focus` to put a darker part of the photo under the text, or choose a calmer photo."));
         }
-        var boxH = SafeBottom - top - captionH;
-        var scale = MathF.Min(ContentWidth / codec.Info.Width, boxH / codec.Info.Height);
-        var w = codec.Info.Width * scale;
-        var h = codec.Info.Height * scale;
-        var x = Margin + (ContentWidth - w) / 2;
-        var media = Path.GetExtension(path).ToLowerInvariant() is ".jpg" or ".jpeg" ? "image/jpeg" : "image/png";
-        _out.Elements.Add(new ImageElement(x, top, w, h, data, media));
-        Region(src.Span, x, top, w, h);
-        if (caption.Count > 0) Draw(caption, Margin, top + h + 20, _p.Muted, _slide.Field("caption")!.Span);
+        const float fade = 320;
+        _out.Elements.Add(new GradientElement(0, top - fade - 40, W, fade, _p.Bg, 0, alpha));
+        _out.Elements.Add(new GradientElement(0, top - 40, W, H - top + 40, _p.Bg, alpha, alpha));
+
+        var y = Draw(main, Margin, top, _p.Fg, point?.Span);
+        Draw(sub, Margin, y + gap, _p.Fg, _slide.Field("sub")?.Span);
+    }
+
+    // ---- pictures -------------------------------------------------------------------------------
+
+    private const float ItemImageHeight = 200;
+
+    private ImageData? LoadImage(TextValue src) => LoadImage(src.Plain.Trim(), src.Span);
+
+    private ImageData? LoadImage(string relative, TextSpan span)
+    {
+        var path = Path.Combine(baseDirectory ?? ".", relative);
+        if (!File.Exists(path))
+        {
+            _out.Diagnostics.Add(Diagnostic.Error("KW209", $"No image at `{relative}`.", span, "The path is relative to the deck file."));
+            return null;
+        }
+        var image = Images.Load(path);
+        if (image is null)
+            _out.Diagnostics.Add(Diagnostic.Error("KW209", $"`{relative}` cannot be read as a picture.", span, "Use PNG, JPEG or WebP."));
+        return image;
+    }
+
+    private static (float X, float Y) FocusOf(TextValue? focus) => focus?.Plain.Trim() switch
+    {
+        "top" => (0.5f, 0f),
+        "bottom" => (0.5f, 1f),
+        "left" => (0f, 0.5f),
+        "right" => (1f, 0.5f),
+        _ => (0.5f, 0.5f),
+    };
+
+    /// <summary>A slide's picture in a box: whole (<c>fit contain</c>) or filling it (<c>fit cover</c>). Returns where it went.</summary>
+    private (float X, float Y, float W, float H)? PlaceImage(TextValue src, float x, float y, float w, float h, bool center)
+    {
+        if (LoadImage(src) is not { } image) return null;
+        var cover = _slide.Field("fit")?.Plain.Trim() == "cover";
+        return PlaceImage(image, src.Span, x, y, w, h, cover, FocusOf(_slide.Field("focus")), center);
+    }
+
+    private (float X, float Y, float W, float H) PlaceImage(ImageData image, TextSpan span, float x, float y, float w, float h,
+        bool cover, (float X, float Y) focus, bool center)
+    {
+        if (cover)
+        {
+            var crop = Images.Cover(image, w, h, focus.X, focus.Y);
+            _out.Elements.Add(new ImageElement(x, y, w, h, image) { Crop = crop });
+            CheckResolution(image, w / crop.W, span);
+            Region(span, x, y, w, h);
+            return (x, y, w, h);
+        }
+        var scale = MathF.Min(w / image.Width, h / image.Height);
+        var (dw, dh) = (image.Width * scale, image.Height * scale);
+        var (dx, dy) = (x + (center ? (w - dw) / 2 : 0), y);
+        _out.Elements.Add(new ImageElement(dx, dy, dw, dh, image));
+        CheckResolution(image, scale, span);
+        Region(span, dx, dy, dw, dh);
+        return (dx, dy, dw, dh);
+    }
+
+    /// <summary>The canvas is a 1080p screen: a picture enlarged more than 1.5× past its own pixels shows as blur.</summary>
+    private void CheckResolution(ImageData image, float scale, TextSpan span)
+    {
+        if (scale <= 1.5f) return;
+        var needW = (int)MathF.Ceiling(image.Width * scale);
+        var needH = (int)MathF.Ceiling(image.Height * scale);
+        _out.Diagnostics.Add(Diagnostic.Warning("KW306",
+            $"The picture is {image.Width}×{image.Height} px and is shown {scale:0.0}× enlarged; it will look blurry.", span,
+            $"Use a picture of at least {needW}×{needH} px, or show it smaller."));
+    }
+
+    /// <summary>The versions of every file a slide draws: when a picture changes, the slide is laid out again.</summary>
+    public string ImageStamp(Slide slide)
+    {
+        var paths = new List<string>();
+        if (slide.Field("src") is { } src) paths.Add(src.Plain.Trim());
+        paths.AddRange(slide.Items.SelectMany(i => i.Body).Where(p => p.ImagePath is not null).Select(p => p.ImagePath!));
+        var stamps = paths.Select(p => Images.Stamp(Path.Combine(baseDirectory ?? ".", p)));
+        var theme = new[] { deck.Theme.LogoPath, deck.Theme.LogoInversePath }.Where(p => p is not null).Select(p => Images.Stamp(p!));
+        return string.Join(",", stamps.Concat(theme));
     }
 
     // ---- shared parts ---------------------------------------------------------------------------
@@ -427,17 +563,18 @@ public sealed class SlideLayouter(Deck deck, FontSet fonts, string? baseDirector
         _sourceLeft = Margin;
         _sourceRight = Right - PageNumberRoom;
 
-        var onAccent = _p.Bg == theme.Accent;
-        var logoPath = onAccent ? theme.LogoInversePath : theme.LogoPath;
-        if (logoPath is { } path && Logo(path) is var (data, media, width, height))
+        // On the accent color and on a photo the usual logo would vanish: the inverse one, or none.
+        var onDark = _p.Bg == theme.Accent || _slide.Kind.Name == "photo";
+        var logoPath = onDark ? theme.LogoInversePath : theme.LogoPath;
+        if (logoPath is { } path && Images.Load(path) is { } logo)
         {
             var h = cover ? 72f : 36f;
-            var w = MathF.Min(width * h / height, cover ? 360 : 220);
-            h = MathF.Min(h, height * w / width);
-            if (cover) _out.Elements.Add(new ImageElement(Margin, Margin, w, h, data, media));
+            var w = MathF.Min(logo.Width * h / logo.Height, cover ? 360 : 220);
+            h = MathF.Min(h, logo.Height * w / logo.Width);
+            if (cover) _out.Elements.Add(new ImageElement(Margin, Margin, w, h, logo));
             else
             {
-                _out.Elements.Add(new ImageElement(Margin, H - 64 - h, w, h, data, media));
+                _out.Elements.Add(new ImageElement(Margin, H - 64 - h, w, h, logo));
                 _sourceLeft = Margin + w + 32;
             }
         }
@@ -463,18 +600,6 @@ public sealed class SlideLayouter(Deck deck, FontSet fonts, string? baseDirector
     /// <summary>Room kept at the bottom right for the page number, which is drawn apart from the cached layout.</summary>
     private const float PageNumberRoom = 72;
 
-    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, (byte[], string, int, int)?> s_logos = new();
-
-    private static (byte[] Data, string Media, int Width, int Height)? Logo(string path) => s_logos.GetOrAdd(path, p =>
-    {
-        if (!File.Exists(p)) return null;
-        var data = File.ReadAllBytes(p);
-        using var codec = SKCodec.Create(new SKMemoryStream(data));
-        if (codec is null) return null;
-        var media = Path.GetExtension(p).ToLowerInvariant() is ".jpg" or ".jpeg" ? "image/jpeg" : "image/png";
-        return (data, media, codec.Info.Width, codec.Info.Height);
-    });
-
     private void Source(TextValue source)
     {
         var room = _sourceRight - _sourceLeft;
@@ -493,12 +618,20 @@ public sealed class SlideLayouter(Deck deck, FontSet fonts, string? baseDirector
 
     private const float BulletIndent = 32;
 
-    private float DrawParas(IReadOnlyList<Para> paras, List<TextBlock> blocks, float x, float y, Rgb color)
+    /// <summary>An item's text: lines, bullets, and pictures (<c>![alt](path)</c>, filling the width, cropped to a fixed height).</summary>
+    private float DrawParas(IReadOnlyList<Para> paras, List<TextBlock> blocks, float x, float y, float width, Rgb color)
     {
         for (var i = 0; i < paras.Count; i++)
         {
             if (i > 0) y += blocks[i].Style.Size * 0.35f;
-            if (paras[i].Bullet)
+            if (paras[i].ImagePath is { } path)
+            {
+                if (LoadImage(path, paras[i].Span) is { } image)
+                    PlaceImage(image, paras[i].Span, x, y, width, ItemImageHeight, cover: true, (0.5f, 0.5f), center: false);
+                y += ItemImageHeight;
+                Check(y, paras[i].Span);
+            }
+            else if (paras[i].Bullet)
             {
                 var s = blocks[i].Style;
                 _out.Elements.Add(new EllipseElement(x + 7, y + s.LineHeight / 2, 5, _p.Accent));
@@ -513,7 +646,8 @@ public sealed class SlideLayouter(Deck deck, FontSet fonts, string? baseDirector
     }
 
     private static float ParasHeight(IReadOnlyList<Para> paras, List<TextBlock> blocks) =>
-        blocks.Sum(b => b.Height) + Math.Max(0, blocks.Count - 1) * (blocks.Count > 0 ? blocks[0].Style.Size * 0.35f : 0);
+        paras.Zip(blocks).Sum(pb => pb.First.ImagePath is null ? pb.Second.Height : ItemImageHeight)
+        + Math.Max(0, blocks.Count - 1) * (blocks.Count > 0 ? blocks[0].Style.Size * 0.35f : 0);
 
     private List<TextBlock> Typeset(TextValue? value, TextStyle style, float width, Wrap wrap)
     {

@@ -47,9 +47,22 @@ public static class SkiaRenderer
                     }
                     break;
                 case ImageElement i:
-                    using (var image = SKImage.FromEncodedData(i.Data))
+                    using (var image = SKImage.FromEncodedData(i.Image.Data))
                     {
-                        if (image is not null) canvas.DrawImage(image, SKRect.Create(i.X, i.Y, i.W, i.H));
+                        if (image is null) break;
+                        var dest = SKRect.Create(i.X, i.Y, i.W, i.H);
+                        using var sampling = new SKPaint { FilterQuality = SKFilterQuality.High, IsAntialias = true };
+                        if (i.Crop is var (cx, cy, cw, ch)) canvas.DrawImage(image, SKRect.Create(cx, cy, cw, ch), dest, sampling);
+                        else canvas.DrawImage(image, dest, sampling);
+                    }
+                    break;
+                case GradientElement g:
+                    using (var shader = SKShader.CreateLinearGradient(new SKPoint(0, g.Y), new SKPoint(0, g.Y + g.H),
+                               [Color(g.Color).WithAlpha((byte)(g.AlphaTop * 255)), Color(g.Color).WithAlpha((byte)(g.AlphaBottom * 255))],
+                               SKShaderTileMode.Clamp))
+                    using (var fill = new SKPaint { Shader = shader, IsAntialias = true })
+                    {
+                        canvas.DrawRect(g.X, g.Y, g.W, g.H, fill);
                     }
                     break;
             }

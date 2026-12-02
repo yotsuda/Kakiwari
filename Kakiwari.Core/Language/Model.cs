@@ -17,6 +17,9 @@ public sealed record Inline(string Text, InlineStyle Style);
 /// <summary>One line as the author wrote it. A line the author breaks is a break the layout keeps.</summary>
 public sealed record Para(IReadOnlyList<Inline> Inlines, TextSpan Span, bool Bullet = false)
 {
+    /// <summary>A line written <c>![alt](path)</c>: a picture in place of text. <see cref="Plain"/> is then the alt text.</summary>
+    public string? ImagePath { get; init; }
+
     public string Plain => string.Concat(Inlines.Select(i => i.Text));
 }
 

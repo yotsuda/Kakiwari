@@ -32,6 +32,17 @@ public static class Spec
         "The one thing this slide says, as a sentence: it is the slide's headline. Read in order, the points tell the whole story (`kakiwari story`).",
         Required: true);
 
+    private static readonly FieldSpec Src = new("src", "The image file (PNG, JPEG, WebP), relative to the deck. Reported if it would be enlarged enough to blur (KW306).", Required: true);
+    private static readonly FieldSpec Caption = new("caption", "A small line under the picture: what it is, or where it is from.");
+    private static readonly FieldSpec Fit = new("fit", "`contain` shows all of the picture (the default); `cover` fills the space and crops what overflows.");
+    private static readonly FieldSpec Focus = new("focus", "What to keep when the picture is cropped: `center` (the default), `top`, `bottom`, `left` or `right`.");
+
+    public static readonly IReadOnlyList<string> Fits = ["contain", "cover"];
+    public static readonly IReadOnlyList<string> Focuses = ["center", "top", "bottom", "left", "right"];
+
+    /// <summary>The item text may hold a picture: a line written <c>![alt](path)</c>.</summary>
+    public const string ItemImageDoc = " A line `![alt](path)` puts a picture there.";
+
     public static readonly IReadOnlyList<FieldSpec> CommonFields =
     [
         new("note", "Speaker notes: what to say. Not shown on the slide."),
@@ -89,15 +100,15 @@ public static class Spec
             Example: "slide number\n  point Measured, not estimated\n  stat 0 px\n    of overflow ships\n  stat 1 slide\n    laid out per keystroke"),
 
         new("cards", "Two to four parallel ideas, as cards in a row. The way to turn a list into something to look at.",
-            [Point], Item: "card", ItemDoc: "`card <heading>`, its text indented under it (lines, or `- ` bullets).", MinItems: 2, MaxItems: 4,
+            [Point], Item: "card", ItemDoc: "`card <heading>`, its text indented under it (lines, or `- ` bullets)." + ItemImageDoc, MinItems: 2, MaxItems: 4,
             Example: "slide cards\n  point Three things set it apart\n  card Measures\n    Real fonts, real widths\n  card Explains\n    Every finding says what to do\n  card Remembers\n    One slide relaid per edit"),
 
         new("steps", "A sequence: numbered steps joined by a line.",
-            [Point], Item: "step", ItemDoc: "`step <heading>`, its text indented under it.", MinItems: 2, MaxItems: 5,
+            [Point], Item: "step", ItemDoc: "`step <heading>`, its text indented under it." + ItemImageDoc, MinItems: 2, MaxItems: 5,
             Example: "slide steps\n  point How a deck gets written\n  step Brief\n    Audience, goal, time\n  step Story\n    One point per slide\n  step Check\n    Fix what it measures"),
 
         new("compare", "Two sides: before and after, theirs and ours. The second side is the one to favor.",
-            [Point], Item: "side", ItemDoc: "`side <label>`, its text indented under it (lines, or `- ` bullets).", MinItems: 2, MaxItems: 2,
+            [Point], Item: "side", ItemDoc: "`side <label>`, its text indented under it (lines, or `- ` bullets)." + ItemImageDoc, MinItems: 2, MaxItems: 2,
             Example: "slide compare\n  point Measuring beats guessing\n  side Today\n    - Width guessed per character\n  side Kakiwari\n    - Width from the font itself"),
 
         new("list", "A short list. Prefer `cards`, `table` or `steps`: a list is the last resort.",
@@ -116,9 +127,20 @@ public static class Spec
             [Point], Code: true,
             Example: "slide code\n  point A slide is a few lines\n  ```kakiwari\n  slide statement\n    point Measure, don't guess\n  ```"),
 
-        new("image", "A picture fitted into the slide, with a caption.",
-            [Point, new("src", "The image file, relative to the deck.", Required: true), new("caption", "A line under the picture.")],
+        new("image", "A picture as large as the slide allows, under the headline, with a caption.",
+            [Point, Src, Caption, Fit, Focus],
             Example: "slide image\n  point The preview follows the cursor\n  src images/preview.png\n  caption VS Code, live preview"),
+
+        new("figure", "A picture beside text: the picture makes the point, the text says what to see in it.",
+            [Point, Src, Caption, Fit, Focus,
+             new("side", "Where the picture goes: `left` (the default) or `right`."),
+             new("body", "Text beside the picture, a line per paragraph (more lines indented under it).")],
+            Bullets: true, MaxItems: 5,
+            Example: "slide figure\n  point The preview shows what was measured\n  src images/preview.png\n  - A red frame marks an overflow\n  - Click a slide to reach its text"),
+
+        new("photo", "A photograph over the whole slide, the point written on it. The scrim under the text is made as dark as the photo needs for the text to read (4.5:1).",
+            [Point, Src, Focus, new("sub", "A smaller line under the point."), Caption],
+            Example: "slide photo\n  point Every slide, measured\n  src images/hall.jpg\n  focus top"),
 
         new("closing", "The last slide: the ask, on the accent color.",
             [Point, new("sub", "A smaller line under it.")],

@@ -70,7 +70,9 @@ all points in one grammar. A point fits in two lines (KW311).
 | a comparison over several attributes | `table`     |
 | someone else's words                 | `quote`     |
 | code                                 | `code`      |
-| a picture                            | `image`     |
+| a picture, as large as it can be     | `image`     |
+| a picture, and what to see in it     | `figure`    |
+| a mood, a place, a moment            | `photo`     |
 
 Plus `cover`, `divider` (opens the current section) and `closing` (the ask, on the accent).
 `list` exists, but it is the last resort: a list is usually cards, steps or a table.
@@ -96,6 +98,12 @@ slide cards
     One slide relaid per edit
   note Spend most of the time on the first card.
 ```
+
+Pictures: `src` is relative to the deck. `fit cover` fills the space and crops (`focus top`
+keeps the top); the default shows all of it. A line `![alt](path)` in a card, step or side
+puts a picture there, filling its width. On a `photo` slide the point is written over the
+photo and the scrim under it is made just dark enough to read; you do not pick it. A picture
+enlarged enough to blur is reported (KW306) with the size it needs.
 
 Keep a slide to what can be taken in at a glance; detail goes in `note` (KW404 warns past
 about 260 characters).

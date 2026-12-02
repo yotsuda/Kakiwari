@@ -1,0 +1,39 @@
+// 画像を使う型の見本。写真は合成した風景。
+deck 画像の見せ方
+  audience Kakiwari で資料を作る人
+  goal 画像の型を使い分けられるようになる
+  time 5m
+  look ink
+
+slide photo
+  point 写真の上でも、文字は必ず読める
+  sub 暗い膜の濃さは、写真の明るさを測って決まる
+  src assets/valley.jpg
+  focus top
+  caption 合成画像
+
+slide figure
+  point プレビューは、測った結果をそのまま見せる
+  src assets/preview.png
+  caption VS Code のプレビュー（Kakiwari が描いた 1 枚）
+  - 赤い枠は、あふれたスライドの印
+  - スライドを押すと、その行へ飛ぶ
+  - 変えた 1 枚だけが描き直される
+
+slide cards
+  point 1 日の 3 つの時間
+  card 夜明け
+    ![夜明けの谷](assets/dawn.jpg)
+    空が最も静かな時間
+  card 正午
+    ![正午の谷](assets/noon.jpg)
+    影が最も短い時間
+  card 夕暮れ
+    ![夕暮れの谷](assets/dusk.jpg)
+    色が最も多い時間
+
+slide image
+  point 1 枚の画像は、入る大きさいっぱいに置く
+  src assets/valley.jpg
+  fit cover
+  caption fit cover：枠を埋め、はみ出した分を切る

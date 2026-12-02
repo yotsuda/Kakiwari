@@ -59,7 +59,7 @@ public sealed class Compilation
 
         foreach (var slide in deck.Slides)
         {
-            var context = ContextOf(deck, slide);
+            var context = ContextOf(deck, slide) + "|" + layouter.ImageStamp(slide);
             SlideLayout body;
             if (cache.TryGetValue(slide.Green, out var hit) && hit.Context == context)
             {

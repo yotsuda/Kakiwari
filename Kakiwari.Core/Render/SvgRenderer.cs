@@ -17,6 +17,7 @@ public static class SvgRenderer
             $"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 {SlideLayout.Width} {SlideLayout.Height}\" width=\"{SlideLayout.Width}\" height=\"{SlideLayout.Height}\" style=\"font-kerning:none;font-feature-settings:normal\">");
         sb.Append(CultureInfo.InvariantCulture, $"<rect width=\"{SlideLayout.Width}\" height=\"{SlideLayout.Height}\" fill=\"{slide.Background.Hex}\"/>");
 
+        var gradients = 0;
         foreach (var e in slide.Elements)
         {
             switch (e)
@@ -43,8 +44,26 @@ public static class SvgRenderer
                         $"<text x=\"{F(t.X)}\" y=\"{F(t.Baseline)}\" font-family=\"'{family}'\" font-size=\"{F(t.Size)}\" font-weight=\"{weight}\" fill=\"{t.Fill.Hex}\" xml:space=\"preserve\">{Escape(t.Text)}</text>");
                     break;
                 case ImageElement i:
+                    var href = $"data:{i.Image.MediaType};base64,{Convert.ToBase64String(i.Image.Data)}";
+                    if (i.Crop is var (cx, cy, cw, ch))
+                    {
+                        // The crop as a viewport onto the whole picture: exactly what Skia's source rectangle draws.
+                        sb.Append(CultureInfo.InvariantCulture,
+                            $"<svg x=\"{F(i.X)}\" y=\"{F(i.Y)}\" width=\"{F(i.W)}\" height=\"{F(i.H)}\" viewBox=\"{F(cx)} {F(cy)} {F(cw)} {F(ch)}\" preserveAspectRatio=\"none\"><image width=\"{i.Image.Width}\" height=\"{i.Image.Height}\" href=\"{href}\"/></svg>");
+                    }
+                    else
+                    {
+                        sb.Append(CultureInfo.InvariantCulture,
+                            $"<image x=\"{F(i.X)}\" y=\"{F(i.Y)}\" width=\"{F(i.W)}\" height=\"{F(i.H)}\" preserveAspectRatio=\"none\" href=\"{href}\"/>");
+                    }
+                    break;
+                case GradientElement g:
+                    // Ids carry the slide's index: the preview puts every slide's SVG in one document.
+                    var id = $"k{slide.Index}g{gradients++}";
                     sb.Append(CultureInfo.InvariantCulture,
-                        $"<image x=\"{F(i.X)}\" y=\"{F(i.Y)}\" width=\"{F(i.W)}\" height=\"{F(i.H)}\" href=\"data:{i.MediaType};base64,{Convert.ToBase64String(i.Data)}\"/>");
+                        $"<defs><linearGradient id=\"{id}\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\"><stop offset=\"0\" stop-color=\"{g.Color.Hex}\" stop-opacity=\"{F(g.AlphaTop)}\"/><stop offset=\"1\" stop-color=\"{g.Color.Hex}\" stop-opacity=\"{F(g.AlphaBottom)}\"/></linearGradient></defs>");
+                    sb.Append(CultureInfo.InvariantCulture,
+                        $"<rect x=\"{F(g.X)}\" y=\"{F(g.Y)}\" width=\"{F(g.W)}\" height=\"{F(g.H)}\" fill=\"url(#{id})\"/>");
                     break;
             }
         }

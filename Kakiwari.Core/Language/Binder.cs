@@ -371,9 +371,13 @@ public sealed class Binder
         {
             _diagnostics.Add(Diagnostic.Error("KW204", "A code slide needs a ``` block.", slide.HeaderSpan));
         }
-        if (slide.Fields.TryGetValue("tone", out var tone) && !Spec.Tones.Contains(tone.Plain.Trim()))
+        foreach (var (field, allowed) in new[] { ("tone", Spec.Tones), ("fit", Spec.Fits), ("focus", Spec.Focuses), ("side", (IReadOnlyList<string>)["left", "right"]) })
         {
-            _diagnostics.Add(Diagnostic.Error("KW206", $"There is no tone `{tone.Plain.Trim()}`.", tone.Span, "Tones: base, alt, accent."));
+            if (slide.Fields.TryGetValue(field, out var v) && !allowed.Contains(v.Plain.Trim()))
+            {
+                _diagnostics.Add(Diagnostic.Error("KW206", $"`{field}` cannot be `{v.Plain.Trim()}`.", v.Span,
+                    $"`{field}` is one of: " + string.Join(", ", allowed) + "."));
+            }
         }
     }
 
@@ -447,11 +451,19 @@ public sealed class Binder
         foreach (var child in line.ChildNodes())
         {
             if (child.Kind == SyntaxKind.BulletLine) body.Add(BulletPara(child));
-            else if (child.ChildTokens().FirstOrDefault() is { } t) body.Add(ParsePara(t.Text, t.Span));
+            else if (child.ChildTokens().FirstOrDefault() is { } t)
+            {
+                var image = ImageLine.Match(t.Text);
+                body.Add(image.Success
+                    ? new Para([new Inline(image.Groups["alt"].Value, InlineStyle.None)], t.Span) { ImagePath = image.Groups["src"].Value.Trim() }
+                    : ParsePara(t.Text, t.Span));
+            }
             body.AddRange(ReadBody(child));
         }
         return body;
     }
+
+    private static readonly System.Text.RegularExpressions.Regex ImageLine = new(@"^!\[(?<alt>[^\]]*)\]\((?<src>[^)]+)\)$");
 
     private static Para BulletPara(SyntaxNode bullet)
     {

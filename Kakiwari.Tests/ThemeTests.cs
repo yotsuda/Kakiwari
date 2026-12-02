@@ -36,7 +36,7 @@ public class ThemeTests : IDisposable
 
         var closing = c.Slides[^1];
         var logo = Assert.Single(closing.Elements.OfType<ImageElement>());
-        Assert.NotEqual(content.Elements.OfType<ImageElement>().Single().Data, logo.Data);       // the inverse logo
+        Assert.NotEqual(content.Elements.OfType<ImageElement>().Single().Image.Path, logo.Image.Path);       // the inverse logo
     }
 
     [Fact]
