@@ -12,14 +12,15 @@
 試作 0.2。動くもの:
 
 - 構文（red-green、完全に戻せる、ブロック単位の再利用）、binder、組版、SVG/PNG/PDF/一覧画像
-- 型 17 種: cover, divider, statement, number, cards, steps, compare, list, table, quote, code,
-  image, figure, photo, timeline, tree, closing
+- 型 21 種: cover, divider, statement, number, cards, steps, compare, list, table, quote, code,
+  image, figure, photo, timeline, tree, cycle, matrix, pyramid, funnel, closing
+- 編集できる PPTX の書き出し（CLI の build、VS Code の「Export to PowerPoint」）
 - テーマ: `theme` ブロック / `.kwt` テンプレート。色、書体、ロゴ（反転版も）、フッター、章名
 - 画像: 切り抜き（fit / focus）、写真の上の文字が読める暗さの自動調整、解像度の検査
 - CLI: `guide`、`story`、`check [--json]`、`build`
 - 言語サーバー: 診断、補完（テーマ・色・書体・値まで）、ホバー、アウトライン、プレビュー送信
 - VS Code 拡張: 色分け、プレビュー。開発時はサーバーを一時フォルダへ複製して起動する（ビルドがロックされない）
-- テスト 46 件
+- テスト 55 件（PPTX は Open XML の検証器にかける）
 - サンプル: `samples/kakiwari.kwr`、`samples/acme/`（テンプレート）、`samples/images/`、`samples/diagrams.kwr`
 
 ## 2. コマンド
@@ -39,4 +40,4 @@ code --extensionDevelopmentPath=C:\MyProj\Kakiwari\editors\vscode C:\MyProj\Kaki
 
 ## 3. 次の一手の候補
 
-DESIGN.md §8。図の型の追加、編集できる PPTX、MCP ツール。ライセンスは保留（private）。
+DESIGN.md §8。MCP ツール、自由な構成図、和文の分かち書き。ライセンスは保留（private）。

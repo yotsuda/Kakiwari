@@ -153,7 +153,8 @@ Fix errors first, then warnings. Infos (KW401, KW403, KW313) are advice.
 kakiwari build deck.kwr
 ```
 
-writes `sheet.png`, every slide on one image with any slide that has a finding framed in
+writes `deck.pptx` (editable in PowerPoint: native shapes, one text box per block,
+speaker notes from `note`), `deck.pdf`, and `sheet.png`, every slide on one image with any slide that has a finding framed in
 red or amber. Look at it once for rhythm (repeated kinds, a long run of the same layout,
 a section with no divider). You do not need to inspect slides one by one for overflow:
 `check` already measured them.

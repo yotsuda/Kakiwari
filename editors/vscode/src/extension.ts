@@ -32,6 +32,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     context.subscriptions.push(
         vscode.commands.registerCommand('kakiwari.openPreview', () => openPreview(context)),
         vscode.commands.registerCommand('kakiwari.showStory', showStory),
+        vscode.commands.registerCommand('kakiwari.exportPptx', exportPptx),
         vscode.window.onDidChangeTextEditorSelection(e => {
             if (e.textEditor.document.languageId === 'kakiwari') {
                 preview?.follow(e.textEditor.document.uri.toString(), e.selections[0].active.line);
@@ -78,6 +79,25 @@ async function showStory(): Promise<void> {
     const story = await client.sendRequest<string>('kakiwari/story', { uri: editor.document.uri.toString() });
     const document = await vscode.workspace.openTextDocument({ content: story, language: 'plaintext' });
     await vscode.window.showTextDocument(document, vscode.ViewColumn.Beside);
+}
+
+async function exportPptx(): Promise<void> {
+    const editor = vscode.window.activeTextEditor;
+    if (!editor || editor.document.languageId !== 'kakiwari' || !client) return;
+    if (editor.document.isUntitled) {
+        void vscode.window.showWarningMessage('Kakiwari: save the deck first; the .pptx is written beside it.');
+        return;
+    }
+    const result = await client.sendRequest<{ path?: string; slides?: number; errors?: number; error?: string }>(
+        'kakiwari/exportPptx', { uri: editor.document.uri.toString() });
+    if (result.error || !result.path) {
+        void vscode.window.showErrorMessage(`Kakiwari: ${result.error ?? 'the export failed.'}`);
+        return;
+    }
+    const note = result.errors ? ` (${result.errors} error(s) still in the deck)` : '';
+    const choice = await vscode.window.showInformationMessage(
+        `Kakiwari: wrote ${path.basename(result.path)}, ${result.slides} slides${note}.`, 'Open');
+    if (choice === 'Open') await vscode.env.openExternal(vscode.Uri.file(result.path));
 }
 
 /** A message leaves out the SVG of a slide that did not change: fill it in from the one before. */

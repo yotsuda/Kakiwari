@@ -57,12 +57,23 @@
         "command": "kakiwari.showStory",
         "title": "Show the Story (one point per slide)",
         "category": "Kakiwari"
+      },
+      {
+        "command": "kakiwari.exportPptx",
+        "title": "Export to PowerPoint (.pptx)",
+        "category": "Kakiwari",
+        "icon": "$(export)"
       }
     ],
     "menus": {
       "editor/title": [
         {
           "command": "kakiwari.openPreview",
+          "when": "editorLangId == kakiwari",
+          "group": "navigation"
+        },
+        {
+          "command": "kakiwari.exportPptx",
           "when": "editorLangId == kakiwari",
           "group": "navigation"
         }

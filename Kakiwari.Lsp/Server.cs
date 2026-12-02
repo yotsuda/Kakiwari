@@ -116,6 +116,27 @@ public sealed class Server(JsonRpc rpc)
     public string Story(JsonElement p) =>
         _documents.TryGetValue(p.GetProperty("uri").GetString()!, out var doc) && doc.Compilation is { } c ? Report.Story(c) : "";
 
+    /// <summary>Writes the deck as an editable PowerPoint file beside it (or at <c>path</c>); answers where, or why not.</summary>
+    [JsonRpcMethod("kakiwari/exportPptx")]
+    public object ExportPptx(JsonElement p)
+    {
+        if (!_documents.TryGetValue(p.GetProperty("uri").GetString()!, out var doc) || doc.Compilation is not { } c)
+            return new { error = "The deck is not open." };
+        var target = p.TryGetProperty("path", out var given) && given.GetString() is { Length: > 0 } explicitPath
+            ? explicitPath
+            : Path.ChangeExtension(doc.Path, ".pptx");
+        try
+        {
+            using (var stream = File.Create(target)) Kakiwari.Render.PptxWriter.Write(c, stream);
+            var errors = c.Diagnostics.Count(d => d.Severity == Severity.Error);
+            return new { path = target, slides = c.Slides.Count, errors };
+        }
+        catch (IOException e)
+        {
+            return new { error = $"Cannot write {Path.GetFileName(target)}: {e.Message} Close it in PowerPoint and try again." };
+        }
+    }
+
     private async Task Update(Document doc, string text)
     {
         await _gate.WaitAsync();

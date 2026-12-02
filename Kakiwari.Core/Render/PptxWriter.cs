@@ -1,0 +1,317 @@
+using System.Globalization;
+using System.Security;
+using System.Text;
+using DocumentFormat.OpenXml;
+using DocumentFormat.OpenXml.Packaging;
+using Kakiwari.Language;
+using Kakiwari.Layout;
+using SkiaSharp;
+
+namespace Kakiwari.Render;
+
+/// <summary>
+/// The deck as an editable PowerPoint file. Every element of the layout becomes a native shape: boxes,
+/// circles, polygons and arrows as shapes, pictures with their crop, and each block of text as one text
+/// box holding the layout's own line breaks, line height and faces, so a person can open it in
+/// PowerPoint and go on editing. Speaker notes come from each slide's <c>note</c>.
+/// The package is made with the Open XML SDK; each part's XML is written here.
+/// </summary>
+public static class PptxWriter
+{
+    /// <summary>EMU per layout pixel: the 1920 px canvas is PowerPoint's 13.333 in (12,192,000 EMU) slide.</summary>
+    private const long Emu = 6350;
+    private const long SlideCx = 12192000, SlideCy = 6858000;
+
+    private const string NsA = "http://schemas.openxmlformats.org/drawingml/2006/main";
+    private const string NsR = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+    private const string NsP = "http://schemas.openxmlformats.org/presentationml/2006/main";
+    private static readonly string Ns = $"xmlns:a=\"{NsA}\" xmlns:r=\"{NsR}\" xmlns:p=\"{NsP}\"";
+
+    public static void Write(Compilation compilation, Stream output)
+    {
+        using var document = PresentationDocument.Create(output, PresentationDocumentType.Presentation);
+        var deck = compilation.Deck;
+        var fonts = compilation.Fonts;
+        document.PackageProperties.Title = deck.Title;
+        document.PackageProperties.Creator = "Kakiwari";
+
+        var presentation = document.AddPresentationPart();
+        var master = presentation.AddNewPart<SlideMasterPart>();
+        var theme = master.AddNewPart<ThemePart>();
+        Feed(theme, ThemeXml(deck.Theme, fonts));
+        presentation.AddPart(theme);
+        var layout = master.AddNewPart<SlideLayoutPart>();
+        layout.AddPart(master);
+        Feed(layout, $"<p:sldLayout {Ns} preserve=\"1\"><p:cSld name=\"Kakiwari\">{EmptyTree}</p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sldLayout>");
+        Feed(master, $"<p:sldMaster {Ns}><p:cSld>{EmptyTree}</p:cSld>{ColorMap}<p:sldLayoutIdLst><p:sldLayoutId id=\"2147483649\" r:id=\"{master.GetIdOfPart(layout)}\"/></p:sldLayoutIdLst></p:sldMaster>");
+
+        var notesMaster = presentation.AddNewPart<NotesMasterPart>();
+        var notesTheme = notesMaster.AddNewPart<ThemePart>();
+        Feed(notesTheme, ThemeXml(deck.Theme, fonts));
+        Feed(notesMaster, $"<p:notesMaster {Ns}><p:cSld>{EmptyTree}</p:cSld>{ColorMap}</p:notesMaster>");
+
+        var slideIds = new StringBuilder();
+        for (var i = 0; i < compilation.Slides.Count; i++)
+        {
+            var slidePart = presentation.AddNewPart<SlidePart>();
+            slidePart.AddPart(layout);
+            Feed(slidePart, SlideXml(compilation.Slides[i], fonts, slidePart));
+
+            if (deck.Slides[i].Field("note") is { } note)
+            {
+                var notes = slidePart.AddNewPart<NotesSlidePart>();
+                notes.AddPart(notesMaster);
+                notes.AddPart(slidePart);
+                Feed(notes, NotesXml(note.Plain, fonts));
+            }
+            slideIds.Append(CultureInfo.InvariantCulture, $"<p:sldId id=\"{256 + i}\" r:id=\"{presentation.GetIdOfPart(slidePart)}\"/>");
+        }
+
+        Feed(presentation, $"<p:presentation {Ns} saveSubsetFonts=\"1\">"
+            + $"<p:sldMasterIdLst><p:sldMasterId id=\"2147483648\" r:id=\"{presentation.GetIdOfPart(master)}\"/></p:sldMasterIdLst>"
+            + $"<p:notesMasterIdLst><p:notesMasterId r:id=\"{presentation.GetIdOfPart(notesMaster)}\"/></p:notesMasterIdLst>"
+            + $"<p:sldIdLst>{slideIds}</p:sldIdLst>"
+            + $"<p:sldSz cx=\"{SlideCx}\" cy=\"{SlideCy}\"/><p:notesSz cx=\"6858000\" cy=\"9144000\"/>"
+            + "</p:presentation>");
+    }
+
+    private const string EmptyTree =
+        "<p:spTree><p:nvGrpSpPr><p:cNvPr id=\"1\" name=\"\"/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr>"
+        + "<p:grpSpPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"0\" cy=\"0\"/><a:chOff x=\"0\" y=\"0\"/><a:chExt cx=\"0\" cy=\"0\"/></a:xfrm></p:grpSpPr></p:spTree>";
+
+    private const string ColorMap =
+        "<p:clrMap bg1=\"lt1\" tx1=\"dk1\" bg2=\"lt2\" tx2=\"dk2\" accent1=\"accent1\" accent2=\"accent2\" accent3=\"accent3\" "
+        + "accent4=\"accent4\" accent5=\"accent5\" accent6=\"accent6\" hlink=\"hlink\" folHlink=\"folHlink\"/>";
+
+    // ---- a slide --------------------------------------------------------------------------------
+
+    private sealed class Shapes(FontSet fonts, SlidePart part)
+    {
+        private readonly StringBuilder _xml = new();
+        private readonly Dictionary<string, string> _images = [];
+        private int _id = 2;
+
+        public override string ToString() => _xml.ToString();
+
+        public void Add(Element e)
+        {
+            switch (e)
+            {
+                case RectElement r:
+                    var geometry = r.Radius > 0
+                        ? $"<a:prstGeom prst=\"roundRect\"><a:avLst><a:gd name=\"adj\" fmla=\"val {(long)(r.Radius / MathF.Max(1, MathF.Min(r.W, r.H)) * 100000)}\"/></a:avLst></a:prstGeom>"
+                        : "<a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom>";
+                    Shape("Rectangle", r.X, r.Y, r.W, r.H, geometry + Solid(r.Fill) + "<a:ln><a:noFill/></a:ln>");
+                    break;
+
+                case GradientElement g:
+                    var stops = $"<a:gs pos=\"0\">{Color(g.Color, g.AlphaTop)}</a:gs><a:gs pos=\"100000\">{Color(g.Color, g.AlphaBottom)}</a:gs>";
+                    Shape("Scrim", g.X, g.Y, g.W, g.H, "<a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom>"
+                        + $"<a:gradFill rotWithShape=\"1\"><a:gsLst>{stops}</a:gsLst><a:lin ang=\"5400000\" scaled=\"0\"/></a:gradFill><a:ln><a:noFill/></a:ln>");
+                    break;
+
+                case EllipseElement c:
+                    Shape("Oval", c.Cx - c.R, c.Cy - c.R, 2 * c.R, 2 * c.R,
+                        "<a:prstGeom prst=\"ellipse\"><a:avLst/></a:prstGeom>" + Solid(c.Fill) + "<a:ln><a:noFill/></a:ln>");
+                    break;
+
+                case PolygonElement p:
+                    Polygon(p);
+                    break;
+
+                case LineElement l:
+                    Line(l);
+                    break;
+
+                case ImageElement i:
+                    Picture(i);
+                    break;
+
+                case TextBox t:
+                    Text(t);
+                    break;
+
+                case TextElement { Boxed: false } t:
+                    // A run with no box of its own (a page number, a code line): one box, one line.
+                    var lineHeight = t.Size * 1.25f;
+                    var top = t.Baseline - (lineHeight - t.Size) / 2 - t.Size * 0.88f;
+                    Text(new TextBox(t.X, top, fonts.Measure(t.Face, t.Size, t.Text), lineHeight, t.Size, false, [[(t.Text, t.Face, t.Fill)]]));
+                    break;
+            }
+        }
+
+        private void Shape(string name, float x, float y, float w, float h, string properties, string body = "", bool textBox = false)
+        {
+            var id = _id++;
+            _xml.Append(CultureInfo.InvariantCulture,
+                $"<p:sp><p:nvSpPr><p:cNvPr id=\"{id}\" name=\"{name} {id}\"/><p:cNvSpPr{(textBox ? " txBox=\"1\"" : "")}/><p:nvPr/></p:nvSpPr>"
+                + $"<p:spPr>{Xfrm(x, y, w, h)}{properties}</p:spPr>{body}</p:sp>");
+        }
+
+        private void Polygon(PolygonElement p)
+        {
+            var (minX, minY) = (p.Points.Min(q => q.X), p.Points.Min(q => q.Y));
+            var (w, h) = (p.Points.Max(q => q.X) - minX, p.Points.Max(q => q.Y) - minY);
+            var (cw, ch) = (E(w), E(h));
+            var path = new StringBuilder();
+            for (var k = 0; k < p.Points.Count; k++)
+            {
+                var pt = $"<a:pt x=\"{E(p.Points[k].X - minX)}\" y=\"{E(p.Points[k].Y - minY)}\"/>";
+                path.Append(k == 0 ? $"<a:moveTo>{pt}</a:moveTo>" : $"<a:lnTo>{pt}</a:lnTo>");
+            }
+            Shape("Freeform", minX, minY, w, h,
+                "<a:custGeom><a:avLst/><a:gdLst/><a:ahLst/><a:cxnLst/><a:rect l=\"0\" t=\"0\" r=\"r\" b=\"b\"/>"
+                + $"<a:pathLst><a:path w=\"{cw}\" h=\"{ch}\">{path}<a:close/></a:path></a:pathLst></a:custGeom>"
+                + Solid(p.Fill) + "<a:ln><a:noFill/></a:ln>");
+        }
+
+        private void Line(LineElement l)
+        {
+            var id = _id++;
+            var flip = (l.X2 < l.X1 ? " flipH=\"1\"" : "") + (l.Y2 < l.Y1 ? " flipV=\"1\"" : "");
+            var (x, y) = (MathF.Min(l.X1, l.X2), MathF.Min(l.Y1, l.Y2));
+            var (w, h) = (MathF.Abs(l.X2 - l.X1), MathF.Abs(l.Y2 - l.Y1));
+            var arrow = l.Arrow ? "<a:tailEnd type=\"triangle\" w=\"med\" len=\"med\"/>" : "";
+            _xml.Append(CultureInfo.InvariantCulture,
+                $"<p:cxnSp><p:nvCxnSpPr><p:cNvPr id=\"{id}\" name=\"Line {id}\"/><p:cNvCxnSpPr/><p:nvPr/></p:nvCxnSpPr>"
+                + $"<p:spPr><a:xfrm{flip}><a:off x=\"{E(x)}\" y=\"{E(y)}\"/><a:ext cx=\"{E(w)}\" cy=\"{E(h)}\"/></a:xfrm>"
+                + $"<a:prstGeom prst=\"line\"><a:avLst/></a:prstGeom><a:ln w=\"{E(l.Width)}\">{Solid(l.Stroke)}{arrow}</a:ln></p:spPr></p:cxnSp>");
+        }
+
+        private void Picture(ImageElement i)
+        {
+            if (!_images.TryGetValue(i.Image.Path, out var rel))
+            {
+                var (data, type) = i.Image.MediaType switch
+                {
+                    "image/jpeg" => (i.Image.Data, ImagePartType.Jpeg),
+                    "image/png" => (i.Image.Data, ImagePartType.Png),
+                    _ => (ToPng(i.Image.Data), ImagePartType.Png), // WebP, GIF: PowerPoint is safest with PNG
+                };
+                var image = part.AddImagePart(type);
+                using (var s = new MemoryStream(data)) image.FeedData(s);
+                rel = part.GetIdOfPart(image);
+                _images[i.Image.Path] = rel;
+            }
+            var crop = "";
+            if (i.Crop is var (cx, cy, cw, ch))
+            {
+                long P(float v) => (long)Math.Round(v * 100000);
+                var (iw, ih) = ((float)i.Image.Width, (float)i.Image.Height);
+                crop = $"<a:srcRect l=\"{P(cx / iw)}\" t=\"{P(cy / ih)}\" r=\"{P((iw - cx - cw) / iw)}\" b=\"{P((ih - cy - ch) / ih)}\"/>";
+            }
+            var id = _id++;
+            _xml.Append(
+                $"<p:pic><p:nvPicPr><p:cNvPr id=\"{id}\" name=\"Picture {id}\" descr=\"{Escape(Path.GetFileName(i.Image.Path))}\"/>"
+                + "<p:cNvPicPr><a:picLocks noChangeAspect=\"1\"/></p:cNvPicPr><p:nvPr/></p:nvPicPr>"
+                + $"<p:blipFill><a:blip r:embed=\"{rel}\"/>{crop}<a:stretch><a:fillRect/></a:stretch></p:blipFill>"
+                + $"<p:spPr>{Xfrm(i.X, i.Y, i.W, i.H)}<a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></p:spPr></p:pic>");
+        }
+
+        /// <summary>
+        /// One text box per block: the layout's lines as line breaks inside one paragraph, the layout's
+        /// line height as exact spacing. Wrapping stays on so that edited text reflows; the box gets a
+        /// little slack so PowerPoint's own metrics never wrap a line the layout kept whole.
+        /// </summary>
+        private void Text(TextBox t)
+        {
+            var slack = t.W * 0.04f + t.Size * 0.5f;
+            var (x, w) = t.Center ? (t.X - slack / 2, t.W + slack) : (t.X, t.W + slack);
+            var h = t.Lines.Count * t.LineHeight;
+            var align = t.Center ? "ctr" : "l";
+            var spacing = (long)Math.Round(t.LineHeight * 0.5 * 100); // px → pt (×0.5) → hundredths
+            var size = (long)Math.Round(t.Size * 0.5 * 100);
+
+            var runs = new StringBuilder();
+            for (var k = 0; k < t.Lines.Count; k++)
+            {
+                if (k > 0) runs.Append(CultureInfo.InvariantCulture, $"<a:br>{RunProperties(t.Lines[k - 1].LastOrDefault(), size)}</a:br>");
+                foreach (var run in t.Lines[k])
+                    runs.Append(CultureInfo.InvariantCulture, $"<a:r>{RunProperties(run, size)}<a:t>{Escape(run.Text)}</a:t></a:r>");
+            }
+            var body = "<p:txBody><a:bodyPr wrap=\"square\" lIns=\"0\" tIns=\"0\" rIns=\"0\" bIns=\"0\" anchor=\"t\"><a:noAutofit/></a:bodyPr><a:lstStyle/>"
+                + $"<a:p><a:pPr algn=\"{align}\"><a:lnSpc><a:spcPts val=\"{spacing}\"/></a:lnSpc><a:spcBef><a:spcPts val=\"0\"/></a:spcBef></a:pPr>{runs}</a:p></p:txBody>";
+            Shape("TextBox", x, t.Y, w, h, "<a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom><a:noFill/>", body, textBox: true);
+        }
+
+        private string RunProperties((string Text, FaceKind Face, Rgb Fill) run, long size)
+        {
+            var bold = run.Face is FaceKind.Bold or FaceKind.Head ? " b=\"1\"" : "";
+            var latin = Escape(fonts.Family(run.Face));
+            var ea = Escape(run.Face == FaceKind.Mono ? fonts.SansFamily : fonts.Family(run.Face));
+            return $"<a:rPr lang=\"ja-JP\" altLang=\"en-US\" sz=\"{size}\"{bold} dirty=\"0\">{Solid(run.Fill)}"
+                + $"<a:latin typeface=\"{latin}\"/><a:ea typeface=\"{ea}\"/><a:cs typeface=\"{latin}\"/></a:rPr>";
+        }
+    }
+
+    private static string SlideXml(SlideLayout slide, FontSet fonts, SlidePart part)
+    {
+        var shapes = new Shapes(fonts, part);
+        foreach (var e in slide.Elements) shapes.Add(e);
+        var tree = EmptyTree.Replace("</p:spTree>", shapes + "</p:spTree>");
+        return $"<p:sld {Ns}><p:cSld><p:bg><p:bgPr>{Solid(slide.Background)}<a:effectLst/></p:bgPr></p:bg>{tree}</p:cSld>"
+            + "<p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>";
+    }
+
+    private static string NotesXml(string note, FontSet fonts)
+    {
+        var paragraphs = string.Concat(note.Split('\n').Select(line =>
+            $"<a:p><a:r><a:rPr lang=\"ja-JP\" altLang=\"en-US\" dirty=\"0\"><a:latin typeface=\"{Escape(fonts.SansFamily)}\"/><a:ea typeface=\"{Escape(fonts.SansFamily)}\"/></a:rPr><a:t>{Escape(line)}</a:t></a:r></a:p>"));
+        var image = "<p:sp><p:nvSpPr><p:cNvPr id=\"2\" name=\"Slide Image\"/><p:cNvSpPr><a:spLocks noGrp=\"1\" noRot=\"1\" noChangeAspect=\"1\"/></p:cNvSpPr>"
+            + "<p:nvPr><p:ph type=\"sldImg\"/></p:nvPr></p:nvSpPr><p:spPr><a:xfrm><a:off x=\"381000\" y=\"685800\"/><a:ext cx=\"6096000\" cy=\"3429000\"/></a:xfrm></p:spPr></p:sp>";
+        var text = "<p:sp><p:nvSpPr><p:cNvPr id=\"3\" name=\"Notes\"/><p:cNvSpPr><a:spLocks noGrp=\"1\"/></p:cNvSpPr><p:nvPr><p:ph type=\"body\" idx=\"1\"/></p:nvPr></p:nvSpPr>"
+            + "<p:spPr><a:xfrm><a:off x=\"685800\" y=\"4343400\"/><a:ext cx=\"5486400\" cy=\"4114800\"/></a:xfrm></p:spPr>"
+            + $"<p:txBody><a:bodyPr/><a:lstStyle/>{paragraphs}</p:txBody></p:sp>";
+        return $"<p:notes {Ns}><p:cSld>{EmptyTree.Replace("</p:spTree>", image + text + "</p:spTree>")}</p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:notes>";
+    }
+
+    /// <summary>The deck's look as an Office theme: its colors in the scheme and its faces as the theme fonts, so edits in PowerPoint keep to them.</summary>
+    private static string ThemeXml(Theme t, FontSet fonts)
+    {
+        string C(string name, Rgb c) => $"<a:{name}><a:srgbClr val=\"{Hex(c)}\"/></a:{name}>";
+        string Font(string family) => $"<a:latin typeface=\"{Escape(family)}\"/><a:ea typeface=\"{Escape(family)}\"/><a:cs typeface=\"{Escape(family)}\"/>";
+        const string fill = "<a:solidFill><a:schemeClr val=\"phClr\"/></a:solidFill>";
+        const string line = "<a:ln w=\"6350\"><a:solidFill><a:schemeClr val=\"phClr\"/></a:solidFill></a:ln>";
+        const string effect = "<a:effectStyle><a:effectLst/></a:effectStyle>";
+        return $"<a:theme xmlns:a=\"{NsA}\" name=\"Kakiwari\"><a:themeElements>"
+            + "<a:clrScheme name=\"Kakiwari\">"
+            + C("dk1", t.Fg) + C("lt1", t.Bg) + C("dk2", t.Muted) + C("lt2", t.Bg2)
+            + C("accent1", t.Accent) + C("accent2", t.Muted) + C("accent3", t.Line) + C("accent4", t.Fg)
+            + C("accent5", t.Bg2) + C("accent6", t.OnAccent) + C("hlink", t.Accent) + C("folHlink", t.Muted)
+            + "</a:clrScheme>"
+            + $"<a:fontScheme name=\"Kakiwari\"><a:majorFont>{Font(fonts.Family(FaceKind.Head))}</a:majorFont><a:minorFont>{Font(fonts.SansFamily)}</a:minorFont></a:fontScheme>"
+            + "<a:fmtScheme name=\"Kakiwari\">"
+            + $"<a:fillStyleLst>{fill}{fill}{fill}</a:fillStyleLst><a:lnStyleLst>{line}{line}{line}</a:lnStyleLst>"
+            + $"<a:effectStyleLst>{effect}{effect}{effect}</a:effectStyleLst><a:bgFillStyleLst>{fill}{fill}{fill}</a:bgFillStyleLst>"
+            + "</a:fmtScheme></a:themeElements><a:objectDefaults/><a:extraClrSchemeLst/></a:theme>";
+    }
+
+    // ---- helpers --------------------------------------------------------------------------------
+
+    private static void Feed(OpenXmlPart part, string xml)
+    {
+        using var stream = new MemoryStream(Encoding.UTF8.GetBytes("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>" + xml));
+        part.FeedData(stream);
+    }
+
+    private static long E(float px) => (long)Math.Round(px * Emu);
+
+    private static string Xfrm(float x, float y, float w, float h) =>
+        $"<a:xfrm><a:off x=\"{E(x)}\" y=\"{E(y)}\"/><a:ext cx=\"{E(MathF.Max(w, 0))}\" cy=\"{E(MathF.Max(h, 0))}\"/></a:xfrm>";
+
+    private static string Hex(Rgb c) => c.Hex[1..];
+
+    private static string Solid(Rgb c) => $"<a:solidFill><a:srgbClr val=\"{Hex(c)}\"/></a:solidFill>";
+
+    private static string Color(Rgb c, float alpha) =>
+        $"<a:srgbClr val=\"{Hex(c)}\"><a:alpha val=\"{(long)Math.Round(Math.Clamp(alpha, 0, 1) * 100000)}\"/></a:srgbClr>";
+
+    private static string Escape(string s) => SecurityElement.Escape(s) ?? "";
+
+    private static byte[] ToPng(byte[] data)
+    {
+        using var bitmap = SKBitmap.Decode(data);
+        using var encoded = bitmap.Encode(SKEncodedImageFormat.Png, 100);
+        return encoded.ToArray();
+    }
+}

@@ -79,5 +79,17 @@ public class LspTests
         var symbols = await rpc.InvokeWithParameterObjectAsync<JsonElement>("textDocument/documentSymbol",
             new { textDocument = new { uri = Uri } });
         Assert.Equal("2. two, edited", symbols[1].GetProperty("name").GetString());
+
+        var target = Path.Combine(Path.GetTempPath(), $"kakiwari-{Guid.NewGuid():N}.pptx");
+        try
+        {
+            var export = await rpc.InvokeWithParameterObjectAsync<JsonElement>("kakiwari/exportPptx", new { uri = Uri, path = target });
+            Assert.Equal(2, export.GetProperty("slides").GetInt32());
+            Assert.True(new FileInfo(target).Length > 0);
+        }
+        finally
+        {
+            File.Delete(target);
+        }
     }
 }
