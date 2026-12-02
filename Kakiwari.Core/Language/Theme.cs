@@ -52,6 +52,54 @@ public readonly record struct Rgb(byte R, byte G, byte B)
 /// </summary>
 public sealed record Theme(string Name, Rgb Bg, Rgb Bg2, Rgb Fg, Rgb Muted, Rgb Accent, Rgb OnAccent, Rgb Line)
 {
+    public const string DefaultSans = "Noto Sans JP";
+    public const string DefaultMono = "Cascadia Mono";
+
+    /// <summary>The headline and display face (drawn bold).</summary>
+    public string HeadFamily { get; init; } = DefaultSans;
+    public string BodyFamily { get; init; } = DefaultSans;
+    public string MonoFamily { get; init; } = DefaultMono;
+
+    /// <summary>The frame every page shares: a logo (an absolute path), a footer line, the section's name at the top.</summary>
+    public string? LogoPath { get; init; }
+    /// <summary>The logo for the accent tone, where the usual one would vanish. Without it, accent slides show no logo.</summary>
+    public string? LogoInversePath { get; init; }
+    public string? Footer { get; init; }
+    public bool SectionLabel { get; init; }
+
+    /// <summary>The colors by their names in a <c>colors</c> block.</summary>
+    public static readonly IReadOnlyList<string> ColorNames = ["bg", "bg2", "fg", "muted", "accent", "on-accent", "line"];
+
+    public Theme WithColor(string name, Rgb c) => name switch
+    {
+        "bg" => this with { Bg = c },
+        "bg2" => this with { Bg2 = c },
+        "fg" => this with { Fg = c },
+        "muted" => this with { Muted = c },
+        "accent" => this with { Accent = c },
+        "on-accent" => this with { OnAccent = c },
+        "line" => this with { Line = c },
+        _ => this,
+    };
+
+    /// <summary>The look's colors over this theme, keeping its faces and frame.</summary>
+    public Theme WithColorsOf(Theme look) => this with
+    {
+        Name = look.Name, Bg = look.Bg, Bg2 = look.Bg2, Fg = look.Fg, Muted = look.Muted,
+        Accent = look.Accent, OnAccent = look.OnAccent, Line = look.Line,
+    };
+
+    /// <summary>Pairs that must read, with the ratio each needs: what KW205 checks.</summary>
+    public IEnumerable<(string What, Rgb Text, Rgb On, double Need)> ContrastPairs()
+    {
+        yield return ("fg on bg", Fg, Bg, 4.5);
+        yield return ("fg on bg2", Fg, Bg2, 4.5);
+        yield return ("muted on bg", Muted, Bg, 4.5);
+        yield return ("muted on bg2", Muted, Bg2, 4.5);
+        yield return ("accent on bg", Accent, Bg, 3.0);
+        yield return ("on-accent on accent", OnAccent, Accent, 4.5);
+    }
+
     public static Theme Get(string name) => name switch
     {
         "ink" => new("ink", Rgb.Parse("#15181D"), Rgb.Parse("#21262E"), Rgb.Parse("#ECE9E2"), Rgb.Parse("#A9AEB6"),

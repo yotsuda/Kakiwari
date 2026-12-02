@@ -1,46 +1,55 @@
 using System.Collections.Concurrent;
+using Kakiwari.Language;
 using SkiaSharp;
 
 namespace Kakiwari.Layout;
 
 /// <summary>
 /// The typefaces text is measured and drawn with. The preview names the same families, so a width the
-/// layout computed is the width the preview shows. If the preferred family is missing a fallback is
-/// used and <see cref="Fallback"/> says so: measurements then hold for this machine only.
+/// layout computed is the width the preview shows. A family that is not installed falls back to the
+/// first installed default and is listed in <see cref="Missing"/>: measurements then hold for this
+/// machine only.
 /// </summary>
 public sealed class FontSet
 {
-    public static readonly string[] SansCandidates = ["Noto Sans JP", "BIZ UDPGothic", "Yu Gothic UI", "Meiryo", "Hiragino Sans"];
-    public static readonly string[] MonoCandidates = ["Cascadia Mono", "Consolas", "Menlo", "DejaVu Sans Mono"];
+    public static readonly string[] SansCandidates = [Theme.DefaultSans, "BIZ UDPGothic", "Yu Gothic UI", "Meiryo", "Hiragino Sans"];
+    public static readonly string[] MonoCandidates = [Theme.DefaultMono, "Consolas", "Menlo", "DejaVu Sans Mono"];
 
-    private static readonly Lazy<FontSet> s_default = new(() => new FontSet());
+    private static readonly ConcurrentDictionary<(string Head, string Body, string Mono), FontSet> s_sets = new();
 
     private readonly ConcurrentDictionary<(int Face, float Size, string Text), float> _widths = new();
     private readonly SKTypeface[] _faces;
+    private readonly string[] _families;
 
-    private FontSet()
+    private FontSet(string head, string body, string mono)
     {
-        (Regular, SansFamily, var exact) = Match(SansCandidates, SKFontStyle.Normal);
-        (Bold, _, _) = Match([SansFamily], SKFontStyle.Bold);
-        (Mono, MonoFamily, _) = Match(MonoCandidates, SKFontStyle.Normal);
-        Fallback = !exact;
-        _faces = [Regular, Bold, Mono];
+        var missing = new List<string>();
+        var (regular, bodyFamily) = Match(body, SansCandidates, SKFontStyle.Normal, missing);
+        var (bold, _) = Match(bodyFamily, SansCandidates, SKFontStyle.Bold, missing);
+        var (headFace, headFamily) = Match(head, SansCandidates, SKFontStyle.Bold, missing);
+        var (monoFace, monoFamily) = Match(mono, MonoCandidates, SKFontStyle.Normal, missing);
+        _faces = [regular, bold, monoFace, headFace];
+        _families = [bodyFamily, bodyFamily, monoFamily, headFamily];
+        Missing = missing.Distinct().ToList();
     }
 
-    public static FontSet Default => s_default.Value;
+    public static FontSet Default => For(Theme.DefaultSans, Theme.DefaultSans, Theme.DefaultMono);
 
-    public SKTypeface Regular { get; }
-    public SKTypeface Bold { get; }
-    public SKTypeface Mono { get; }
-    public string SansFamily { get; }
-    public string MonoFamily { get; }
+    public static FontSet For(string head, string body, string mono) =>
+        s_sets.GetOrAdd((head, body, mono), key => new FontSet(key.Head, key.Body, key.Mono));
 
-    /// <summary>True when the first choice of sans was not installed.</summary>
-    public bool Fallback { get; }
+    public static FontSet For(Theme theme) => For(theme.HeadFamily, theme.BodyFamily, theme.MonoFamily);
+
+    /// <summary>Families asked for that are not installed.</summary>
+    public IReadOnlyList<string> Missing { get; }
+
+    public SKTypeface Regular => _faces[0];
+    public string SansFamily => _families[0];
+    public string MonoFamily => _families[2];
 
     public SKTypeface Face(FaceKind face) => _faces[(int)face];
 
-    public string Family(FaceKind face) => face == FaceKind.Mono ? MonoFamily : SansFamily;
+    public string Family(FaceKind face) => _families[(int)face];
 
     public float Measure(FaceKind face, float size, string text)
     {
@@ -58,12 +67,13 @@ public sealed class FontSet
     }
 
     /// <summary>
-    /// The text cut where the face lacks a glyph: those characters go to the sans face (a monospaced
-    /// face has no kana). The preview's font-family list falls back the same way, to the same face.
+    /// The text cut where the face lacks a glyph: those characters go to the body face (a monospaced or
+    /// a Latin display face has no kana). The preview's font-family list falls back the same way.
     /// </summary>
     public IEnumerable<(FaceKind Face, string Text)> Segments(FaceKind face, string text)
     {
-        if (face != FaceKind.Mono)
+        var fallback = face == FaceKind.Head ? FaceKind.Bold : FaceKind.Regular;
+        if (face is FaceKind.Regular or FaceKind.Bold || _faces[(int)face] == _faces[(int)fallback])
         {
             yield return (face, text);
             yield break;
@@ -74,8 +84,8 @@ public sealed class FontSet
         while (e.MoveNext())
         {
             var element = e.GetTextElement();
-            var has = Mono.ContainsGlyph(char.ConvertToUtf32(element, 0));
-            var f = has ? FaceKind.Mono : FaceKind.Regular;
+            var has = _faces[(int)face].ContainsGlyph(char.ConvertToUtf32(element, 0));
+            var f = has ? face : fallback;
             if (current is { } c && c != f)
             {
                 yield return (c, text[start..e.ElementIndex]);
@@ -86,17 +96,22 @@ public sealed class FontSet
         if (current is { } last) yield return (last, text[start..]);
     }
 
-    private static (SKTypeface Face, string Family, bool Exact) Match(string[] families, SKFontStyle style)
+    private static (SKTypeface Face, string Family) Match(string wanted, string[] fallbacks, SKFontStyle style, List<string> missing)
     {
-        for (var i = 0; i < families.Length; i++)
-        {
-            var face = SKFontManager.Default.MatchFamily(families[i], style);
-            if (face is not null && string.Equals(face.FamilyName, families[i], StringComparison.OrdinalIgnoreCase))
-                return (face, face.FamilyName, i == 0);
-        }
-        var fallback = SKTypeface.FromFamilyName(null, style);
-        return (fallback, fallback.FamilyName, false);
+        if (Find(wanted, style) is { } exact) return (exact, exact.FamilyName);
+        missing.Add(wanted);
+        foreach (var f in fallbacks)
+            if (Find(f, style) is { } face) return (face, face.FamilyName);
+        var any = SKTypeface.FromFamilyName(null, style);
+        return (any, any.FamilyName);
+    }
+
+    private static SKTypeface? Find(string family, SKFontStyle style)
+    {
+        var face = SKFontManager.Default.MatchFamily(family, style);
+        return face is not null && string.Equals(face.FamilyName, family, StringComparison.OrdinalIgnoreCase) ? face : null;
     }
 }
 
-public enum FaceKind { Regular = 0, Bold = 1, Mono = 2 }
+/// <summary><see cref="Head"/> is the headline face, always bold.</summary>
+public enum FaceKind { Regular = 0, Bold = 1, Mono = 2, Head = 3 }

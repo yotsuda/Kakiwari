@@ -8,10 +8,20 @@ public sealed class Binder
 {
     private readonly List<Diagnostic> _diagnostics = [];
     private readonly Deck _deck = new();
+    private readonly string? _baseDirectory;
 
-    public static (Deck Deck, IReadOnlyList<Diagnostic> Diagnostics) Bind(SyntaxTree tree)
+    // The theme is composed once the whole file is read: look, then template, then inline theme, then accent.
+    private (string Name, TextSpan Span)? _look;
+    private (string Path, TextSpan Span)? _template;
+    private (Rgb Color, TextSpan Span)? _accent;
+    private readonly List<SyntaxNode> _themes = [];
+
+    private Binder(string? baseDirectory) => _baseDirectory = baseDirectory;
+
+    /// <param name="baseDirectory">Where relative paths (a template, a logo, an image) start; the deck's folder.</param>
+    public static (Deck Deck, IReadOnlyList<Diagnostic> Diagnostics) Bind(SyntaxTree tree, string? baseDirectory = null)
     {
-        var binder = new Binder();
+        var binder = new Binder(baseDirectory);
         binder.BindDocument(tree.Root);
         return (binder._deck, binder._diagnostics);
     }
@@ -59,22 +69,170 @@ public sealed class Binder
                     BindSlide(line, keyword, value, section);
                     break;
 
+                case "theme":
+                    _themes.Add(line);
+                    break;
+
                 default:
                     var suggestion = Spec.Suggest(keyword.Text, Spec.TopLevel.Keys);
                     _diagnostics.Add(Diagnostic.Error("KW201", $"`{keyword.Text}` is not a word that starts a block.", keyword.Span,
-                        suggestion is null ? "At the left edge: `deck`, `section` or `slide`." : $"Did you mean `{suggestion}`?"));
+                        suggestion is null ? "At the left edge: `deck`, `section`, `slide` or `theme`." : $"Did you mean `{suggestion}`?"));
                     break;
             }
         }
 
+        ComposeTheme();
         CheckDeck(root, sawDeck);
+    }
+
+    // ---- the theme ------------------------------------------------------------------------------
+
+    private void ComposeTheme()
+    {
+        var theme = Theme.Get(_look?.Name ?? "paper");
+        TextSpan? colorsSpan = null;
+
+        if (_template is var (templatePath, templateSpan))
+        {
+            var full = Path.GetFullPath(Path.Combine(_baseDirectory ?? ".", templatePath));
+            if (!File.Exists(full))
+            {
+                _diagnostics.Add(Diagnostic.Error("KW209", $"No theme file at `{templatePath}`.", templateSpan, "The path is relative to the deck file."));
+            }
+            else
+            {
+                var tree = SyntaxTree.Parse(File.ReadAllText(full));
+                var name = Path.GetFileName(full);
+                // A finding inside the template is reported on the deck's `template` line, naming where in the template it is.
+                void Report(Diagnostic d)
+                {
+                    var line = tree.Text.GetLinePosition(d.Span.Start).Line + 1;
+                    _diagnostics.Add(d with { Message = $"{name}:{line}: {d.Message}", Span = templateSpan });
+                }
+                foreach (var d in tree.Diagnostics) Report(d);
+                var themes = tree.Root.ChildNodes().Where(n => n.TokenOf(SyntaxKind.KeywordToken)?.Text == "theme").ToList();
+                if (themes.Count == 0)
+                    _diagnostics.Add(Diagnostic.Error("KW209", $"`{templatePath}` has no `theme` block.", templateSpan));
+                foreach (var node in themes)
+                    theme = ApplyTheme(node, Path.GetDirectoryName(full), theme, Report, templateSpan, ref colorsSpan);
+            }
+        }
+
+        foreach (var node in _themes)
+            theme = ApplyTheme(node, _baseDirectory, theme, _diagnostics.Add, null, ref colorsSpan);
+
+        if (_accent is var (accent, accentSpan))
+        {
+            // What reads on the accent: the theme's own, or its text color if that reads better.
+            var on = Rgb.Contrast(theme.OnAccent, accent) >= Rgb.Contrast(theme.Fg, accent) ? theme.OnAccent : theme.Fg;
+            theme = theme with { Accent = accent, OnAccent = on };
+            colorsSpan = accentSpan;
+        }
+
+        if (colorsSpan is { } span)
+        {
+            foreach (var (what, text, on, need) in theme.ContrastPairs())
+            {
+                var ratio = Rgb.Contrast(text, on);
+                if (ratio < need)
+                {
+                    _diagnostics.Add(Diagnostic.Warning("KW205", $"{what} reads poorly: {text} on {on} is {ratio:0.0}:1, {need:0.0}:1 is the floor.", span,
+                        text.Luminance > on.Luminance ? "Lighten the text color or darken the background." : "Darken the text color or lighten the background."));
+                }
+            }
+        }
+
+        _deck.Theme = theme;
+    }
+
+    private Theme ApplyTheme(SyntaxNode node, string? directory, Theme theme, Action<Diagnostic> report, TextSpan? external, ref TextSpan? colorsSpan)
+    {
+        foreach (var child in node.ChildNodes())
+        {
+            if (FieldName(child) is not ({ } name, { } nameToken) || Spec.ThemeFields.All(f => f.Name != name))
+            {
+                var token = child.ChildTokens().First();
+                var suggestion = child.Kind == SyntaxKind.KeywordLine ? Spec.Suggest(token.Text, Spec.ThemeFields.Select(f => f.Name)) : null;
+                report(Diagnostic.Error("KW201", $"`{token.Text}` does not belong in a theme.", token.Span,
+                    suggestion is not null ? $"Did you mean `{suggestion}`?" : "Here: " + string.Join(", ", Spec.ThemeFields.Select(f => $"`{f.Name}`")) + "."));
+                continue;
+            }
+
+            var value = child.TokenOf(SyntaxKind.ValueToken);
+            var plain = value?.Text.Trim() ?? "";
+            var valueSpan = value?.Span ?? nameToken.Span;
+            switch (name)
+            {
+                case "base":
+                    if (Spec.Looks.Contains(plain)) theme = theme.WithColorsOf(Theme.Get(plain));
+                    else report(Diagnostic.Error("KW206", $"There is no look `{plain}`.", valueSpan, "Looks: " + string.Join(", ", Spec.Looks) + "."));
+                    break;
+
+                case "colors":
+                    foreach (var (key, rest, span) in SubLines(child))
+                    {
+                        if (!Theme.ColorNames.Contains(key))
+                        {
+                            var s = Spec.Suggest(key, Theme.ColorNames);
+                            report(Diagnostic.Error("KW201", $"There is no color `{key}`.", span,
+                                s is not null ? $"Did you mean `{s}`?" : "Colors: " + string.Join(", ", Theme.ColorNames) + "."));
+                        }
+                        else if (Rgb.TryParse(rest, out var rgb))
+                        {
+                            theme = theme.WithColor(key, rgb);
+                            colorsSpan ??= external ?? child.Span;
+                        }
+                        else report(Diagnostic.Error("KW205", $"`{key}` needs a color written `#RRGGBB`.", span));
+                    }
+                    break;
+
+                case "fonts":
+                    foreach (var (key, rest, span) in SubLines(child))
+                    {
+                        if (rest.Length == 0) report(Diagnostic.Error("KW202", $"`{key}` needs a family name.", span));
+                        else if (key == "head") theme = theme with { HeadFamily = rest };
+                        else if (key == "body") theme = theme with { BodyFamily = rest };
+                        else if (key == "mono") theme = theme with { MonoFamily = rest };
+                        else report(Diagnostic.Error("KW201", $"There is no font role `{key}`.", span, "Roles: head, body, mono."));
+                    }
+                    _deck.FontsSpan = external ?? child.Span;
+                    break;
+
+                case "logo" or "logo-inverse":
+                    var logo = Path.GetFullPath(Path.Combine(directory ?? ".", plain));
+                    if (File.Exists(logo)) theme = name == "logo" ? theme with { LogoPath = logo } : theme with { LogoInversePath = logo };
+                    else report(Diagnostic.Error("KW209", $"No image at `{plain}`.", valueSpan, "The path is relative to the file the theme is in."));
+                    break;
+
+                case "footer":
+                    theme = theme with { Footer = plain.Length > 0 ? plain : null };
+                    break;
+
+                case "section-label":
+                    if (plain is "on" or "off") theme = theme with { SectionLabel = plain == "on" };
+                    else report(Diagnostic.Error("KW206", "`section-label` is `on` or `off`.", valueSpan));
+                    break;
+            }
+        }
+        return theme;
+    }
+
+    /// <summary>The lines under a <c>colors</c> or <c>fonts</c> line, each split into its first word and the rest.</summary>
+    private static IEnumerable<(string Key, string Value, TextSpan Span)> SubLines(SyntaxNode line)
+    {
+        foreach (var child in line.ChildNodes())
+        {
+            var token = child.ChildTokens().FirstOrDefault();
+            if (token is null) continue;
+            var parts = token.Text.Split(' ', 2, StringSplitOptions.RemoveEmptyEntries);
+            yield return (parts[0], parts.Length > 1 ? parts[1].Trim() : "", token.Span);
+        }
     }
 
     private void BindDeck(SyntaxNode line, SyntaxToken keyword, SyntaxToken? value)
     {
         _deck.Title = value?.Text ?? "";
         _deck.TitleSpan = value?.Span ?? keyword.Span;
-        Rgb? accent = null;
 
         foreach (var child in line.ChildNodes())
         {
@@ -90,13 +248,16 @@ public sealed class Binder
             switch (name)
             {
                 case "look":
-                    if (Spec.Looks.Contains(plain)) _deck.Theme = Theme.Get(plain) with { };
+                    if (Spec.Looks.Contains(plain)) _look = (plain, text.Span);
                     else _diagnostics.Add(Diagnostic.Error("KW206", $"There is no look `{plain}`.", text.Span,
                         "Looks: " + string.Join(", ", Spec.Looks) + "."));
                     break;
                 case "accent":
-                    if (Rgb.TryParse(plain, out var rgb)) accent = rgb;
+                    if (Rgb.TryParse(plain, out var rgb)) _accent = (rgb, text.Span);
                     else _diagnostics.Add(Diagnostic.Error("KW205", "An accent is written `#RRGGBB`.", text.Span));
+                    break;
+                case "template":
+                    _template = (plain, text.Span);
                     break;
                 case "time":
                     var digits = plain.TrimEnd('m', 'M', ' ');
@@ -106,29 +267,6 @@ public sealed class Binder
                 case "lang":
                     _deck.Lang = plain;
                     break;
-            }
-        }
-
-        if (accent is { } a)
-        {
-            _deck.Theme = _deck.Theme with { Accent = a };
-            var t = _deck.Theme;
-            var span = _deck.Brief["accent"].Span;
-            var onBg = Rgb.Contrast(a, t.Bg);
-            if (onBg < 3.0)
-            {
-                _diagnostics.Add(Diagnostic.Warning("KW205",
-                    $"The accent {a} is hard to read on the background {t.Bg} ({onBg:0.0}:1; large text needs 3:1).", span,
-                    a.Luminance > t.Bg.Luminance ? "Choose a darker accent." : "Choose a lighter accent."));
-            }
-            // What reads on the accent: the look's own, or its opposite if that reads better.
-            var on = Rgb.Contrast(t.OnAccent, a) >= Rgb.Contrast(t.Fg, a) ? t.OnAccent : t.Fg;
-            _deck.Theme = t with { OnAccent = on };
-            if (Rgb.Contrast(on, a) < 4.5)
-            {
-                _diagnostics.Add(Diagnostic.Warning("KW205",
-                    $"Text on the accent {a} reads poorly ({Rgb.Contrast(on, a):0.0}:1; 4.5:1 is the floor).", span,
-                    "Move the accent further from mid-grey: darker or lighter."));
             }
         }
     }
@@ -242,12 +380,12 @@ public sealed class Binder
     private void CheckDeck(SyntaxNode root, bool sawDeck)
     {
         var start = new TextSpan(0, 0);
-        if (!sawDeck)
+        if (!sawDeck && _deck.Slides.Count > 0)
         {
             _diagnostics.Add(Diagnostic.Warning("KW401", "There is no `deck` line, so no brief.", start,
                 "Start with `deck <title>`, and under it `audience`, `goal` and `time`: they are what every slide is judged against."));
         }
-        else
+        else if (sawDeck)
         {
             foreach (var name in new[] { "audience", "goal" })
             {

@@ -73,6 +73,8 @@ public sealed class Deck
     public TextSpan TitleSpan { get; set; }
     public Dictionary<string, TextValue> Brief { get; } = new(StringComparer.Ordinal);
     public Theme Theme { get; set; } = Theme.Get("paper");
+    /// <summary>Where the faces were chosen: what a missing font is reported against.</summary>
+    public TextSpan? FontsSpan { get; set; }
     public string Lang { get; set; } = "ja";
     public int? Minutes { get; set; }
     public List<Section> Sections { get; } = [];

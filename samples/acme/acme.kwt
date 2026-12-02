@@ -1,0 +1,18 @@
+// ACME（架空の会社）のテーマ。デッキは `template acme.kwt` で読み込む。
+theme ACME
+  base paper
+  colors
+    bg #F7F6F2
+    bg2 #E8ECF2
+    fg #18202B
+    muted #4D5866
+    accent #1B3A6B
+    on-accent #F7F6F2
+    line #CBD3DE
+  fonts
+    head Noto Serif JP
+    body Noto Sans JP
+  logo logo.png
+  logo-inverse logo-inverse.png
+  footer ACME 株式会社　社外秘
+  section-label on

@@ -2,7 +2,7 @@ using Kakiwari.Language;
 
 namespace Kakiwari.Layout;
 
-public sealed record TextStyle(float Size, bool Bold = false, float Leading = 1.5f)
+public sealed record TextStyle(float Size, bool Bold = false, float Leading = 1.5f, bool Head = false)
 {
     public float LineHeight => Size * Leading;
 }
@@ -48,9 +48,11 @@ public static class TextLayout
     /// <summary>Atoms that must stay on one line; <see cref="SpaceBefore"/> is the space that precedes it, if any.</summary>
     private sealed record Group(List<Atom> Atoms, float Width, Atom? SpaceBefore);
 
-    public static FaceKind FaceOf(InlineStyle style, bool bold) =>
+    /// <summary>A headline's text is the head face; elsewhere strong text is the body's bold.</summary>
+    public static FaceKind FaceOf(InlineStyle style, TextStyle text) =>
         style.HasFlag(InlineStyle.Code) ? FaceKind.Mono
-        : style.HasFlag(InlineStyle.Strong) || bold ? FaceKind.Bold
+        : text.Head ? FaceKind.Head
+        : style.HasFlag(InlineStyle.Strong) || text.Bold ? FaceKind.Bold
         : FaceKind.Regular;
 
     public static TextBlock Typeset(Para para, TextStyle style, float maxWidth, Wrap wrap, FontSet fonts)
@@ -137,7 +139,7 @@ public static class TextLayout
 
     private static List<Group> SplitChars(Atom atom, TextStyle style, FontSet fonts)
     {
-        var face = FaceOf(atom.Style, style.Bold);
+        var face = FaceOf(atom.Style, style);
         var list = new List<Group>();
         var e = System.Globalization.StringInfo.GetTextElementEnumerator(atom.Text);
         while (e.MoveNext())
@@ -182,7 +184,7 @@ public static class TextLayout
         var atoms = new List<Atom>();
         foreach (var inline in para.Inlines)
         {
-            var face = FaceOf(inline.Style, style.Bold);
+            var face = FaceOf(inline.Style, style);
             var text = inline.Text;
             var i = 0;
             while (i < text.Length)

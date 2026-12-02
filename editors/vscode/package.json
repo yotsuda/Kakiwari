@@ -23,7 +23,8 @@
           "Kakiwari"
         ],
         "extensions": [
-          ".kwr"
+          ".kwr",
+          ".kwt"
         ],
         "configuration": "./language-configuration.json"
       }

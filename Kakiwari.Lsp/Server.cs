@@ -201,6 +201,15 @@ public sealed class Server(JsonRpc rpc)
             if (typingFirstWord) items = Spec.TopLevel.Select(k => (k.Key, k.Value));
             else if (words[0] == "slide" && words.Length == 2) items = Spec.Kinds.Select(k => (k.Name, k.Doc));
         }
+        else if (Header(text, lp.Line) is ("theme", _, 2) && typingFirstWord)
+        {
+            items = ParentWord(text, lp.Line) switch
+            {
+                "colors" => Theme.ColorNames.Select(c => (c, "A color, `#RRGGBB`.")),
+                "fonts" => Spec.FontRoles.Select(r => (r, "A typeface: an installed family name.")),
+                _ => [],
+            };
+        }
         else if (Header(text, lp.Line) is var (headerWord, headerValue, headerIndentDepth) && headerIndentDepth == 1)
         {
             if (typingFirstWord)
@@ -209,6 +218,7 @@ public sealed class Server(JsonRpc rpc)
                 {
                     "deck" => Spec.DeckFields.Select(f => (f.Name, f.Doc)),
                     "section" => Spec.SectionFields.Select(f => (f.Name, f.Doc)),
+                    "theme" => Spec.ThemeFields.Select(f => (f.Name, f.Doc)),
                     "slide" when Spec.Kind(headerValue) is { } kind =>
                         Spec.FieldsOf(kind).Select(f => (f.Name, f.Doc))
                             .Concat(kind.Item is null ? [] : [(kind.Item, kind.ItemDoc ?? "")]),
@@ -219,7 +229,8 @@ public sealed class Server(JsonRpc rpc)
             {
                 items = words[0] switch
                 {
-                    "look" => Spec.Looks.Select(l => (l, "A look.")),
+                    "look" or "base" => Spec.Looks.Select(l => (l, "A look.")),
+                    "section-label" => new[] { ("on", "Show the section above each headline."), ("off", "Do not.") },
                     "tone" => Spec.Tones.Select(t => (t, "A tone.")),
                     _ => [],
                 };
@@ -343,6 +354,20 @@ public sealed class Server(JsonRpc rpc)
                 return (words[0], words.Length > 1 ? words[1].Split(' ')[0] : "", depth);
             }
             if (i < nearest) { depth++; nearest = i; }
+        }
+        return null;
+    }
+
+    /// <summary>The first word of the nearest line above that is indented less: the line this one belongs to.</summary>
+    private static string? ParentWord(SourceText text, int line)
+    {
+        var current = LineText(text, line);
+        var indent = current.Length - current.TrimStart().Length;
+        for (var l = line - 1; l >= 0; l--)
+        {
+            var t = LineText(text, l);
+            if (t.Trim().Length == 0) continue;
+            if (t.Length - t.TrimStart().Length < indent) return t.Trim().Split(' ')[0];
         }
         return null;
     }

@@ -19,7 +19,7 @@
       "name": "comment.line.double-slash.kakiwari"
     },
     "block": {
-      "match": "^(deck|section|slide)\\b(?:\\s+(\\S+))?(.*)$",
+      "match": "^(deck|section|slide|theme)\\b(?:\\s+(\\S+))?(.*)$",
       "captures": {
         "1": { "name": "keyword.control.kakiwari" },
         "2": { "name": "entity.name.type.kakiwari" },

@@ -47,7 +47,21 @@ public static class Spec
         new("look", "The theme: `paper` (warm light), `ink` (dark) or `field` (cool light)."),
         new("accent", "The accent color as `#RRGGBB`, over the look's own. Checked for contrast (KW205)."),
         new("lang", "The language of the text, as `ja` or `en`. Decides how lines break."),
+        new("template", "A theme file (`.kwt`), relative to the deck: colors, faces and the frame every page shares. Applied over `look`."),
     ];
+
+    public static readonly IReadOnlyList<FieldSpec> ThemeFields =
+    [
+        new("base", "The look to start from: `paper`, `ink` or `field`. Its colors, before `colors` changes any."),
+        new("colors", "Colors, one per line under it: `bg`, `bg2`, `fg`, `muted`, `accent`, `on-accent`, `line`, each `#RRGGBB`. Checked for contrast (KW205)."),
+        new("fonts", "Typefaces, one per line under it: `head` (headlines, drawn bold), `body`, `mono`, each an installed family name."),
+        new("logo", "An image shown on every page: small at the bottom left, larger on the cover. Relative to the theme's file."),
+        new("logo-inverse", "The logo for slides on the accent color (a light version). Without it those slides show no logo."),
+        new("footer", "A line on every page, at the bottom right before the page number."),
+        new("section-label", "`on` shows the section's number and title above each headline."),
+    ];
+
+    public static readonly IReadOnlyList<string> FontRoles = ["head", "body", "mono"];
 
     public static readonly IReadOnlyList<FieldSpec> SectionFields =
     [
@@ -123,6 +137,7 @@ public static class Spec
     {
         ["deck"] = "The deck: its title, then the brief indented under it (audience, goal, time, look).",
         ["section"] = "A part of the story: its title, then `story` with one sentence. Slides below it belong to it.",
+        ["theme"] = "The look of every page: `base`, `colors`, `fonts`, `logo`, `footer`, `section-label` indented under it. In the deck, or in a `.kwt` file the deck names with `template`.",
         ["slide"] = "A slide: `slide <kind>`, then its fields and items indented under it. Kinds: "
                     + string.Join(", ", Kinds.Select(k => k.Name)) + ".",
     };

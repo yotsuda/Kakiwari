@@ -34,10 +34,11 @@ public static class SvgRenderer
                         $"<circle cx=\"{F(c.Cx)}\" cy=\"{F(c.Cy)}\" r=\"{F(c.R)}\" fill=\"{c.Fill.Hex}\"/>");
                     break;
                 case TextElement t:
-                    var family = t.Face == FaceKind.Mono
-                        ? $"{Escape(fonts.MonoFamily)}','{Escape(fonts.SansFamily)}"
+                    // A face without a glyph falls back to the body face, as FontSet.Segments measured it.
+                    var family = t.Face is FaceKind.Mono or FaceKind.Head
+                        ? $"{Escape(fonts.Family(t.Face))}','{Escape(fonts.SansFamily)}"
                         : Escape(fonts.SansFamily);
-                    var weight = t.Face == FaceKind.Bold ? 700 : 400;
+                    var weight = t.Face is FaceKind.Bold or FaceKind.Head ? 700 : 400;
                     sb.Append(CultureInfo.InvariantCulture,
                         $"<text x=\"{F(t.X)}\" y=\"{F(t.Baseline)}\" font-family=\"'{family}'\" font-size=\"{F(t.Size)}\" font-weight=\"{weight}\" fill=\"{t.Fill.Hex}\" xml:space=\"preserve\">{Escape(t.Text)}</text>");
                     break;

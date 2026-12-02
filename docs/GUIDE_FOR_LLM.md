@@ -21,6 +21,28 @@ deck Kakiwari: slides an AI can typeset
 minute (KW402 warns past two). `look` is `paper`, `ink` or `field`; `accent #RRGGBB`
 overrides its accent and is checked for contrast.
 
+If the deck has to wear an organization's look, it comes from a theme, never from the
+slides. `template acme.kwt` in the brief loads a theme file; a `theme` block in the deck
+does the same inline. They apply in this order: `look`, the template, the inline theme,
+`accent`.
+
+```kakiwari
+theme ACME
+  base paper
+  colors
+    accent #1B3A6B
+    bg2 #E8ECF2
+  fonts
+    head Noto Serif JP
+  logo logo.png
+  logo-inverse logo-inverse.png
+  footer ACME Inc.  Confidential
+  section-label on
+```
+
+Every color pair is checked for contrast (KW205); a font that is not installed is
+reported (KW210), because line breaks depend on it.
+
 ## 2. The story: sections, then one point per slide
 
 Write the skeleton before any content: each `section` with its `story` sentence, each slide

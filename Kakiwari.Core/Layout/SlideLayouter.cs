@@ -17,8 +17,8 @@ public sealed class SlideLayouter(Deck deck, FontSet fonts, string? baseDirector
     /// <summary>Content slides keep the band below for the page number and the source.</summary>
     public const float SafeBottom = H - 160;
 
-    public static readonly TextStyle Display = new(112, Bold: true, Leading: 1.18f);
-    public static readonly TextStyle Head = new(56, Bold: true, Leading: 1.28f);
+    public static readonly TextStyle Display = new(112, Bold: true, Leading: 1.18f, Head: true);
+    public static readonly TextStyle Head = new(56, Bold: true, Leading: 1.28f, Head: true);
     public static readonly TextStyle Sub = new(40, Leading: 1.4f);
     public static readonly TextStyle Body = new(32, Leading: 1.6f);
     public static readonly TextStyle Small = new(24, Leading: 1.4f);
@@ -68,6 +68,7 @@ public sealed class SlideLayouter(Deck deck, FontSet fonts, string? baseDirector
             case "image": Image(); break;
         }
 
+        Frame();
         if (slide.Kind.Name != "cover" && slide.Field("source") is { } source) Source(source);
         ReportOverflow();
         CheckDensity();
@@ -148,7 +149,7 @@ public sealed class SlideLayouter(Deck deck, FontSet fonts, string? baseDirector
     private void Quote()
     {
         var point = _slide.Field("point");
-        var style = Head with { Bold = false, Leading = 1.45f };
+        var style = Head with { Bold = false, Head = false, Leading = 1.45f };
         var text = Typeset(point, style, ContentWidth - 160, Wrap.Balance);
         var by = _slide.Field("by") is { } b ? Typeset(new TextValue([Plain("— " + b.Plain, b.Span)], b.Span), Body, ContentWidth - 160, Wrap.Pretty) : [];
         var height = Sum(text) + (by.Count > 0 ? 40 + Sum(by) : 0);
@@ -412,18 +413,81 @@ public sealed class SlideLayouter(Deck deck, FontSet fonts, string? baseDirector
         return Draw(blocks, Margin, Margin, _p.Fg, point.Span) + 56;
     }
 
+    // Where the footer band leaves room for the source line, once the logo and the footer text are placed.
+    private float _sourceLeft, _sourceRight;
+
+    /// <summary>
+    /// The theme's frame: the logo (bottom left; top left on the cover), the footer line (bottom right,
+    /// before the page number) and the section's name above the headline.
+    /// </summary>
+    private void Frame()
+    {
+        var theme = deck.Theme;
+        var cover = _slide.Kind.Name == "cover";
+        _sourceLeft = Margin;
+        _sourceRight = Right - PageNumberRoom;
+
+        var onAccent = _p.Bg == theme.Accent;
+        var logoPath = onAccent ? theme.LogoInversePath : theme.LogoPath;
+        if (logoPath is { } path && Logo(path) is var (data, media, width, height))
+        {
+            var h = cover ? 72f : 36f;
+            var w = MathF.Min(width * h / height, cover ? 360 : 220);
+            h = MathF.Min(h, height * w / width);
+            if (cover) _out.Elements.Add(new ImageElement(Margin, Margin, w, h, data, media));
+            else
+            {
+                _out.Elements.Add(new ImageElement(Margin, H - 64 - h, w, h, data, media));
+                _sourceLeft = Margin + w + 32;
+            }
+        }
+
+        if (cover) return;
+
+        if (theme.Footer is { } footer)
+        {
+            var block = TextLayout.Typeset(Plain(footer, default), Small, ContentWidth / 2, Wrap.None, fonts);
+            var x = _sourceRight - block.Width;
+            Draw(block, x, FooterTop, _p.Muted, null);
+            _sourceRight = x - 32;
+        }
+
+        if (theme.SectionLabel && _slide.Section is { } section && _slide.Kind.Name != "divider")
+        {
+            var label = TextLayout.Typeset(Plain($"{section.Ordinal:00}　{section.Title}", section.Span),
+                Small with { Bold = true }, ContentWidth, Wrap.None, fonts);
+            Draw(label, Margin, 60, _p.Accent, null);
+        }
+    }
+
+    /// <summary>Room kept at the bottom right for the page number, which is drawn apart from the cached layout.</summary>
+    private const float PageNumberRoom = 72;
+
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, (byte[], string, int, int)?> s_logos = new();
+
+    private static (byte[] Data, string Media, int Width, int Height)? Logo(string path) => s_logos.GetOrAdd(path, p =>
+    {
+        if (!File.Exists(p)) return null;
+        var data = File.ReadAllBytes(p);
+        using var codec = SKCodec.Create(new SKMemoryStream(data));
+        if (codec is null) return null;
+        var media = Path.GetExtension(p).ToLowerInvariant() is ".jpg" or ".jpeg" ? "image/jpeg" : "image/png";
+        return (data, media, codec.Info.Width, codec.Info.Height);
+    });
+
     private void Source(TextValue source)
     {
-        var blocks = Typeset(source, Small, ContentWidth - 200, Wrap.None);
+        var room = _sourceRight - _sourceLeft;
+        var blocks = Typeset(source, Small, room, Wrap.None);
         if (blocks.Count == 0) return;
-        if (blocks[0].Width > ContentWidth - 200)
+        if (blocks[0].Width > room)
         {
-            _out.Diagnostics.Add(Diagnostic.Warning("KW302", $"The source line is {blocks[0].Width - (ContentWidth - 200):0} px too long.", source.Span,
+            _out.Diagnostics.Add(Diagnostic.Warning("KW302", $"The source line is {blocks[0].Width - room:0} px too long.", source.Span,
                 "Shorten it: a source is a name and a year, not a citation."));
         }
         var saved = _bottomLimit;
         _bottomLimit = H;
-        Draw(blocks[0], Margin, FooterTop, _p.Muted, source.Span);
+        Draw(blocks[0], _sourceLeft, FooterTop, _p.Muted, source.Span);
         _bottomLimit = saved;
     }
 
@@ -485,7 +549,7 @@ public sealed class SlideLayouter(Deck deck, FontSet fonts, string? baseDirector
             {
                 var strong = run.Style.HasFlag(InlineStyle.Strong);
                 _out.Elements.Add(new TextElement(x + run.X, baseline, run.Text, block.Style.Size,
-                    TextLayout.FaceOf(run.Style, block.Style.Bold), strong ? _p.Accent : color));
+                    TextLayout.FaceOf(run.Style, block.Style), strong ? _p.Accent : color));
             }
             _maxRight = MathF.Max(_maxRight, x + line.Width);
             y += block.Style.LineHeight;

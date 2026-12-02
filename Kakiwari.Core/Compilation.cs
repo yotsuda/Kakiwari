@@ -45,10 +45,11 @@ public sealed class Compilation
 
     public static Compilation Create(string text, string? path = null, Compilation? previous = null, FontSet? fonts = null)
     {
-        fonts ??= FontSet.Default;
+        var directory = path is null ? null : Path.GetDirectoryName(Path.GetFullPath(path));
         var tree = SyntaxTree.Parse(text, previous?.Tree);
-        var (deck, bindDiagnostics) = Binder.Bind(tree);
-        var layouter = new SlideLayouter(deck, fonts, path is null ? null : Path.GetDirectoryName(Path.GetFullPath(path)));
+        var (deck, bindDiagnostics) = Binder.Bind(tree, directory);
+        fonts ??= FontSet.For(deck.Theme);
+        var layouter = new SlideLayouter(deck, fonts, directory);
         var cache = previous?._cache ?? new ConditionalWeakTable<GreenNode, Cached>();
 
         var slides = new List<SlideLayout>();
@@ -80,11 +81,12 @@ public sealed class Compilation
             diagnostics.AddRange(body.Diagnostics);
         }
 
-        if (fonts.Fallback && deck.Slides.Count > 0)
+        foreach (var family in fonts.Missing)
         {
-            diagnostics.Add(Diagnostic.Info("KW301",
-                $"\"{FontSet.SansCandidates[0]}\" is not installed; measured with \"{fonts.SansFamily}\". Line breaks may differ on another machine.",
-                new TextSpan(0, 0)));
+            diagnostics.Add(Diagnostic.Warning("KW210",
+                $"The font \"{family}\" is not installed here; measured with \"{fonts.SansFamily}\" instead.",
+                deck.FontsSpan ?? new TextSpan(0, 0),
+                "Install the family, or name one that is installed. Lines break where the installed font puts them."));
         }
 
         diagnostics.Sort((a, b) => a.Span.Start.CompareTo(b.Span.Start));
@@ -95,7 +97,8 @@ public sealed class Compilation
     private static string ContextOf(Deck deck, Slide slide)
     {
         var s = slide.Section;
-        var section = slide.Kind.Name == "divider" && s is not null ? $"{s.Ordinal}|{s.Title}|{s.Story?.Plain}" : "";
+        var showsSection = slide.Kind.Name == "divider" || (deck.Theme.SectionLabel && slide.Kind.Name != "cover");
+        var section = showsSection && s is not null ? $"{s.Ordinal}|{s.Title}|{s.Story?.Plain}" : "";
         return $"{deck.Theme}|{section}";
     }
 
