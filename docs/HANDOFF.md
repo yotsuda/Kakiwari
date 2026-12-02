@@ -5,17 +5,22 @@
 1. このファイルと `docs/DESIGN.md` を読む。
 2. 下の「現在地」はスナップショット。HEAD・テスト数は実物で確かめる。
 3. push はユーザーが行う。こちらからは push しない。
+4. **private で開発する**（2026-12-03 ユーザー決定）。LICENSE を置かない。Lily#（GPL）のコードを写さない。
 
 ## 1. 現在地（2026-12-03）
 
-試作 0.1。動くもの:
+試作 0.2。動くもの:
 
 - 構文（red-green、完全に戻せる、ブロック単位の再利用）、binder、組版、SVG/PNG/PDF/一覧画像
+- 型 17 種: cover, divider, statement, number, cards, steps, compare, list, table, quote, code,
+  image, figure, photo, timeline, tree, closing
+- テーマ: `theme` ブロック / `.kwt` テンプレート。色、書体、ロゴ（反転版も）、フッター、章名
+- 画像: 切り抜き（fit / focus）、写真の上の文字が読める暗さの自動調整、解像度の検査
 - CLI: `guide`、`story`、`check [--json]`、`build`
-- 言語サーバー: 診断、補完、ホバー、アウトライン、プレビュー送信（変わったスライドだけ）
-- VS Code 拡張: 構文の色分け、プレビュー（カーソルのスライドに追従、クリックでソースへ、1/2/3 列）
-- テスト 26 件（構文、意味、組版、キャッシュ、LSP を往復させる E2E）
-- サンプル `samples/kakiwari.kwr`（12 枚、診断なし）
+- 言語サーバー: 診断、補完（テーマ・色・書体・値まで）、ホバー、アウトライン、プレビュー送信
+- VS Code 拡張: 色分け、プレビュー。開発時はサーバーを一時フォルダへ複製して起動する（ビルドがロックされない）
+- テスト 46 件
+- サンプル: `samples/kakiwari.kwr`、`samples/acme/`（テンプレート）、`samples/images/`、`samples/diagrams.kwr`
 
 ## 2. コマンド
 
@@ -28,9 +33,9 @@ cd editors\vscode; npm install; npm run build
 code --extensionDevelopmentPath=C:\MyProj\Kakiwari\editors\vscode C:\MyProj\Kakiwari
 ```
 
-拡張は `editors/vscode/../../Kakiwari.Lsp/bin/Debug/net10.0/kakiwari-lsp.exe` を自動で見つける。
-サーバーを作り直したら、開発用ウィンドウで「Developer: Reload Window」。
+拡張は `Kakiwari.Lsp/bin/Debug/net10.0` を一時フォルダへ複製して起動する。サーバーを作り直したら、
+開発用ウィンドウで「Developer: Reload Window」。
 
 ## 3. 次の一手の候補
 
-DESIGN.md §7。ユーザーに決めてもらうこと: ライセンス、PPTX と MCP ツールのどちらを先にするか。
+DESIGN.md §8。図の型の追加、編集できる PPTX、MCP ツール。ライセンスは保留（private）。

@@ -30,7 +30,11 @@ public sealed record TextValue(IReadOnlyList<Para> Lines, TextSpan Span)
 }
 
 /// <summary>An item: <c>card</c>, <c>stat</c>, <c>step</c> or <c>side</c>, with its heading and body.</summary>
-public sealed record Item(string Keyword, Para Head, IReadOnlyList<Para> Body, TextSpan Span);
+public sealed record Item(string Keyword, Para Head, IReadOnlyList<Para> Body, TextSpan Span)
+{
+    /// <summary>The nodes under this one, in a <c>tree</c>.</summary>
+    public IReadOnlyList<Item> Children { get; init; } = [];
+}
 
 public sealed record CodeListing(string Language, IReadOnlyList<string> Lines, IReadOnlyList<TextSpan> LineSpans, TextSpan Span);
 

@@ -66,6 +66,8 @@ all points in one grammar. A point fits in two lines (KW311).
 | a few figures                        | `number`    |
 | two to four parallel ideas           | `cards`     |
 | a sequence                           | `steps`     |
+| dated events: a history, a plan      | `timeline`  |
+| a hierarchy: an organization, a breakdown | `tree` |
 | before / after, theirs / ours        | `compare`   |
 | a comparison over several attributes | `table`     |
 | someone else's words                 | `quote`     |
@@ -97,6 +99,22 @@ slide cards
   card Remembers
     One slide relaid per edit
   note Spend most of the time on the first card.
+```
+
+Diagrams are written as structure, never as positions. A `tree` nests `node` lines by
+indentation (lines under a node that do not start with `node` are its text); a `timeline`
+takes `event <when>` items with what happened on the first line under each. Kakiwari places
+the boxes, draws the lines and measures every label; a tree too wide or too deep to read is
+reported (KW307): split it into one slide per branch.
+
+```kakiwari
+slide tree
+  point Decisions flow down three levels
+  node Board
+    node Engineering
+      node Platform
+      node Product
+    node Sales
 ```
 
 Pictures: `src` is relative to the deck. `fit cover` fills the space and crops (`focus top`

@@ -1,0 +1,38 @@
+// 図の型の見本。構造だけを書き、配置はエンジンが決める。
+deck 図の型
+  audience Kakiwari で資料を作る人
+  goal timeline と tree を使い分けられるようになる
+  time 5m
+  look field
+
+slide timeline
+  point アイデアから公開まで、1 年で進める
+  event 2026-04
+    構想
+    Lily# の経験から始める
+  event 2026-09
+    最初の試作
+    測る組版と red-green 構文木
+  event 2026-12
+    表現を広げる
+    テーマ、画像、図
+  event 2027-03
+    編集できる PPTX
+    共有の壁をなくす
+  event 2027-06
+    公開
+    料金の形を決めてから
+
+slide tree
+  point 判断は 3 段で下りてくる
+  node 経営会議
+    週に 1 回
+    node 開発本部
+      node 基盤チーム
+        8 人
+      node 製品チーム
+        12 人
+    node 事業本部
+      node 営業
+      node サポート
+        24 時間の窓口

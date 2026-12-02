@@ -306,7 +306,7 @@ public sealed class Binder
                     if (name == kind.Item)
                     {
                         var head = child.TokenOf(SyntaxKind.ValueToken) is { } h ? ParsePara(h.Text, h.Span) : new Para([], nameToken!.Span);
-                        slide.Items.Add(new Item(name!, head, ReadBody(child), child.Span));
+                        slide.Items.Add(kind.Name == "tree" ? ReadNode(child, head) : new Item(name!, head, ReadBody(child), child.Span));
                     }
                     else if (fields.Any(f => f.Name == name))
                     {
@@ -461,6 +461,30 @@ public sealed class Binder
             body.AddRange(ReadBody(child));
         }
         return body;
+    }
+
+    /// <summary>
+    /// A tree node: the lines under it that start with <c>node</c> are its children (nested to any
+    /// depth by indentation), the other lines its text.
+    /// </summary>
+    private static Item ReadNode(SyntaxNode line, Para head)
+    {
+        var body = new List<Para>();
+        var children = new List<Item>();
+        foreach (var child in line.ChildNodes())
+        {
+            var token = child.ChildTokens().FirstOrDefault();
+            if (token is null) continue;
+            if (child.Kind == SyntaxKind.TextLine && (token.Text == "node" || token.Text.StartsWith("node ", StringComparison.Ordinal)))
+            {
+                var label = token.Text.Length > 5 ? token.Text[5..].TrimStart() : "";
+                var start = token.Span.End - label.Length;
+                children.Add(ReadNode(child, ParsePara(label, new TextSpan(start, label.Length))));
+            }
+            else if (child.Kind == SyntaxKind.BulletLine) body.Add(BulletPara(child));
+            else body.Add(ParsePara(token.Text, token.Span));
+        }
+        return new Item("node", head, body, line.Span) { Children = children };
     }
 
     private static readonly System.Text.RegularExpressions.Regex ImageLine = new(@"^!\[(?<alt>[^\]]*)\]\((?<src>[^)]+)\)$");

@@ -77,6 +77,8 @@ public sealed class SlideLayouter(Deck deck, FontSet fonts, string? baseDirector
             case "code": Code(); break;
             case "image": Image(); break;
             case "figure": Figure(); break;
+            case "timeline": Timeline(); break;
+            case "tree": Tree(); break;
             case "photo": Photo(); break;
         }
 
@@ -453,6 +455,152 @@ public sealed class SlideLayouter(Deck deck, FontSet fonts, string? baseDirector
         Draw(sub, Margin, y + gap, _p.Fg, _slide.Field("sub")?.Span);
     }
 
+    // ---- diagrams -------------------------------------------------------------------------------
+
+    /// <summary>
+    /// Events in even columns along a horizontal line: the date above it, a dot on it, what happened
+    /// below. The block is centered in the body; nothing is placed by hand.
+    /// </summary>
+    private void Timeline()
+    {
+        var top = Headline();
+        var items = _slide.Items;
+        if (items.Count == 0) return;
+        const float gap = 32, dot = 12;
+        var colW = (ContentWidth - gap * (items.Count - 1)) / items.Count;
+        var dateStyle = Sub with { Bold = true, Leading = 1.25f };
+        var titleStyle = Body with { Bold = true, Leading = 1.4f };
+        var textStyle = Small with { Leading = 1.5f };
+
+        var laid = items.Select(item =>
+        {
+            var date = TextLayout.Typeset(item.Head, dateStyle, colW, Wrap.Balance, fonts);
+            var title = item.Body.Count > 0 ? TextLayout.Typeset(item.Body[0], titleStyle, colW, Wrap.Pretty, fonts) : null;
+            var rest = item.Body.Skip(1).ToList();
+            var text = rest.Select(p => TextLayout.Typeset(p, textStyle, colW - (p.Bullet ? BulletIndent : 0), Wrap.Pretty, fonts)).ToList();
+            var below = (title?.Height ?? 0) + (text.Count > 0 ? 8 + ParasHeight(rest, text) : 0);
+            return (item, date, title, rest, text, below);
+        }).ToList();
+
+        var dateH = laid.Max(l => l.date.Height);
+        var belowH = laid.Max(l => l.below);
+        var height = dateH + 24 + 2 * dot + 28 + belowH;
+        var y0 = MathF.Max(top, top + (SafeBottom - top - height) / 2);
+        var axisY = y0 + dateH + 24 + dot;
+
+        _out.Elements.Add(new LineElement(Margin, axisY, Right, axisY, _p.Line, 4));
+        for (var i = 0; i < laid.Count; i++)
+        {
+            var (item, date, title, rest, text, _) = laid[i];
+            var x = Margin + i * (colW + gap);
+            Draw(date, x, axisY - dot - 24 - date.Height, _p.Accent, item.Head.Span);
+            _out.Elements.Add(new EllipseElement(x + dot, axisY, dot, _p.Accent));
+            var y = axisY + dot + 28;
+            if (title is not null) y = Draw(title, x, y, _p.Fg, item.Body[0].Span);
+            if (text.Count > 0) y = DrawParas(rest, text, x, y + 8, colW, _p.Muted);
+            Region(item.Span, x, y0, colW, y - y0);
+            Check(y, item.Span);
+        }
+    }
+
+    /// <summary>
+    /// A top-down tree. Each leaf gets an equal slot across the slide, a parent stands centered over its
+    /// children, and every level is as tall as its tallest box; parents and children are joined by elbow
+    /// lines. Labels wrap inside their boxes, measured; boxes too narrow to hold words are reported.
+    /// </summary>
+    private void Tree()
+    {
+        var top = Headline();
+        var roots = _slide.Items;
+        if (roots.Count == 0) return;
+
+        static int Leaves(Item n) => n.Children.Count == 0 ? 1 : n.Children.Sum(Leaves);
+        static int Depth(Item n) => 1 + (n.Children.Count == 0 ? 0 : n.Children.Max(Depth));
+        var leaves = roots.Sum(Leaves);
+        var depth = roots.Max(Depth);
+
+        const float gapX = 24, gapY = 72, pad = 20;
+        var slot = MathF.Min(400, (ContentWidth - gapX * (leaves - 1)) / leaves);
+        var inner = slot - 2 * pad;
+        var labelStyle = Body with { Bold = true, Leading = 1.35f };
+        var textStyle = Small with { Leading = 1.45f };
+
+        if (inner < labelStyle.Size * 3)
+        {
+            _out.Diagnostics.Add(Diagnostic.Warning("KW307", $"{leaves} nodes side by side leave each box {slot:0} px: too narrow for words.", _slide.HeaderSpan,
+                "Show fewer levels or fewer leaves, or split the tree into one slide per branch."));
+        }
+        if (depth > 4)
+        {
+            _out.Diagnostics.Add(Diagnostic.Warning("KW307", $"The tree is {depth} levels deep.", _slide.HeaderSpan,
+                "Three or four levels read at a glance; show the deeper part on its own slide."));
+        }
+
+        // Measure every node, then give each level the height of its tallest box.
+        var boxes = new Dictionary<Item, (TextBlock Label, List<TextBlock> Text, float H, int Level)>(ReferenceEqualityComparer.Instance);
+        void Measure(Item n, int level)
+        {
+            var label = TextLayout.Typeset(n.Head, labelStyle, inner, Wrap.Balance, fonts);
+            var text = n.Body.Select(p => TextLayout.Typeset(p, textStyle, inner, Wrap.Pretty, fonts)).ToList();
+            var h = 2 * pad + label.Height + (text.Count > 0 ? 6 + ParasHeight(n.Body, text) : 0);
+            boxes[n] = (label, text, h, level);
+            foreach (var c in n.Children) Measure(c, level + 1);
+        }
+        foreach (var r in roots) Measure(r, 0);
+        var levelH = Enumerable.Range(0, depth).Select(l => boxes.Values.Where(b => b.Level == l).Max(b => b.H)).ToArray();
+        var levelY = new float[depth];
+        levelY[0] = top;
+        for (var l = 1; l < depth; l++) levelY[l] = levelY[l - 1] + levelH[l - 1] + gapY;
+        var totalW = leaves * slot + (leaves - 1) * gapX;
+        var left = Margin + (ContentWidth - totalW) / 2;
+
+        // Place: leaves left to right, each parent centered over its children. Returns the node's center x.
+        var next = 0;
+        var centers = new Dictionary<Item, float>(ReferenceEqualityComparer.Instance);
+        float Place(Item n)
+        {
+            float cx;
+            if (n.Children.Count == 0) cx = left + next++ * (slot + gapX) + slot / 2;
+            else
+            {
+                var xs = n.Children.Select(Place).ToList();
+                cx = (xs[0] + xs[^1]) / 2;
+            }
+            centers[n] = cx;
+            return cx;
+        }
+        foreach (var r in roots) Place(r);
+
+        // Lines first, so the boxes sit on them.
+        foreach (var (n, (_, _, _, level)) in boxes)
+        {
+            if (n.Children.Count == 0) continue;
+            var bottom = levelY[level] + levelH[level];
+            var mid = bottom + gapY / 2;
+            _out.Elements.Add(new LineElement(centers[n], bottom, centers[n], mid, _p.Line, 3));
+            var xs = n.Children.Select(c => centers[c]).ToList();
+            if (xs.Count > 1) _out.Elements.Add(new LineElement(xs[0], mid, xs[^1], mid, _p.Line, 3));
+            foreach (var x in xs) _out.Elements.Add(new LineElement(x, mid, x, levelY[level + 1], _p.Line, 3));
+        }
+
+        foreach (var (n, (label, text, _, level)) in boxes)
+        {
+            var x = centers[n] - slot / 2;
+            var y = levelY[level];
+            var root = level == 0;
+            _out.Elements.Add(new RectElement(x, y, slot, levelH[level], root ? _p.Accent : _p.Surface, 8));
+            var ly = Draw(label, x + pad, y + pad, root ? _p.OnAccent : _p.Fg, n.Head.Span, centerIn: inner);
+            var ty = ly + 6;
+            for (var i = 0; i < text.Count; i++)
+            {
+                if (i > 0) ty += textStyle.Size * 0.35f;
+                ty = Draw(text[i], x + pad, ty, root ? _p.OnAccent : _p.Muted, n.Body[i].Span, centerIn: inner);
+            }
+            Region(n.Span, x, y, slot, levelH[level]);
+            Check(y + levelH[level], n.Span);
+        }
+    }
+
     // ---- pictures -------------------------------------------------------------------------------
 
     private const float ItemImageHeight = 200;
@@ -673,16 +821,17 @@ public sealed class SlideLayouter(Deck deck, FontSet fonts, string? baseDirector
     }
 
     /// <summary>Paints a block with its top at <paramref name="y"/>; returns its bottom.</summary>
-    private float Draw(TextBlock block, float x, float y, Rgb color, TextSpan? span)
+    private float Draw(TextBlock block, float x, float y, Rgb color, TextSpan? span, float? centerIn = null)
     {
         var top = y;
         foreach (var line in block.Lines)
         {
             var baseline = Baseline(y, block.Style);
+            var offset = centerIn is { } w ? (w - line.Width) / 2 : 0;
             foreach (var run in line.Runs)
             {
                 var strong = run.Style.HasFlag(InlineStyle.Strong);
-                _out.Elements.Add(new TextElement(x + run.X, baseline, run.Text, block.Style.Size,
+                _out.Elements.Add(new TextElement(x + offset + run.X, baseline, run.Text, block.Style.Size,
                     TextLayout.FaceOf(run.Style, block.Style), strong ? _p.Accent : color));
             }
             _maxRight = MathF.Max(_maxRight, x + line.Width);

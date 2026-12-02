@@ -111,6 +111,14 @@ public static class Spec
             [Point], Item: "side", ItemDoc: "`side <label>`, its text indented under it (lines, or `- ` bullets)." + ItemImageDoc, MinItems: 2, MaxItems: 2,
             Example: "slide compare\n  point Measuring beats guessing\n  side Today\n    - Width guessed per character\n  side Kakiwari\n    - Width from the font itself"),
 
+        new("timeline", "Dated events along a line: a history, a plan, a roadmap.",
+            [Point], Item: "event", ItemDoc: "`event <when>`; under it, the first line is what happened (bold), more lines say more.", MinItems: 2, MaxItems: 6,
+            Example: "slide timeline\n  point A year from idea to release\n  event 2026-04\n    The idea\n  event 2026-09\n    First prototype\n  event 2027-03\n    Release"),
+
+        new("tree", "A hierarchy drawn top-down: an organization, a breakdown, a decision. Nodes nest by indentation.",
+            [Point], Item: "node", ItemDoc: "`node <label>`; indented under it, more `node` lines are its children, other lines its text.", MinItems: 1, MaxItems: 3,
+            Example: "slide tree\n  point Decisions flow down three levels\n  node Board\n    node Engineering\n      node Team A\n      node Team B\n    node Sales"),
+
         new("list", "A short list. Prefer `cards`, `table` or `steps`: a list is the last resort.",
             [Point], Bullets: true, MinItems: 2, MaxItems: 6,
             Example: "slide list\n  point What the prototype does\n  - Parses losslessly\n  - Measures every line\n  - Previews as you type"),
