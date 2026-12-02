@@ -1,0 +1,136 @@
+using Kakiwari.Language;
+using Kakiwari.Layout;
+using SkiaSharp;
+
+namespace Kakiwari.Render;
+
+/// <summary>PNG, PDF and the contact sheet, painted from the same layout as the SVG.</summary>
+public static class SkiaRenderer
+{
+    public static void Paint(SKCanvas canvas, SlideLayout slide, FontSet fonts)
+    {
+        using var paint = new SKPaint { IsAntialias = true };
+        paint.Color = Color(slide.Background);
+        canvas.DrawRect(0, 0, SlideLayout.Width, SlideLayout.Height, paint);
+
+        foreach (var e in slide.Elements)
+        {
+            switch (e)
+            {
+                case RectElement r:
+                    paint.Style = SKPaintStyle.Fill;
+                    paint.Color = Color(r.Fill);
+                    if (r.Radius > 0) canvas.DrawRoundRect(r.X, r.Y, r.W, r.H, r.Radius, r.Radius, paint);
+                    else canvas.DrawRect(r.X, r.Y, r.W, r.H, paint);
+                    break;
+                case LineElement l:
+                    paint.Style = SKPaintStyle.Stroke;
+                    paint.StrokeWidth = l.Width;
+                    paint.Color = Color(l.Stroke);
+                    canvas.DrawLine(l.X1, l.Y1, l.X2, l.Y2, paint);
+                    paint.Style = SKPaintStyle.Fill;
+                    break;
+                case EllipseElement c:
+                    paint.Style = SKPaintStyle.Fill;
+                    paint.Color = Color(c.Fill);
+                    canvas.DrawCircle(c.Cx, c.Cy, c.R, paint);
+                    break;
+                case TextElement t:
+                    paint.Style = SKPaintStyle.Fill;
+                    paint.Color = Color(t.Fill);
+                    var x = t.X;
+                    foreach (var (face, part) in fonts.Segments(t.Face, t.Text))
+                    {
+                        using var font = new SKFont(fonts.Face(face), t.Size);
+                        canvas.DrawText(part, x, t.Baseline, font, paint);
+                        x += fonts.Measure(face, t.Size, part);
+                    }
+                    break;
+                case ImageElement i:
+                    using (var image = SKImage.FromEncodedData(i.Data))
+                    {
+                        if (image is not null) canvas.DrawImage(image, SKRect.Create(i.X, i.Y, i.W, i.H));
+                    }
+                    break;
+            }
+        }
+    }
+
+    public static byte[] Png(SlideLayout slide, FontSet fonts, float scale = 1)
+    {
+        var info = new SKImageInfo((int)(SlideLayout.Width * scale), (int)(SlideLayout.Height * scale));
+        using var surface = SKSurface.Create(info);
+        surface.Canvas.Scale(scale);
+        Paint(surface.Canvas, slide, fonts);
+        using var image = surface.Snapshot();
+        using var data = image.Encode(SKEncodedImageFormat.Png, 100);
+        return data.ToArray();
+    }
+
+    public static void Pdf(IReadOnlyList<SlideLayout> slides, FontSet fonts, Stream output)
+    {
+        using var document = SKDocument.CreatePdf(output);
+        const float scale = 0.5f; // 960 × 540 pt pages
+        foreach (var slide in slides)
+        {
+            var canvas = document.BeginPage(SlideLayout.Width * scale, SlideLayout.Height * scale);
+            canvas.Scale(scale);
+            Paint(canvas, slide, fonts);
+            document.EndPage();
+        }
+        document.Close();
+    }
+
+    /// <summary>
+    /// Every slide on one image, numbered, with a red mark on any slide that has an error: the whole deck
+    /// at a glance, which is how its author (an AI looking at one picture) checks rhythm and balance.
+    /// </summary>
+    public static byte[] ContactSheet(IReadOnlyList<SlideLayout> slides, FontSet fonts, int columns = 4)
+    {
+        const float thumb = 0.25f, gap = 24, label = 36;
+        var tw = SlideLayout.Width * thumb;
+        var th = SlideLayout.Height * thumb;
+        var rows = Math.Max(1, (slides.Count + columns - 1) / columns);
+        var width = (int)(gap + columns * (tw + gap));
+        var height = (int)(gap + rows * (th + label + gap));
+
+        using var surface = SKSurface.Create(new SKImageInfo(width, height));
+        var canvas = surface.Canvas;
+        canvas.Clear(new SKColor(0x30, 0x33, 0x38));
+        using var text = new SKFont(fonts.Regular, 22);
+        using var paint = new SKPaint { IsAntialias = true };
+
+        for (var i = 0; i < slides.Count; i++)
+        {
+            var x = gap + (i % columns) * (tw + gap);
+            var y = gap + (i / columns) * (th + label + gap);
+            canvas.Save();
+            canvas.Translate(x, y + label);
+            canvas.Scale(thumb);
+            canvas.ClipRect(SKRect.Create(SlideLayout.Width, SlideLayout.Height));
+            Paint(canvas, slides[i], fonts);
+            canvas.Restore();
+
+            var errors = slides[i].Diagnostics.Count(d => d.Severity == Severity.Error);
+            var warnings = slides[i].Diagnostics.Count(d => d.Severity == Severity.Warning);
+            paint.Color = new SKColor(0xE6, 0xE6, 0xE6);
+            canvas.DrawText($"{i + 1}", x, y + 26, text, paint);
+            if (errors + warnings > 0)
+            {
+                paint.Color = errors > 0 ? new SKColor(0xF2, 0x5C, 0x54) : new SKColor(0xF2, 0xB1, 0x34);
+                canvas.DrawText(errors > 0 ? $"{errors} error{(errors > 1 ? "s" : "")}" : $"{warnings} warning{(warnings > 1 ? "s" : "")}",
+                    x + 48, y + 26, text, paint);
+                paint.Style = SKPaintStyle.Stroke;
+                paint.StrokeWidth = 4;
+                canvas.DrawRect(x - 2, y + label - 2, tw + 4, th + 4, paint);
+                paint.Style = SKPaintStyle.Fill;
+            }
+        }
+
+        using var image = surface.Snapshot();
+        using var data = image.Encode(SKEncodedImageFormat.Png, 100);
+        return data.ToArray();
+    }
+
+    private static SKColor Color(Rgb c) => new(c.R, c.G, c.B);
+}

@@ -1,0 +1,542 @@
+using Kakiwari.Language;
+using Kakiwari.Syntax;
+using SkiaSharp;
+
+namespace Kakiwari.Layout;
+
+/// <summary>
+/// Lays out one slide on the 1920×1080 canvas and reports what it measured (KW3xx). The rules a
+/// presentation designer keeps in their head are fixed here instead: 128 px margins, one type scale,
+/// the headline always at the top margin, nothing below y 920 but the footer, and when the content does
+/// not fit it is reported, never shrunk.
+/// </summary>
+public sealed class SlideLayouter(Deck deck, FontSet fonts, string? baseDirectory = null)
+{
+    public const float W = SlideLayout.Width, H = SlideLayout.Height, Margin = 128;
+    public const float Right = W - Margin, ContentWidth = W - 2 * Margin;
+    /// <summary>Content slides keep the band below for the page number and the source.</summary>
+    public const float SafeBottom = H - 160;
+
+    public static readonly TextStyle Display = new(112, Bold: true, Leading: 1.18f);
+    public static readonly TextStyle Head = new(56, Bold: true, Leading: 1.28f);
+    public static readonly TextStyle Sub = new(40, Leading: 1.4f);
+    public static readonly TextStyle Body = new(32, Leading: 1.6f);
+    public static readonly TextStyle Small = new(24, Leading: 1.4f);
+    public static readonly TextStyle Mono = new(28, Leading: 1.5f);
+
+    private SlideLayout _out = null!;
+    private Palette _p = null!;
+    private Slide _slide = null!;
+    private float _bottomLimit;
+    private (float Over, TextSpan Span)? _overflow;
+    private float _maxRight;
+
+    private Palette PaletteOf(Slide slide) => deck.Theme.For(slide.Field("tone")?.Plain.Trim() ?? slide.Kind.Name switch
+    {
+        "divider" => "alt",
+        "closing" => "accent",
+        _ => "base",
+    });
+
+    /// <summary>
+    /// The slide without its page number, so that it depends on nothing but its own text, its section
+    /// and the look: what the compilation caches under the slide's green node.
+    /// </summary>
+    public SlideLayout Layout(Slide slide)
+    {
+        _slide = slide;
+        _p = PaletteOf(slide);
+        _out = new SlideLayout { Index = slide.Index, Background = _p.Bg };
+        _bottomLimit = slide.Kind.Name == "cover" ? H - Margin : SafeBottom;
+        _overflow = null;
+        _maxRight = 0;
+
+        switch (slide.Kind.Name)
+        {
+            case "cover": Cover(); break;
+            case "divider": Divider(); break;
+            case "statement": Statement(Display); break;
+            case "closing": Statement(Display); break;
+            case "quote": Quote(); break;
+            case "number": Number(); break;
+            case "cards": Cards(); break;
+            case "steps": Steps(); break;
+            case "compare": Compare(); break;
+            case "list": List(); break;
+            case "table": Table(); break;
+            case "code": Code(); break;
+            case "image": Image(); break;
+        }
+
+        if (slide.Kind.Name != "cover" && slide.Field("source") is { } source) Source(source);
+        ReportOverflow();
+        CheckDensity();
+        return _out;
+    }
+
+    /// <summary>The page number, bottom right: drawn apart from the cached layout because inserting a slide moves every number after it.</summary>
+    public IReadOnlyList<Element> PageNumber(Slide slide, int pageNumber)
+    {
+        if (slide.Kind.Name == "cover") return [];
+        var palette = PaletteOf(slide);
+        var block = TextLayout.Typeset(Plain(pageNumber.ToString(), slide.HeaderSpan), Small, 200, Wrap.None, fonts);
+        var line = block.Lines[0];
+        return line.Runs.Select(r => (Element)new TextElement(Right - block.Width + r.X, Baseline(FooterTop, Small), r.Text,
+            Small.Size, FaceKind.Regular, palette.Muted)).ToList();
+    }
+
+    private const float FooterTop = H - 64 - 24 * 1.4f;
+
+    // ---- kinds ----------------------------------------------------------------------------------
+
+    private void Cover()
+    {
+        var title = Typeset(_slide.Field("title"), Display, ContentWidth, Wrap.Balance);
+        var sub = Typeset(_slide.Field("sub"), Sub, ContentWidth, Wrap.Balance);
+        var gap = sub.Count > 0 ? 36 : 0;
+        var height = Sum(title) + gap + Sum(sub);
+        var top = MathF.Max(Margin + 60, (H - height) / 2 - 40);
+
+        _out.Elements.Add(new RectElement(Margin, top - 56, 96, 10, _p.Accent));
+        var y = Draw(title, Margin, top, _p.Fg, _slide.Field("title")?.Span);
+        y = Draw(sub, Margin, y + gap, _p.Muted, _slide.Field("sub")?.Span);
+
+        var by = string.Join("　", new[] { _slide.Field("by")?.Plain, _slide.Field("date")?.Plain }.Where(s => !string.IsNullOrWhiteSpace(s)));
+        if (by.Length > 0)
+        {
+            var span = (_slide.Field("by") ?? _slide.Field("date"))!.Span;
+            var block = TextLayout.Typeset(new Para([new Inline(by, InlineStyle.None)], span), Body, ContentWidth, Wrap.Pretty, fonts);
+            var byTop = H - Margin - block.Height;
+            if (y > byTop - 32) Overflow(y - (byTop - 32), _slide.Field("title")?.Span ?? _slide.HeaderSpan);
+            Draw(block, Margin, byTop, _p.Muted, span);
+        }
+    }
+
+    private void Divider()
+    {
+        var section = _slide.Section;
+        if (section is null) return;
+        var number = TextLayout.Typeset(Plain(section.Ordinal.ToString("00"), section.Span), Sub with { Bold = true }, ContentWidth, Wrap.None, fonts);
+        var title = TextLayout.Typeset(Plain(section.Title, section.Span), Display, ContentWidth, Wrap.Balance, fonts);
+        var story = section.Story is { } s ? Typeset(s, Sub, ContentWidth * 0.8f, Wrap.Balance) : [];
+
+        var height = number.Height + 16 + title.Height + (story.Count > 0 ? 40 + Sum(story) : 0);
+        var top = MathF.Max(Margin, (H - height) / 2 - 20);
+        var y = Draw(number, Margin, top, _p.Accent, section.Span);
+        y = Draw(title, Margin, y + 16, _p.Fg, section.Span);
+        if (story.Count > 0) Draw(story, Margin, y + 40, _p.Muted, section.Story!.Span);
+    }
+
+    private void Statement(TextStyle style)
+    {
+        var point = _slide.Field("point");
+        var main = Typeset(point, style, ContentWidth, Wrap.Balance);
+        var sub = Typeset(_slide.Field("sub"), Sub, ContentWidth * 0.85f, Wrap.Balance);
+        var lines = main.Sum(b => b.Lines.Count);
+        if (lines > 3 && point is not null)
+        {
+            _out.Diagnostics.Add(Diagnostic.Warning("KW312", $"The statement runs to {lines} lines at {style.Size:0} px.", point.Span,
+                "A statement is read at a glance: cut it to two or three lines, or make it a `cards` or `list` slide."));
+        }
+        var gap = sub.Count > 0 ? 40 : 0;
+        var height = Sum(main) + gap + Sum(sub);
+        var top = MathF.Max(Margin, Margin + (SafeBottom - Margin - height) / 2);
+        var y = Draw(main, Margin, top, _p.Fg, point?.Span);
+        Draw(sub, Margin, y + gap, _p.Muted, _slide.Field("sub")?.Span);
+    }
+
+    private void Quote()
+    {
+        var point = _slide.Field("point");
+        var style = Head with { Bold = false, Leading = 1.45f };
+        var text = Typeset(point, style, ContentWidth - 160, Wrap.Balance);
+        var by = _slide.Field("by") is { } b ? Typeset(new TextValue([Plain("— " + b.Plain, b.Span)], b.Span), Body, ContentWidth - 160, Wrap.Pretty) : [];
+        var height = Sum(text) + (by.Count > 0 ? 40 + Sum(by) : 0);
+        var top = MathF.Max(Margin + 40, Margin + (SafeBottom - Margin - height) / 2);
+
+        _out.Elements.Add(new TextElement(Margin - 8, top + 96, "“", 200, FaceKind.Bold, _p.Accent));
+        var y = Draw(text, Margin + 160, top, _p.Fg, point?.Span);
+        if (by.Count > 0) Draw(by, Margin + 160, y + 40, _p.Muted, _slide.Field("by")!.Span);
+    }
+
+    private void Number()
+    {
+        var top = Headline();
+        var items = _slide.Items;
+        if (items.Count == 0) return;
+        const float gap = 64;
+        var colW = (ContentWidth - gap * (items.Count - 1)) / items.Count;
+        var valueStyle = Display;
+
+        var columns = items.Select(item =>
+        {
+            var value = TextLayout.Typeset(item.Head, valueStyle, float.MaxValue, Wrap.None, fonts);
+            if (value.Width > colW)
+            {
+                _out.Diagnostics.Add(Diagnostic.Warning("KW303", $"The figure is {value.Width - colW:0} px wider than its column.", item.Head.Span,
+                    "Shorten the figure (move the unit into the label), or use fewer stats."));
+            }
+            var label = item.Body.Select(p => TextLayout.Typeset(p, Body, colW, Wrap.Pretty, fonts)).ToList();
+            return (item, value, label, height: value.Height + 12 + Sum(label));
+        }).ToList();
+
+        var height = columns.Max(c => c.height);
+        var y0 = MathF.Max(top, top + (SafeBottom - top - height) / 2);
+        for (var i = 0; i < columns.Count; i++)
+        {
+            var (item, value, label, _) = columns[i];
+            var x = Margin + i * (colW + gap);
+            var y = Draw(value, x, y0, _p.Accent, item.Head.Span);
+            y = DrawParas(item.Body, label, x, y + 12, _p.Muted);
+            Region(item.Span, x, y0, colW, y - y0);
+        }
+    }
+
+    private void Cards()
+    {
+        var top = Headline();
+        var items = _slide.Items;
+        if (items.Count == 0) return;
+        const float gap = 40, pad = 44, bar = 8;
+        var colW = (ContentWidth - gap * (items.Count - 1)) / items.Count;
+        var inner = colW - 2 * pad;
+        var heading = Sub with { Bold = true, Leading = 1.3f };
+
+        var laid = items.Select(item =>
+        {
+            var head = TextLayout.Typeset(item.Head, heading, inner, Wrap.Balance, fonts);
+            if (head.Lines.Count > 2)
+            {
+                _out.Diagnostics.Add(Diagnostic.Warning("KW314", $"The card heading runs to {head.Lines.Count} lines.", item.Head.Span,
+                    "A card heading is a word or two; move the rest into the card's text."));
+            }
+            var body = item.Body.Select(p => TextLayout.Typeset(p, Body, inner - (p.Bullet ? BulletIndent : 0), Wrap.Pretty, fonts)).ToList();
+            return (item, head, body, height: head.Height + (body.Count > 0 ? 20 + ParasHeight(item.Body, body) : 0));
+        }).ToList();
+
+        var cardH = laid.Max(c => c.height) + 2 * pad + bar;
+        for (var i = 0; i < laid.Count; i++)
+        {
+            var (item, head, body, _) = laid[i];
+            var x = Margin + i * (colW + gap);
+            _out.Elements.Add(new RectElement(x, top, colW, cardH, _p.Surface, 6));
+            _out.Elements.Add(new RectElement(x, top, colW, bar, _p.Accent));
+            var y = Draw(head, x + pad, top + bar + pad, _p.Fg, item.Head.Span);
+            DrawParas(item.Body, body, x + pad, y + 20, _p.Fg);
+            Region(item.Span, x, top, colW, cardH);
+        }
+        Check(top + cardH, laid.First(c => c.height == laid.Max(d => d.height)).item.Span);
+    }
+
+    private void Steps()
+    {
+        var top = Headline();
+        var items = _slide.Items;
+        if (items.Count == 0) return;
+        const float gap = 48, r = 36;
+        var colW = (ContentWidth - gap * (items.Count - 1)) / items.Count;
+        var heading = Sub with { Bold = true, Leading = 1.3f };
+        var numberStyle = Body with { Bold = true };
+
+        for (var i = 0; i < items.Count; i++)
+        {
+            var x = Margin + i * (colW + gap);
+            var cy = top + r;
+            if (i < items.Count - 1)
+                _out.Elements.Add(new LineElement(x + 2 * r + 16, cy, x + colW + gap - 16, cy, _p.Line, 4));
+            _out.Elements.Add(new EllipseElement(x + r, cy, r, _p.Accent));
+            var n = TextLayout.Typeset(Plain((i + 1).ToString(), items[i].Span), numberStyle, 2 * r, Wrap.None, fonts);
+            Draw(n, x + r - n.Width / 2, cy - n.Height / 2, _p.OnAccent, null);
+
+            var head = TextLayout.Typeset(items[i].Head, heading, colW, Wrap.Balance, fonts);
+            var y = Draw(head, x, top + 2 * r + 32, _p.Fg, items[i].Head.Span);
+            var body = items[i].Body.Select(p => TextLayout.Typeset(p, Body, colW - (p.Bullet ? BulletIndent : 0), Wrap.Pretty, fonts)).ToList();
+            y = DrawParas(items[i].Body, body, x, y + 16, _p.Muted);
+            Region(items[i].Span, x, top, colW, y - top);
+            Check(y, items[i].Span);
+        }
+    }
+
+    private void Compare()
+    {
+        var top = Headline();
+        var items = _slide.Items;
+        if (items.Count == 0) return;
+        const float gap = 80;
+        var colW = (ContentWidth - gap * (items.Count - 1)) / items.Count;
+        var label = Sub with { Bold = true, Leading = 1.3f };
+
+        for (var i = 0; i < items.Count; i++)
+        {
+            var favored = i == items.Count - 1 && items.Count > 1;
+            var x = Margin + i * (colW + gap);
+            var head = TextLayout.Typeset(items[i].Head, label, colW, Wrap.Balance, fonts);
+            var y = Draw(head, x, top, favored ? _p.Accent : _p.Muted, items[i].Head.Span);
+            _out.Elements.Add(new RectElement(x, y + 12, colW, 6, favored ? _p.Accent : _p.Line));
+            var body = items[i].Body.Select(p => TextLayout.Typeset(p, Body, colW - (p.Bullet ? BulletIndent : 0), Wrap.Pretty, fonts)).ToList();
+            y = DrawParas(items[i].Body, body, x, y + 44, _p.Fg);
+            Region(items[i].Span, x, top, colW, y - top);
+            Check(y, items[i].Span);
+        }
+    }
+
+    private void List()
+    {
+        var y = Headline();
+        var style = Sub;
+        foreach (var bullet in _slide.Bullets)
+        {
+            var block = TextLayout.Typeset(bullet, style, ContentWidth - 56, Wrap.Pretty, fonts);
+            _out.Elements.Add(new RectElement(Margin, y + (style.LineHeight - 14) / 2, 14, 14, _p.Accent));
+            var end = Draw(block, Margin + 56, y, _p.Fg, bullet.Span);
+            Check(end, bullet.Span);
+            y = end + 24;
+        }
+    }
+
+    private void Table()
+    {
+        var top = Headline();
+        var rows = _slide.Rows;
+        if (rows.Count == 0) return;
+        var columns = rows.Max(r => r.Count);
+        const float padX = 24, padY = 16;
+        var cell = Body with { Leading = 1.45f };
+        var header = cell with { Bold = true };
+
+        var natural = new float[columns];
+        for (var r = 0; r < rows.Count; r++)
+        for (var c = 0; c < rows[r].Count; c++)
+            natural[c] = MathF.Max(natural[c], TextLayout.NaturalWidth(rows[r][c], r == 0 ? header : cell, fonts) + 2 * padX);
+
+        // Full width, shared out by natural width; a column never below a fair minimum.
+        var total = natural.Sum();
+        var widths = natural.Select(n => MathF.Max(n / total * ContentWidth, MathF.Min(n, ContentWidth / columns * 0.6f))).ToArray();
+        var scale = ContentWidth / widths.Sum();
+        for (var c = 0; c < columns; c++) widths[c] *= scale;
+
+        var y = top;
+        for (var r = 0; r < rows.Count; r++)
+        {
+            var blocks = new List<TextBlock>();
+            for (var c = 0; c < rows[r].Count; c++)
+                blocks.Add(TextLayout.Typeset(rows[r][c], r == 0 ? header : cell, widths[c] - 2 * padX, Wrap.Pretty, fonts));
+            var rowH = (blocks.Count == 0 ? cell.LineHeight : blocks.Max(b => b.Height)) + 2 * padY;
+            if (r == 0) _out.Elements.Add(new RectElement(Margin, y, ContentWidth, rowH, _p.Surface));
+
+            var x = Margin;
+            for (var c = 0; c < blocks.Count; c++)
+            {
+                Draw(blocks[c], x + padX, y + padY, r == 0 ? _p.Fg : c == 0 ? _p.Fg : _p.Fg, rows[r][c].Span);
+                x += widths[c];
+            }
+            y += rowH;
+            _out.Elements.Add(new LineElement(Margin, y, Right, y, r == 0 ? _p.Fg : _p.Line, r == 0 ? 3 : 1));
+            if (rows[r].Count > 0) Check(y, TextSpan.FromBounds(rows[r][0].Span.Start, rows[r][^1].Span.End));
+        }
+    }
+
+    private void Code()
+    {
+        var top = Headline();
+        var code = _slide.Code;
+        if (code is null) return;
+        const float pad = 40;
+        var height = code.Lines.Count * Mono.LineHeight + 2 * pad;
+        _out.Elements.Add(new RectElement(Margin, top, ContentWidth, height, _p.Surface, 6));
+        var y = top + pad;
+        for (var i = 0; i < code.Lines.Count; i++)
+        {
+            var line = code.Lines[i];
+            var width = fonts.Measure(FaceKind.Mono, Mono.Size, line);
+            if (width > ContentWidth - 2 * pad)
+            {
+                var chars = (int)MathF.Ceiling((width - (ContentWidth - 2 * pad)) / (Mono.Size * 0.6f));
+                _out.Diagnostics.Add(Diagnostic.Warning("KW302", $"This code line is {width - (ContentWidth - 2 * pad):0} px too wide (about {chars} characters).",
+                    code.LineSpans[i], "Code does not wrap: break the line, or shorten names."));
+            }
+            if (line.Length > 0)
+                _out.Elements.Add(new TextElement(Margin + pad, Baseline(y, Mono), line, Mono.Size, FaceKind.Mono, _p.Fg));
+            Check(y + Mono.LineHeight + pad, code.LineSpans[i]);
+            y += Mono.LineHeight;
+        }
+        Region(code.Span, Margin, top, ContentWidth, height);
+    }
+
+    private void Image()
+    {
+        var top = Headline();
+        var src = _slide.Field("src");
+        if (src is null) return;
+        var caption = Typeset(_slide.Field("caption"), Small, ContentWidth, Wrap.Balance);
+        var captionH = caption.Count > 0 ? 20 + Sum(caption) : 0;
+        var path = Path.Combine(baseDirectory ?? ".", src.Plain.Trim());
+        if (!File.Exists(path))
+        {
+            _out.Diagnostics.Add(Diagnostic.Error("KW209", $"No image at `{src.Plain.Trim()}`.", src.Span, "The path is relative to the deck file."));
+            return;
+        }
+
+        var data = File.ReadAllBytes(path);
+        using var codec = SKCodec.Create(new SKMemoryStream(data));
+        if (codec is null)
+        {
+            _out.Diagnostics.Add(Diagnostic.Error("KW209", "This image cannot be read.", src.Span, "Use PNG or JPEG."));
+            return;
+        }
+        var boxH = SafeBottom - top - captionH;
+        var scale = MathF.Min(ContentWidth / codec.Info.Width, boxH / codec.Info.Height);
+        var w = codec.Info.Width * scale;
+        var h = codec.Info.Height * scale;
+        var x = Margin + (ContentWidth - w) / 2;
+        var media = Path.GetExtension(path).ToLowerInvariant() is ".jpg" or ".jpeg" ? "image/jpeg" : "image/png";
+        _out.Elements.Add(new ImageElement(x, top, w, h, data, media));
+        Region(src.Span, x, top, w, h);
+        if (caption.Count > 0) Draw(caption, Margin, top + h + 20, _p.Muted, _slide.Field("caption")!.Span);
+    }
+
+    // ---- shared parts ---------------------------------------------------------------------------
+
+    /// <summary>The point, as the headline at the top margin. Returns where the body starts.</summary>
+    private float Headline()
+    {
+        var point = _slide.Field("point");
+        if (point is null) return Margin;
+        var blocks = Typeset(point, Head, ContentWidth, Wrap.Balance);
+        var lines = blocks.Sum(b => b.Lines.Count);
+        if (lines > 2)
+        {
+            _out.Diagnostics.Add(Diagnostic.Warning("KW311", $"The headline runs to {lines} lines.", point.Span,
+                "A point is one sentence that fits two lines: cut words, or move the detail into the slide."));
+        }
+        return Draw(blocks, Margin, Margin, _p.Fg, point.Span) + 56;
+    }
+
+    private void Source(TextValue source)
+    {
+        var blocks = Typeset(source, Small, ContentWidth - 200, Wrap.None);
+        if (blocks.Count == 0) return;
+        if (blocks[0].Width > ContentWidth - 200)
+        {
+            _out.Diagnostics.Add(Diagnostic.Warning("KW302", $"The source line is {blocks[0].Width - (ContentWidth - 200):0} px too long.", source.Span,
+                "Shorten it: a source is a name and a year, not a citation."));
+        }
+        var saved = _bottomLimit;
+        _bottomLimit = H;
+        Draw(blocks[0], Margin, FooterTop, _p.Muted, source.Span);
+        _bottomLimit = saved;
+    }
+
+    private const float BulletIndent = 32;
+
+    private float DrawParas(IReadOnlyList<Para> paras, List<TextBlock> blocks, float x, float y, Rgb color)
+    {
+        for (var i = 0; i < paras.Count; i++)
+        {
+            if (i > 0) y += blocks[i].Style.Size * 0.35f;
+            if (paras[i].Bullet)
+            {
+                var s = blocks[i].Style;
+                _out.Elements.Add(new EllipseElement(x + 7, y + s.LineHeight / 2, 5, _p.Accent));
+                y = Draw(blocks[i], x + BulletIndent, y, color, paras[i].Span);
+            }
+            else
+            {
+                y = Draw(blocks[i], x, y, color, paras[i].Span);
+            }
+        }
+        return y;
+    }
+
+    private static float ParasHeight(IReadOnlyList<Para> paras, List<TextBlock> blocks) =>
+        blocks.Sum(b => b.Height) + Math.Max(0, blocks.Count - 1) * (blocks.Count > 0 ? blocks[0].Style.Size * 0.35f : 0);
+
+    private List<TextBlock> Typeset(TextValue? value, TextStyle style, float width, Wrap wrap)
+    {
+        if (value is null) return [];
+        var blocks = value.Lines.Select(p => TextLayout.Typeset(p, style, width, wrap, fonts)).ToList();
+        foreach (var (block, para) in blocks.Zip(value.Lines))
+        {
+            if (block.Orphan && wrap != Wrap.None)
+            {
+                _out.Diagnostics.Add(Diagnostic.Info("KW313", "The last line holds only a word or two.", para.Span,
+                    "Add or cut a few words, or break the line yourself where the sense breaks."));
+            }
+        }
+        return blocks;
+    }
+
+    private static float Sum(List<TextBlock> blocks) => blocks.Sum(b => b.Height);
+
+    private float Draw(List<TextBlock> blocks, float x, float y, Rgb color, TextSpan? span)
+    {
+        foreach (var b in blocks) y = Draw(b, x, y, color, span);
+        return y;
+    }
+
+    /// <summary>Paints a block with its top at <paramref name="y"/>; returns its bottom.</summary>
+    private float Draw(TextBlock block, float x, float y, Rgb color, TextSpan? span)
+    {
+        var top = y;
+        foreach (var line in block.Lines)
+        {
+            var baseline = Baseline(y, block.Style);
+            foreach (var run in line.Runs)
+            {
+                var strong = run.Style.HasFlag(InlineStyle.Strong);
+                _out.Elements.Add(new TextElement(x + run.X, baseline, run.Text, block.Style.Size,
+                    TextLayout.FaceOf(run.Style, block.Style.Bold), strong ? _p.Accent : color));
+            }
+            _maxRight = MathF.Max(_maxRight, x + line.Width);
+            y += block.Style.LineHeight;
+        }
+        if (span is { } s)
+        {
+            Region(s, x, top, block.Width, y - top);
+            Check(y, s);
+        }
+        return y;
+    }
+
+    /// <summary>The em box centered in the line; the baseline sits 0.88 em down it.</summary>
+    private static float Baseline(float lineTop, TextStyle style) =>
+        lineTop + (style.LineHeight - style.Size) / 2 + style.Size * 0.88f;
+
+    private void Region(TextSpan span, float x, float y, float w, float h) => _out.Regions.Add((span, x, y, w, h));
+
+    private void Check(float bottom, TextSpan span)
+    {
+        if (bottom > _bottomLimit + 0.5f) Overflow(bottom - _bottomLimit, span);
+    }
+
+    private void Overflow(float over, TextSpan span)
+    {
+        if (_overflow is null) _overflow = (over, span);
+        else if (over > _overflow.Value.Over) _overflow = (over, _overflow.Value.Span);
+    }
+
+    private void ReportOverflow()
+    {
+        if (_overflow is { } o)
+        {
+            var lines = MathF.Ceiling(o.Over / Body.LineHeight);
+            _out.Diagnostics.Add(Diagnostic.Error("KW301",
+                $"The slide runs {o.Over:0} px past the bottom (about {lines:0} line{(lines == 1 ? "" : "s")} of body text); it starts here.", o.Span,
+                "Nothing shrinks to fit: cut text, use fewer items, or split the slide in two."));
+        }
+    }
+
+    private void CheckDensity()
+    {
+        var chars = _slide.Items.Sum(i => i.Head.Plain.Length + i.Body.Sum(b => b.Plain.Length))
+                    + _slide.Bullets.Sum(b => b.Plain.Length)
+                    + _slide.Rows.Sum(r => r.Sum(c => c.Plain.Length));
+        if (chars > 260)
+        {
+            _out.Diagnostics.Add(Diagnostic.Warning("KW404", $"{chars} characters of text on one slide.", _slide.HeaderSpan,
+                "A slide is looked at, not read: keep the words that carry the point and move the rest into `note`."));
+        }
+    }
+
+    private static Para Plain(string text, TextSpan span) => new([new Inline(text, InlineStyle.None)], span);
+}

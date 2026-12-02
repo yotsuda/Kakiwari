@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <!-- Text is measured and drawn with the same typefaces: the layout engine's widths are the
+         widths the preview, the PNG and the PDF show, so an overflow it reports is real. -->
+    <PackageReference Include="SkiaSharp" Version="2.88.9" />
+    <PackageReference Include="SkiaSharp.NativeAssets.Linux" Version="2.88.9" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Kakiwari.Tests" />
+  </ItemGroup>
+
+</Project>

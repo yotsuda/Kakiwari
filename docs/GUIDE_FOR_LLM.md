@@ -1,0 +1,114 @@
+# Writing a deck in Kakiwari
+
+Kakiwari (`.kwr`) is a slide language written mainly by an AI. You decide what each slide
+says and which layout idiom says it; Kakiwari owns every pixel. It measures the real text
+in the real font, and tells you what does not fit: you never estimate widths or line counts,
+and nothing is ever shrunk to fit.
+
+Work in this order. Each step has a command that checks it.
+
+## 1. The brief: who, what for, how long
+
+```kakiwari
+deck Kakiwari: slides an AI can typeset
+  audience Platform team, 8 engineers
+  goal Decide to keep building the prototype
+  time 10m
+  look paper
+```
+
+`goal` is what every slide is judged against. `time` sets the budget: about one slide a
+minute (KW402 warns past two). `look` is `paper`, `ink` or `field`; `accent #RRGGBB`
+overrides its accent and is checked for contrast.
+
+## 2. The story: sections, then one point per slide
+
+Write the skeleton before any content: each `section` with its `story` sentence, each slide
+with its kind and its `point`, the one sentence the slide says. Then run:
+
+```
+kakiwari story deck.kwr
+```
+
+It prints the brief, the sections and the points in order. Read it as a text: if the points
+alone do not make the argument, fix the story now, before writing any content.
+
+A point is a claim, not a topic: "Overflow comes from guessing", not "About overflow". Keep
+all points in one grammar. A point fits in two lines (KW311).
+
+## 3. Pick the kind that makes the point
+
+| The point is…                        | Kind        |
+|--------------------------------------|-------------|
+| one claim to remember                | `statement` |
+| a few figures                        | `number`    |
+| two to four parallel ideas           | `cards`     |
+| a sequence                           | `steps`     |
+| before / after, theirs / ours        | `compare`   |
+| a comparison over several attributes | `table`     |
+| someone else's words                 | `quote`     |
+| code                                 | `code`      |
+| a picture                            | `image`     |
+
+Plus `cover`, `divider` (opens the current section) and `closing` (the ask, on the accent).
+`list` exists, but it is the last resort: a list is usually cards, steps or a table.
+
+## 4. Fill in the content
+
+Fields are `keyword value`. Items (`card`, `stat`, `step`, `side`) carry their text on the
+lines indented under them; a line you break is a break the layout keeps, and `- ` makes a
+bullet. Inline: `**words**` in the accent color (the words the audience should catch; one or
+two per slide), `` `code` `` in monospace. Indent with two spaces. Comments are `// …` lines.
+
+```kakiwari
+section The problem
+  story Slides break, and their author cannot tell
+
+slide cards
+  point Three things set it apart
+  card Measures
+    Real fonts, real widths
+  card Explains
+    Every finding says what to do
+  card Remembers
+    One slide relaid per edit
+  note Spend most of the time on the first card.
+```
+
+Keep a slide to what can be taken in at a glance; detail goes in `note` (KW404 warns past
+about 260 characters).
+
+## 5. Check, and fix what it measured
+
+```
+kakiwari check deck.kwr          # or --json
+```
+
+Every finding has a line, a code and a hint. The ones that matter most:
+
+- **KW301 overflow**: the slide runs N px past the bottom. Cut text, drop an item, or split
+  the slide. There is no smaller font to fall back on.
+- **KW311 / KW312**: a headline or a statement is too long to read at a glance.
+- **KW302**: a code line or a source line is too wide.
+- **KW313**: a last line holds only a word or two that the layout could not fix by itself.
+- **KW2xx**: unknown words, missing `point`, wrong item counts; each hint names what fits.
+
+Fix errors first, then warnings. Infos (KW401, KW403, KW313) are advice.
+
+## 6. Look at it once
+
+```
+kakiwari build deck.kwr
+```
+
+writes `sheet.png`, every slide on one image with any slide that has a finding framed in
+red or amber. Look at it once for rhythm (repeated kinds, a long run of the same layout,
+a section with no divider). You do not need to inspect slides one by one for overflow:
+`check` already measured them.
+
+## What you do not decide
+
+Margins, type sizes, line breaks, colors, where the headline sits, the page number. Kakiwari
+fixes them so that every slide of a deck agrees with every other. Japanese text breaks by
+kinsoku rules, headlines are balanced across their lines, and a last line of one or two
+characters is pulled up or down automatically.

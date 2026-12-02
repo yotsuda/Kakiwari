@@ -1,0 +1,80 @@
+using Kakiwari.Syntax;
+
+namespace Kakiwari.Language;
+
+[Flags]
+public enum InlineStyle
+{
+    None = 0,
+    /// <summary><c>**text**</c>: the accent color, bold. The word the audience should catch.</summary>
+    Strong = 1,
+    /// <summary><c>`text`</c>: monospaced.</summary>
+    Code = 2,
+}
+
+public sealed record Inline(string Text, InlineStyle Style);
+
+/// <summary>One line as the author wrote it. A line the author breaks is a break the layout keeps.</summary>
+public sealed record Para(IReadOnlyList<Inline> Inlines, TextSpan Span, bool Bullet = false)
+{
+    public string Plain => string.Concat(Inlines.Select(i => i.Text));
+}
+
+/// <summary>A field's value: the line after the keyword, then any lines indented under it.</summary>
+public sealed record TextValue(IReadOnlyList<Para> Lines, TextSpan Span)
+{
+    public string Plain => string.Join("\n", Lines.Select(l => l.Plain));
+}
+
+/// <summary>An item: <c>card</c>, <c>stat</c>, <c>step</c> or <c>side</c>, with its heading and body.</summary>
+public sealed record Item(string Keyword, Para Head, IReadOnlyList<Para> Body, TextSpan Span);
+
+public sealed record CodeListing(string Language, IReadOnlyList<string> Lines, IReadOnlyList<TextSpan> LineSpans, TextSpan Span);
+
+public sealed class Section
+{
+    public required string Title { get; init; }
+    public required int Ordinal { get; init; }
+    public TextValue? Story { get; set; }
+    public required TextSpan Span { get; init; }
+}
+
+public sealed class Slide
+{
+    public required KindSpec Kind { get; init; }
+    public required SyntaxNode Node { get; init; }
+    /// <summary>The slide's green node: the key the layout is cached under.</summary>
+    public GreenNode Green => Node.Green;
+    public string? Id { get; init; }
+    public required int Index { get; init; }
+    public Section? Section { get; init; }
+    public Dictionary<string, TextValue> Fields { get; } = new(StringComparer.Ordinal);
+    public List<Item> Items { get; } = [];
+    public List<Para> Bullets { get; } = [];
+    public List<List<Para>> Rows { get; } = [];
+    public CodeListing? Code { get; set; }
+
+    public TextValue? Field(string name) => Fields.GetValueOrDefault(name);
+
+    /// <summary>The header line, <c>slide kind</c>: where a finding about the whole slide points.</summary>
+    public TextSpan HeaderSpan
+    {
+        get
+        {
+            var keyword = Node.ChildTokens().First().Span;
+            return Node.TokenOf(SyntaxKind.ValueToken) is { } value ? TextSpan.FromBounds(keyword.Start, value.Span.End) : keyword;
+        }
+    }
+}
+
+public sealed class Deck
+{
+    public string Title { get; set; } = "";
+    public TextSpan TitleSpan { get; set; }
+    public Dictionary<string, TextValue> Brief { get; } = new(StringComparer.Ordinal);
+    public Theme Theme { get; set; } = Theme.Get("paper");
+    public string Lang { get; set; } = "ja";
+    public int? Minutes { get; set; }
+    public List<Section> Sections { get; } = [];
+    public List<Slide> Slides { get; } = [];
+}

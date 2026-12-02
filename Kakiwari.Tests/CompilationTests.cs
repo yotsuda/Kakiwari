@@ -1,0 +1,174 @@
+using Kakiwari.Language;
+using Kakiwari.Layout;
+
+namespace Kakiwari.Tests;
+
+public class CompilationTests
+{
+    private static Compilation Compile(string text) => Compilation.Create(text);
+
+    private static string Codes(Compilation c) => string.Join(" ", c.Diagnostics.Select(d => d.Code));
+
+    [Fact]
+    public void Sample_deck_is_clean()
+    {
+        var path = Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "samples", "kakiwari.kwr");
+        var c = Compilation.Create(File.ReadAllText(path), path);
+        Assert.Empty(c.Diagnostics.Where(d => d.Severity != Severity.Info));
+        Assert.Equal(12, c.Slides.Count);
+    }
+
+    [Fact]
+    public void Unknown_words_get_a_suggestion()
+    {
+        var c = Compile("deck x\n  goal g\n  audience a\n\nslide cardz\n  point p\n\nslide statement\n  piont p");
+        var kind = c.Diagnostics.First(d => d.Message.Contains("cardz"));
+        Assert.Equal("Did you mean `cards`?", kind.Hint);
+        var field = c.Diagnostics.First(d => d.Message.Contains("piont"));
+        Assert.Equal("Did you mean `point`?", field.Hint);
+        Assert.Contains("KW202", Codes(c)); // the statement still has no point
+    }
+
+    [Fact]
+    public void Item_counts_are_checked()
+    {
+        var c = Compile("slide cards\n  point p\n  card only one");
+        Assert.Contains(c.Diagnostics, d => d.Code == "KW204" && d.Severity == Severity.Error);
+    }
+
+    [Fact]
+    public void Overflow_is_measured_and_points_at_the_block()
+    {
+        var body = string.Join("\n", Enumerable.Range(1, 14).Select(i => $"    これは {i} 行目の、かなり長い説明の文です。読み手はここまで読みません。"));
+        var text = $"slide cards\n  point あふれる\n  card 一\n{body}\n  card 二\n    短い";
+        var c = Compile(text);
+        var overflow = Assert.Single(c.Diagnostics, d => d.Code == "KW301");
+        Assert.Equal(Severity.Error, overflow.Severity);
+        Assert.InRange(overflow.Span.Start, text.IndexOf("card 一", StringComparison.Ordinal), text.IndexOf("card 二", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Short_text_fits()
+    {
+        var c = Compile("slide cards\n  point fits\n  card a\n    one line\n  card b\n    another");
+        Assert.DoesNotContain(c.Diagnostics, d => d.Code == "KW301");
+    }
+
+    [Fact]
+    public void Long_headline_is_flagged()
+    {
+        var c = Compile("slide list\n  point " + string.Concat(Enumerable.Repeat("とても長い見出しの文が続いていく、", 8)) + "\n  - a\n  - b");
+        Assert.Contains(c.Diagnostics, d => d.Code == "KW311");
+    }
+
+    [Fact]
+    public void Wide_code_line_is_flagged_on_its_line()
+    {
+        var c = Compile("slide code\n  point p\n  ```\n  short\n  " + new string('x', 140) + "\n  ```");
+        var d = Assert.Single(c.Diagnostics, d => d.Code == "KW302");
+        Assert.Equal(4, c.Tree.Text.GetLinePosition(d.Span.Start).Line);
+    }
+
+    [Fact]
+    public void Poor_accent_contrast_is_flagged()
+    {
+        var c = Compile("deck x\n  look paper\n  accent #F0E8D0\n\nslide statement\n  point p");
+        Assert.Contains(c.Diagnostics, d => d.Code == "KW205");
+    }
+
+    [Fact]
+    public void Built_in_looks_meet_contrast()
+    {
+        foreach (var name in Spec.Looks)
+        {
+            var t = Theme.Get(name);
+            Assert.True(Rgb.Contrast(t.Fg, t.Bg) >= 4.5, name + " fg");
+            Assert.True(Rgb.Contrast(t.Fg, t.Bg2) >= 4.5, name + " fg/bg2");
+            Assert.True(Rgb.Contrast(t.Muted, t.Bg) >= 4.5, name + " muted");
+            Assert.True(Rgb.Contrast(t.Muted, t.Bg2) >= 4.5, name + " muted/bg2");
+            Assert.True(Rgb.Contrast(t.Accent, t.Bg) >= 3.0, name + " accent");
+            Assert.True(Rgb.Contrast(t.OnAccent, t.Accent) >= 4.5, name + " on accent");
+        }
+    }
+
+    [Fact]
+    public void Editing_one_slide_lays_out_one_slide()
+    {
+        var text = "slide statement\n  point one\n\nslide statement\n  point two\n\nslide statement\n  point three\n";
+        var first = Compile(text);
+        Assert.Equal(3, first.LaidOut);
+
+        var second = Compilation.Create(text.Replace("two", "two, edited"), previous: first);
+        Assert.Equal(1, second.LaidOut);
+
+        // Inserting a slide above moves page numbers, not layouts.
+        var third = Compilation.Create("slide statement\n  point zero\n\n" + text, previous: first);
+        Assert.Equal(1, third.LaidOut);
+        Assert.Equal(4, third.Slides.Count);
+    }
+
+    [Fact]
+    public void Cached_diagnostics_move_with_their_slide()
+    {
+        var bad = "slide code\n  point p\n  ```\n  " + new string('x', 140) + "\n  ```\n";
+        var first = Compile(bad);
+        var moved = Compilation.Create("slide statement\n  point new first\n\n" + bad, previous: first);
+        var d = Assert.Single(moved.Diagnostics, d => d.Code == "KW302");
+        Assert.Equal(6, moved.Tree.Text.GetLinePosition(d.Span.Start).Line);
+    }
+}
+
+public class TextLayoutTests
+{
+    private static readonly FontSet Fonts = FontSet.Default;
+
+    private static List<string> Lines(string text, float width, Wrap wrap = Wrap.Pretty, float size = 40)
+    {
+        var block = TextLayout.Typeset(Binder.ParsePara(text, default), new TextStyle(size), width, wrap, Fonts);
+        return block.Lines.Select(l => string.Concat(l.Runs.Select(r => r.Text))).ToList();
+    }
+
+    [Fact]
+    public void No_line_starts_with_closing_punctuation()
+    {
+        // Narrow enough to force many breaks; 、 and 。 must stay with what precedes them.
+        foreach (var width in new[] { 200f, 240f, 280f, 320f })
+        {
+            var lines = Lines("日本語の文は、句読点を行頭に置かない。「括弧」も同じだ。", width);
+            Assert.All(lines.Skip(1), l => Assert.DoesNotContain(l[0], "、。」"));
+            Assert.All(lines.Take(lines.Count - 1), l => Assert.DoesNotContain(l[^1], "「"));
+        }
+    }
+
+    [Fact]
+    public void Japanese_breaks_between_phrases()
+    {
+        var lines = Lines("崩れの原因は、測らずに見積もること", 1664, Wrap.Balance, 112);
+        Assert.Equal(["崩れの原因は、", "測らずに見積もること"], lines);
+    }
+
+    [Fact]
+    public void Latin_breaks_at_spaces_only()
+    {
+        var lines = Lines("Typography exists to honor content", 300);
+        Assert.All(lines, l => Assert.False(l.StartsWith(' ') || l.EndsWith(' ')));
+        Assert.Equal("Typography exists to honor content", string.Join(" ", lines));
+    }
+
+    [Fact]
+    public void A_word_wider_than_the_line_is_split_rather_than_overflowing()
+    {
+        var lines = Lines("Supercalifragilisticexpialidocious", 200);
+        Assert.True(lines.Count > 1);
+        Assert.Equal("Supercalifragilisticexpialidocious", string.Concat(lines));
+    }
+
+    [Fact]
+    public void Balanced_lines_are_even()
+    {
+        var greedy = Lines("one two three four five six seven eight nine ten eleven", 900, Wrap.Pretty, 56);
+        var balanced = Lines("one two three four five six seven eight nine ten eleven", 900, Wrap.Balance, 56);
+        Assert.Equal(greedy.Count, balanced.Count);
+        Assert.True(Math.Abs(balanced[0].Length - balanced[^1].Length) <= Math.Abs(greedy[0].Length - greedy[^1].Length));
+    }
+}

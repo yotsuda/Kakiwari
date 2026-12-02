@@ -1,0 +1,58 @@
+using System.Globalization;
+using System.Text;
+using Kakiwari.Layout;
+
+namespace Kakiwari.Render;
+
+/// <summary>
+/// A slide as SVG, for the preview. Every run of text is placed where the layout measured it, in the same
+/// family, with kerning off, so the browser draws the lines the layout broke, at the widths it measured.
+/// </summary>
+public static class SvgRenderer
+{
+    public static string Render(SlideLayout slide, FontSet fonts)
+    {
+        var sb = new StringBuilder();
+        sb.Append(CultureInfo.InvariantCulture,
+            $"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 {SlideLayout.Width} {SlideLayout.Height}\" width=\"{SlideLayout.Width}\" height=\"{SlideLayout.Height}\" style=\"font-kerning:none;font-feature-settings:normal\">");
+        sb.Append(CultureInfo.InvariantCulture, $"<rect width=\"{SlideLayout.Width}\" height=\"{SlideLayout.Height}\" fill=\"{slide.Background.Hex}\"/>");
+
+        foreach (var e in slide.Elements)
+        {
+            switch (e)
+            {
+                case RectElement r:
+                    sb.Append(CultureInfo.InvariantCulture,
+                        $"<rect x=\"{F(r.X)}\" y=\"{F(r.Y)}\" width=\"{F(r.W)}\" height=\"{F(r.H)}\" rx=\"{F(r.Radius)}\" fill=\"{r.Fill.Hex}\"/>");
+                    break;
+                case LineElement l:
+                    sb.Append(CultureInfo.InvariantCulture,
+                        $"<line x1=\"{F(l.X1)}\" y1=\"{F(l.Y1)}\" x2=\"{F(l.X2)}\" y2=\"{F(l.Y2)}\" stroke=\"{l.Stroke.Hex}\" stroke-width=\"{F(l.Width)}\"/>");
+                    break;
+                case EllipseElement c:
+                    sb.Append(CultureInfo.InvariantCulture,
+                        $"<circle cx=\"{F(c.Cx)}\" cy=\"{F(c.Cy)}\" r=\"{F(c.R)}\" fill=\"{c.Fill.Hex}\"/>");
+                    break;
+                case TextElement t:
+                    var family = t.Face == FaceKind.Mono
+                        ? $"{Escape(fonts.MonoFamily)}','{Escape(fonts.SansFamily)}"
+                        : Escape(fonts.SansFamily);
+                    var weight = t.Face == FaceKind.Bold ? 700 : 400;
+                    sb.Append(CultureInfo.InvariantCulture,
+                        $"<text x=\"{F(t.X)}\" y=\"{F(t.Baseline)}\" font-family=\"'{family}'\" font-size=\"{F(t.Size)}\" font-weight=\"{weight}\" fill=\"{t.Fill.Hex}\" xml:space=\"preserve\">{Escape(t.Text)}</text>");
+                    break;
+                case ImageElement i:
+                    sb.Append(CultureInfo.InvariantCulture,
+                        $"<image x=\"{F(i.X)}\" y=\"{F(i.Y)}\" width=\"{F(i.W)}\" height=\"{F(i.H)}\" href=\"data:{i.MediaType};base64,{Convert.ToBase64String(i.Data)}\"/>");
+                    break;
+            }
+        }
+
+        sb.Append("</svg>");
+        return sb.ToString();
+    }
+
+    private static string F(float v) => v.ToString("0.##", CultureInfo.InvariantCulture);
+
+    private static string Escape(string s) => s.Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;").Replace("\"", "&quot;");
+}

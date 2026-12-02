@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="Kakiwari.Cli/Kakiwari.Cli.csproj" />
+  <Project Path="Kakiwari.Core/Kakiwari.Core.csproj" />
+  <Project Path="Kakiwari.Tests/Kakiwari.Tests.csproj" />
+</Solution>

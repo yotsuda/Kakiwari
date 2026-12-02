@@ -1,0 +1,157 @@
+namespace Kakiwari.Language;
+
+/// <summary>A field: <c>keyword value</c> on one line, more lines indented under it.</summary>
+public sealed record FieldSpec(string Name, string Doc, bool Required = false);
+
+/// <summary>
+/// A kind of slide: its layout, the fields it takes, and the items it holds. The kinds are the layout
+/// idioms a presentation designer reaches for (a statement, big numbers, a row of cards, steps, a
+/// comparison, a table, a quote...), so choosing the kind IS choosing how the point is made.
+/// </summary>
+public sealed record KindSpec(
+    string Name,
+    string Doc,
+    IReadOnlyList<FieldSpec> Fields,
+    string? Item = null,
+    string? ItemDoc = null,
+    int MinItems = 0,
+    int MaxItems = 0,
+    bool Bullets = false,
+    bool Table = false,
+    bool Code = false,
+    bool HasPoint = true,
+    string Example = "");
+
+/// <summary>
+/// The language in one place. The binder, completion, hover and the guide for an AI all read it, so
+/// they cannot disagree about what a keyword means.
+/// </summary>
+public static class Spec
+{
+    public static readonly FieldSpec Point = new("point",
+        "The one thing this slide says, as a sentence: it is the slide's headline. Read in order, the points tell the whole story (`kakiwari story`).",
+        Required: true);
+
+    public static readonly IReadOnlyList<FieldSpec> CommonFields =
+    [
+        new("note", "Speaker notes: what to say. Not shown on the slide."),
+        new("source", "Where a figure or a quote comes from: one small line at the bottom left."),
+        new("tone", "The slide's background: `base`, `alt` (the second tone) or `accent` (a statement in the accent color)."),
+    ];
+
+    public static readonly IReadOnlyList<FieldSpec> DeckFields =
+    [
+        new("audience", "Who will see it, and how many. Decides the words, not the look."),
+        new("goal", "What the audience should do or decide after it. Every point should serve it."),
+        new("time", "How long the talk is, as `10m`. About one slide a minute; KW402 warns past two."),
+        new("look", "The theme: `paper` (warm light), `ink` (dark) or `field` (cool light)."),
+        new("accent", "The accent color as `#RRGGBB`, over the look's own. Checked for contrast (KW205)."),
+        new("lang", "The language of the text, as `ja` or `en`. Decides how lines break."),
+    ];
+
+    public static readonly IReadOnlyList<FieldSpec> SectionFields =
+    [
+        new("story", "This part of the story in one sentence. Shown on a `divider` slide."),
+    ];
+
+    public static readonly IReadOnlyList<KindSpec> Kinds =
+    [
+        new("cover", "The title slide.",
+            [new("title", "The deck's title.", Required: true), new("sub", "A line under the title."),
+             new("by", "Who presents it."), new("date", "When.")],
+            HasPoint: false,
+            Example: "slide cover\n  title Kakiwari\n  sub Slides an AI can typeset\n  by Platform team\n  date 2026-12-03"),
+
+        new("divider", "Opens a section: its number, its title and its story sentence. Takes no content of its own.",
+            [], HasPoint: false,
+            Example: "section The problem\n  story Slides break, and their author cannot tell\n\nslide divider"),
+
+        new("statement", "One sentence, large. For the claim the audience must remember.",
+            [Point, new("sub", "A smaller line under it.")],
+            Example: "slide statement\n  point Overflow comes from **guessing**, not measuring\n  sub Text width, line count: all estimated"),
+
+        new("number", "Big figures with a label each, side by side.",
+            [Point], Item: "stat", ItemDoc: "`stat <figure>`, the label indented under it.", MinItems: 1, MaxItems: 4,
+            Example: "slide number\n  point Measured, not estimated\n  stat 0 px\n    of overflow ships\n  stat 1 slide\n    laid out per keystroke"),
+
+        new("cards", "Two to four parallel ideas, as cards in a row. The way to turn a list into something to look at.",
+            [Point], Item: "card", ItemDoc: "`card <heading>`, its text indented under it (lines, or `- ` bullets).", MinItems: 2, MaxItems: 4,
+            Example: "slide cards\n  point Three things set it apart\n  card Measures\n    Real fonts, real widths\n  card Explains\n    Every finding says what to do\n  card Remembers\n    One slide relaid per edit"),
+
+        new("steps", "A sequence: numbered steps joined by a line.",
+            [Point], Item: "step", ItemDoc: "`step <heading>`, its text indented under it.", MinItems: 2, MaxItems: 5,
+            Example: "slide steps\n  point How a deck gets written\n  step Brief\n    Audience, goal, time\n  step Story\n    One point per slide\n  step Check\n    Fix what it measures"),
+
+        new("compare", "Two sides: before and after, theirs and ours. The second side is the one to favor.",
+            [Point], Item: "side", ItemDoc: "`side <label>`, its text indented under it (lines, or `- ` bullets).", MinItems: 2, MaxItems: 2,
+            Example: "slide compare\n  point Measuring beats guessing\n  side Today\n    - Width guessed per character\n  side Kakiwari\n    - Width from the font itself"),
+
+        new("list", "A short list. Prefer `cards`, `table` or `steps`: a list is the last resort.",
+            [Point], Bullets: true, MinItems: 2, MaxItems: 6,
+            Example: "slide list\n  point What the prototype does\n  - Parses losslessly\n  - Measures every line\n  - Previews as you type"),
+
+        new("table", "Rows and columns. The first row is the header.",
+            [Point], Table: true,
+            Example: "slide table\n  point Only one of them measures\n  | Tool | Measures | Editable PPTX |\n  | Marp | no | no |\n  | Kakiwari | yes | planned |"),
+
+        new("quote", "A quotation, large, with who said it. `point` is the quotation.",
+            [Point, new("by", "Who said it.")],
+            Example: "slide quote\n  point Typography exists to honor content\n  by Robert Bringhurst"),
+
+        new("code", "A code listing. Lines do not wrap: a line too wide is reported (KW302).",
+            [Point], Code: true,
+            Example: "slide code\n  point A slide is a few lines\n  ```kakiwari\n  slide statement\n    point Measure, don't guess\n  ```"),
+
+        new("image", "A picture fitted into the slide, with a caption.",
+            [Point, new("src", "The image file, relative to the deck.", Required: true), new("caption", "A line under the picture.")],
+            Example: "slide image\n  point The preview follows the cursor\n  src images/preview.png\n  caption VS Code, live preview"),
+
+        new("closing", "The last slide: the ask, on the accent color.",
+            [Point, new("sub", "A smaller line under it.")],
+            Example: "slide closing\n  point Let's keep building it\n  sub Next: editable PPTX"),
+    ];
+
+    public static KindSpec? Kind(string name) => Kinds.FirstOrDefault(k => k.Name == name);
+
+    public static IEnumerable<FieldSpec> FieldsOf(KindSpec kind) => kind.Fields.Concat(CommonFields);
+
+    public static readonly IReadOnlyList<string> Looks = ["paper", "ink", "field"];
+
+    public static readonly IReadOnlyList<string> Tones = ["base", "alt", "accent"];
+
+    public static readonly IReadOnlyDictionary<string, string> TopLevel = new Dictionary<string, string>
+    {
+        ["deck"] = "The deck: its title, then the brief indented under it (audience, goal, time, look).",
+        ["section"] = "A part of the story: its title, then `story` with one sentence. Slides below it belong to it.",
+        ["slide"] = "A slide: `slide <kind>`, then its fields and items indented under it. Kinds: "
+                    + string.Join(", ", Kinds.Select(k => k.Name)) + ".",
+    };
+
+    /// <summary>The nearest name, for "did you mean".</summary>
+    public static string? Suggest(string word, IEnumerable<string> candidates)
+    {
+        string? best = null;
+        var bestDistance = int.MaxValue;
+        foreach (var c in candidates)
+        {
+            var d = Distance(word, c);
+            if (d < bestDistance) { bestDistance = d; best = c; }
+        }
+        return bestDistance <= Math.Max(1, word.Length / 3) ? best : null;
+    }
+
+    private static int Distance(string a, string b)
+    {
+        var d = new int[a.Length + 1, b.Length + 1];
+        for (var i = 0; i <= a.Length; i++) d[i, 0] = i;
+        for (var j = 0; j <= b.Length; j++) d[0, j] = j;
+        for (var i = 1; i <= a.Length; i++)
+        for (var j = 1; j <= b.Length; j++)
+        {
+            d[i, j] = Math.Min(Math.Min(d[i - 1, j] + 1, d[i, j - 1] + 1), d[i - 1, j - 1] + (a[i - 1] == b[j - 1] ? 0 : 1));
+            // Two letters swapped (piont → point) is one slip, not two.
+            if (i > 1 && j > 1 && a[i - 1] == b[j - 2] && a[i - 2] == b[j - 1]) d[i, j] = Math.Min(d[i, j], d[i - 2, j - 2] + 1);
+        }
+        return d[a.Length, b.Length];
+    }
+}
