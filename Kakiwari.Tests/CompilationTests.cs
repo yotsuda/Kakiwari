@@ -148,6 +148,25 @@ public class TextLayoutTests
     }
 
     [Fact]
+    public void A_word_in_kana_and_kanji_is_not_split()
+    {
+        foreach (var width in new[] { 300f, 340f, 380f, 420f, 460f, 500f })
+        {
+            var lines = Lines("実際のフォントで組み、はみ出しを数える", width, Wrap.Pretty, 32);
+            Assert.DoesNotContain(lines, l => l.EndsWith("はみ", StringComparison.Ordinal));
+        }
+    }
+
+    [Fact]
+    public void A_phrase_too_long_for_the_line_still_keeps_kinsoku()
+    {
+        // One long kana phrase with no break point: split by characters, but 、 never starts a line.
+        var lines = Lines("あいうえおかきくけこ、さしすせそたちつてと", 150, Wrap.Pretty, 32);
+        Assert.True(lines.Count > 1);
+        Assert.All(lines.Skip(1), l => Assert.NotEqual('、', l[0]));
+    }
+
+    [Fact]
     public void Latin_breaks_at_spaces_only()
     {
         var lines = Lines("Typography exists to honor content", 300);

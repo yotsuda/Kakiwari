@@ -10,6 +10,7 @@
   <ItemGroup>
     <ProjectReference Include="..\Kakiwari.Core\Kakiwari.Core.csproj" />
     <ProjectReference Include="..\Kakiwari.Lsp\Kakiwari.Lsp.csproj" />
+    <ProjectReference Include="..\Kakiwari.Mcp\Kakiwari.Mcp.csproj" />
   </ItemGroup>
   <ItemGroup>
     <Using Include="Xunit" />

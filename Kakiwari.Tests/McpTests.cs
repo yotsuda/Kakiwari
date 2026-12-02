@@ -1,0 +1,69 @@
+using Kakiwari.Mcp;
+using ModelContextProtocol.Protocol;
+
+namespace Kakiwari.Tests;
+
+public class McpTests : IDisposable
+{
+    private readonly string _dir = Path.Combine(Path.GetTempPath(), "kakiwari-mcp-" + Guid.NewGuid().ToString("N"));
+    private string Deck => Path.Combine(_dir, "deck.kwr");
+
+    public McpTests() => Directory.CreateDirectory(_dir);
+
+    public void Dispose() => Directory.Delete(_dir, recursive: true);
+
+    private const string Good = "deck d\n  audience a\n  goal g\n\nslide statement\n  point A short claim\n";
+
+    private static string Text(IEnumerable<ContentBlock> blocks) => string.Join("\n", blocks.OfType<TextContentBlock>().Select(b => b.Text));
+
+    [Fact]
+    public void A_deck_with_an_error_is_not_written()
+    {
+        var lines = string.Join("\n", Enumerable.Range(1, 30).Select(i => $"  - item {i}"));
+        var result = DeckTools.ProposeDeck(Deck, text: $"slide list\n  point p\n{lines}\n").ToList();
+        Assert.StartsWith("Nothing written", Text(result));
+        Assert.Contains("KW301", Text(result));
+        Assert.False(File.Exists(Deck));
+    }
+
+    [Fact]
+    public void A_clean_deck_is_written_and_shown()
+    {
+        var result = DeckTools.ProposeDeck(Deck, text: Good).ToList();
+        Assert.StartsWith("Written", Text(result));
+        Assert.Equal(Good, File.ReadAllText(Deck));
+        Assert.Single(result.OfType<ImageContentBlock>());
+        Assert.Contains("A short claim", Text(result));   // the story
+    }
+
+    [Fact]
+    public void Edits_must_match_once_and_leave_the_file_alone_otherwise()
+    {
+        DeckTools.ProposeDeck(Deck, text: Good + "\nslide statement\n  point A short claim\n", sheet: false).ToList();
+        var before = File.ReadAllText(Deck);
+
+        var missing = Text(DeckTools.ProposeDeck(Deck, edits: [new DeckEdit("no such text", "x")]));
+        Assert.Contains("was not found", missing);
+        var twice = Text(DeckTools.ProposeDeck(Deck, edits: [new DeckEdit("A short claim", "x")]));
+        Assert.Contains("occurs 2 times", twice);
+        Assert.Equal(before, File.ReadAllText(Deck));
+
+        var all = Text(DeckTools.ProposeDeck(Deck, edits: [new DeckEdit("A short claim", "Another claim", All: true)], sheet: false));
+        Assert.StartsWith("Written", all);
+        Assert.DoesNotContain("A short claim", File.ReadAllText(Deck));
+    }
+
+    [Fact]
+    public void Read_and_export_work_on_the_written_deck()
+    {
+        DeckTools.ProposeDeck(Deck, text: Good, sheet: false).ToList();
+        var read = DeckTools.ReadDeck(Deck);
+        Assert.Contains("## Story", read);
+        Assert.Contains("```kakiwari", read);
+
+        var export = DeckTools.ExportPptx(Deck);
+        Assert.StartsWith("Wrote", export);
+        Assert.True(File.Exists(Path.ChangeExtension(Deck, ".pptx")));
+        Assert.Contains("# Reference", DeckTools.ReadGuide());
+    }
+}

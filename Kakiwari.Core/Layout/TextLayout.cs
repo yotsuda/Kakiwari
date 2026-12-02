@@ -121,9 +121,7 @@ public static class TextLayout
             if (current.Count == 0 && g.Width > maxWidth && (g.Atoms.Count > 1 || g.Atoms[0].Text.Length > 1))
             {
                 // Wider than a whole line: break it up, atoms first, then characters.
-                var pieces = g.Atoms.Count > 1
-                    ? g.Atoms.Select(a => new Group([a], a.Width, null)).ToList()
-                    : SplitChars(g.Atoms[0], style, fonts);
+                var pieces = g.Atoms.Count > 1 ? SplitKeepingKinsoku(g) : SplitChars(g.Atoms[0], style, fonts);
                 var rest = queue.ToList();
                 queue = new Queue<Group>(pieces.Concat(rest));
                 continue;
@@ -135,6 +133,18 @@ public static class TextLayout
 
         if (current.Count > 0) lines.Add(Line(current, style, fonts));
         return lines;
+    }
+
+    /// <summary>A phrase broken into characters, still never putting 、。」 at a line start or 「（ at a line end.</summary>
+    private static List<Group> SplitKeepingKinsoku(Group g)
+    {
+        var pieces = new List<List<Atom>>();
+        foreach (var a in g.Atoms)
+        {
+            var glue = pieces.Count > 0 && (NoLineStart.Contains(a.Text[0]) || NoLineEnd.Contains(pieces[^1][^1].Text[^1]));
+            if (glue) pieces[^1].Add(a); else pieces.Add([a]);
+        }
+        return pieces.Select(p => new Group(p, p.Sum(a => a.Width), null)).ToList();
     }
 
     private static List<Group> SplitChars(Atom atom, TextStyle style, FontSet fonts)
@@ -246,7 +256,7 @@ public static class TextLayout
 
     /// <summary>
     /// Between two Japanese characters a line breaks only between phrases (文節), the way a reader
-    /// parses it: after punctuation, before an opening bracket, and where kana gives way to kanji or
+    /// parses it: after punctuation, before an opening bracket, and where a particle meets kanji or
     /// katakana (崩れの|原因は、|測らずに|見積もる). A phrase too long for the line is still broken
     /// between characters by <see cref="Greedy"/>, so this never makes text overflow.
     /// </summary>
@@ -261,8 +271,15 @@ public static class TextLayout
         var a = after.Text[0];
         if ("、。，．！？」』）】〕〉》".Contains(b)) return true;
         if (NoLineEnd.Contains(a)) return true;
-        return IsHiragana(b) && !IsHiragana(a);
+        return IsHiragana(b) && !IsHiragana(a) && Particles.Contains(b);
     }
+
+    /// <summary>
+    /// Kana that end a phrase: particles and the endings of a verb's connective forms. A phrase ends
+    /// where one of them meets a kanji or katakana (原因は|式で|測らずに|見積もり), and not in the middle
+    /// of a word written in kana and kanji (はみ出し, 組み直す).
+    /// </summary>
+    private const string Particles = "はがをにでとのもへやかねよなてば";
 
     private static bool IsHiragana(char c) => c is >= 'ぁ' and <= 'ゟ';
 

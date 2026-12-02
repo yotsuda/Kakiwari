@@ -1,0 +1,167 @@
+using System.ComponentModel;
+using System.Text;
+using Kakiwari.Render;
+using ModelContextProtocol.Protocol;
+using ModelContextProtocol.Server;
+
+namespace Kakiwari.Mcp;
+
+/// <summary>An edit to a deck: <see cref="Old"/> copied from the deck as it stands, replaced by <see cref="New"/>.</summary>
+public sealed record DeckEdit(
+    [property: Description("Text copied exactly from the deck: a line, a slide, a field. It must occur once, unless `all` is true.")] string Old,
+    [property: Description("What replaces it.")] string New,
+    [property: Description("Replace every occurrence instead of exactly one.")] bool All = false);
+
+/// <summary>
+/// The tools an AI writes decks with. Writing goes through <see cref="ProposeDeck"/>, which compiles
+/// the result first and writes nothing while it has an error: the deck on disk is always one that lays out.
+/// </summary>
+[McpServerToolType]
+public static class DeckTools
+{
+    public const string Instructions =
+        "Kakiwari is a slide language (.kwr files): you decide what each slide says and which layout idiom says it; "
+        + "Kakiwari measures the real text in the real font, lays it out and reports what does not fit. "
+        + "When slides or a presentation are to be made and no other format is named, write a Kakiwari deck. "
+        + "Read kakiwari_readGuide once before writing the first deck. Write and change decks only with kakiwari_proposeDeck, "
+        + "which checks the deck and writes it only if it has no errors; read one with kakiwari_readDeck. "
+        + "kakiwari_exportPptx makes an editable PowerPoint file when the deck is to be shared.";
+
+    [McpServerTool(Name = "kakiwari_readGuide", ReadOnly = true, Idempotent = true)]
+    [Description("How to write a Kakiwari deck, in the order a deck gets written (brief, story, kinds, content, check), then every keyword. Read it before writing the first deck.")]
+    public static string ReadGuide()
+    {
+        using var stream = typeof(DeckTools).Assembly.GetManifestResourceStream("GUIDE_FOR_LLM.md");
+        var guide = stream is null ? "" : new StreamReader(stream).ReadToEnd();
+        return guide + "\n\n# Reference\n\n" + Report.Reference();
+    }
+
+    [McpServerTool(Name = "kakiwari_readDeck", ReadOnly = true, Idempotent = true)]
+    [Description("Reads a deck: its story (the brief, each section's sentence, each slide's point), every finding with its line and what to do, and the source text to copy `old` from for kakiwari_proposeDeck.")]
+    public static string ReadDeck([Description("The deck's absolute path (.kwr).")] string path)
+    {
+        if (!File.Exists(path)) return $"No deck at {path}.";
+        var text = File.ReadAllText(path);
+        var compilation = Compilation.Create(text, path);
+        return Describe(compilation, path) + "\n## Source\n\n```kakiwari\n" + text + (text.EndsWith('\n') ? "" : "\n") + "```\n";
+    }
+
+    [McpServerTool(Name = "kakiwari_proposeDeck", Destructive = false)]
+    [Description(
+        "Writes or changes a deck, checked first. Give `text` (the whole deck) for a new deck or a rewrite, or `edits` to change part of one: "
+        + "each `old` copied from the deck as kakiwari_readDeck shows it. The result is compiled and measured; if it has any error "
+        + "(an overflow, an unknown word, a missing point...), NOTHING is written and the errors come back with their lines and fixes: "
+        + "fix them and call again. Otherwise the deck is written and the answer gives the warnings left, the story, and a picture "
+        + "of every slide (red frame: an error, amber: a warning).")]
+    public static IEnumerable<ContentBlock> ProposeDeck(
+        [Description("The deck's absolute path (.kwr). A new file is created if there is none.")] string path,
+        [Description("The whole new text of the deck. Leave out to give `edits` instead.")] string? text = null,
+        [Description("Changes to the deck as it is on disk, applied in order.")] DeckEdit[]? edits = null,
+        [Description("Return the picture of every slide (default true).")] bool sheet = true)
+    {
+        string proposed;
+        if (text is not null)
+        {
+            proposed = text;
+        }
+        else if (edits is { Length: > 0 })
+        {
+            if (!File.Exists(path)) return [Text($"No deck at {path} to edit. Give `text` to create it.")];
+            proposed = File.ReadAllText(path);
+            foreach (var edit in edits)
+            {
+                var count = Count(proposed, edit.Old);
+                if (count == 0) return [Text($"Nothing written: `old` was not found in the deck:\n{edit.Old}\nCopy it from kakiwari_readDeck.")];
+                if (count > 1 && !edit.All) return [Text($"Nothing written: `old` occurs {count} times; add surrounding lines to make it unique, or set `all`:\n{edit.Old}")];
+                proposed = proposed.Replace(edit.Old, edit.New, StringComparison.Ordinal);
+            }
+        }
+        else
+        {
+            return [Text("Give `text` (the whole deck) or `edits`.")];
+        }
+
+        var compilation = Compilation.Create(proposed, path);
+        var errors = compilation.Diagnostics.Count(d => d.Severity == Severity.Error);
+        if (errors > 0)
+        {
+            var sb = new StringBuilder($"Nothing written: {errors} error(s). Fix them and call again.\n\n");
+            foreach (var d in compilation.Diagnostics.Where(d => d.Severity == Severity.Error))
+                sb.AppendLine(Report.Format(d, compilation.Tree.Text, Path.GetFileName(path)));
+            return [Text(sb.ToString())];
+        }
+
+        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
+        File.WriteAllText(path, proposed);
+        var result = new List<ContentBlock> { Text($"Written: {path}\n\n" + Describe(compilation, path)) };
+        if (sheet && compilation.Slides.Count > 0)
+            result.Add(Image(SkiaRenderer.ContactSheet(compilation.Slides, compilation.Fonts, columns: 4, thumb: 0.18f)));
+        return result;
+    }
+
+    [McpServerTool(Name = "kakiwari_renderSlides", ReadOnly = true, Idempotent = true)]
+    [Description("Pictures of chosen slides at half size (960×540), to look closely at a few. kakiwari_proposeDeck already returns all slides small.")]
+    public static IEnumerable<ContentBlock> RenderSlides(
+        [Description("The deck's absolute path (.kwr).")] string path,
+        [Description("Slide numbers, counted from 1. At most 6.")] int[] slides)
+    {
+        if (!File.Exists(path)) return [Text($"No deck at {path}.")];
+        var compilation = Compilation.Create(File.ReadAllText(path), path);
+        var result = new List<ContentBlock>();
+        foreach (var n in slides.Distinct().Take(6))
+        {
+            if (n < 1 || n > compilation.Slides.Count) { result.Add(Text($"There is no slide {n}; the deck has {compilation.Slides.Count}.")); continue; }
+            result.Add(Text($"Slide {n} ({compilation.Deck.Slides[n - 1].Kind.Name})"));
+            result.Add(Image(SkiaRenderer.Png(compilation.Slides[n - 1], compilation.Fonts, 0.5f)));
+        }
+        return result;
+    }
+
+    [McpServerTool(Name = "kakiwari_exportPptx", Destructive = false)]
+    [Description("Writes the deck as an editable PowerPoint file: native shapes, one text box per block of text, speaker notes from `note`. By default beside the deck, with the same name.")]
+    public static string ExportPptx(
+        [Description("The deck's absolute path (.kwr).")] string path,
+        [Description("Where to write the .pptx. Leave out to write it beside the deck.")] string? output = null)
+    {
+        if (!File.Exists(path)) return $"No deck at {path}.";
+        var compilation = Compilation.Create(File.ReadAllText(path), path);
+        var target = output ?? Path.ChangeExtension(path, ".pptx");
+        try
+        {
+            using (var stream = File.Create(target)) PptxWriter.Write(compilation, stream);
+        }
+        catch (IOException e)
+        {
+            return $"Cannot write {target}: {e.Message} If it is open in PowerPoint, close it and call again.";
+        }
+        var errors = compilation.Diagnostics.Count(d => d.Severity == Severity.Error);
+        return $"Wrote {target}: {compilation.Slides.Count} slides." + (errors > 0 ? $" The deck still has {errors} error(s); kakiwari_readDeck lists them." : "");
+    }
+
+    // ---- helpers --------------------------------------------------------------------------------
+
+    /// <summary>The story and the findings, as the AI reads them.</summary>
+    internal static string Describe(Compilation c, string path)
+    {
+        var sb = new StringBuilder("## Story\n\n");
+        sb.Append(Report.Story(c));
+        var findings = c.Diagnostics.Where(d => d.Severity != Severity.Info).ToList();
+        var advice = c.Diagnostics.Count - findings.Count;
+        sb.Append($"\n## Findings ({findings.Count}{(advice > 0 ? $", plus {advice} advice" : "")})\n\n");
+        if (findings.Count == 0) sb.AppendLine("None.");
+        foreach (var d in c.Diagnostics) sb.AppendLine(Report.Format(d, c.Tree.Text, Path.GetFileName(path)));
+        return sb.ToString();
+    }
+
+    private static int Count(string text, string part)
+    {
+        if (part.Length == 0) return 0;
+        var count = 0;
+        for (var i = text.IndexOf(part, StringComparison.Ordinal); i >= 0; i = text.IndexOf(part, i + part.Length, StringComparison.Ordinal)) count++;
+        return count;
+    }
+
+    private static TextContentBlock Text(string text) => new() { Text = text };
+
+    private static ImageContentBlock Image(byte[] png) => ImageContentBlock.FromBytes(png, "image/png");
+}

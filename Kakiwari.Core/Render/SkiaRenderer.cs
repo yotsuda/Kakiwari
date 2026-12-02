@@ -111,9 +111,9 @@ public static class SkiaRenderer
     /// Every slide on one image, numbered, with a red mark on any slide that has an error: the whole deck
     /// at a glance, which is how its author (an AI looking at one picture) checks rhythm and balance.
     /// </summary>
-    public static byte[] ContactSheet(IReadOnlyList<SlideLayout> slides, FontSet fonts, int columns = 4)
+    public static byte[] ContactSheet(IReadOnlyList<SlideLayout> slides, FontSet fonts, int columns = 4, float thumb = 0.25f)
     {
-        const float thumb = 0.25f, gap = 24, label = 36;
+        const float gap = 24, label = 36;
         var tw = SlideLayout.Width * thumb;
         var th = SlideLayout.Height * thumb;
         var rows = Math.Max(1, (slides.Count + columns - 1) / columns);

@@ -20,7 +20,8 @@
 - CLI: `guide`、`story`、`check [--json]`、`build`
 - 言語サーバー: 診断、補完（テーマ・色・書体・値まで）、ホバー、アウトライン、プレビュー送信
 - VS Code 拡張: 色分け、プレビュー。開発時はサーバーを一時フォルダへ複製して起動する（ビルドがロックされない）
-- テスト 55 件（PPTX は Open XML の検証器にかける）
+- MCP サーバー（kakiwari-mcp）: readGuide / readDeck / proposeDeck / renderSlides / exportPptx
+- テスト 61 件（PPTX は Open XML の検証器にかける）
 - サンプル: `samples/kakiwari.kwr`、`samples/acme/`（テンプレート）、`samples/images/`、`samples/diagrams.kwr`
 
 ## 2. コマンド
@@ -31,6 +32,8 @@ dotnet test Kakiwari.Tests
 dotnet Kakiwari.Cli\bin\Debug\net10.0\kakiwari.dll build samples\kakiwari.kwr   # → samples\out\kakiwari\
 # 拡張を普段の VS Code に入れる（サーバーを同梱した VSIX を作ってインストール）
 pwsh tools\Package-And-Install.ps1        # 初回は先に editors\vscode で npm install
+# MCP サーバーを %LOCALAPPDATA%\Kakiwari\mcp に配置（登録コマンドを表示する）
+pwsh tools\Deploy-Mcp.ps1
 # 開発用ウィンドウで試すだけなら
 code --extensionDevelopmentPath=C:\MyProj\Kakiwari\editors\vscode C:\MyProj\Kakiwari
 ```
@@ -40,4 +43,4 @@ code --extensionDevelopmentPath=C:\MyProj\Kakiwari\editors\vscode C:\MyProj\Kaki
 
 ## 3. 次の一手の候補
 
-DESIGN.md §8。MCP ツール、自由な構成図、和文の分かち書き。ライセンスは保留（private）。
+DESIGN.md §8。自由な構成図、和文の分かち書き、VS Code の languageModelTools への登録。ライセンスは保留（private）。
