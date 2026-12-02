@@ -28,13 +28,14 @@
 dotnet build Kakiwari.slnx
 dotnet test Kakiwari.Tests
 dotnet Kakiwari.Cli\bin\Debug\net10.0\kakiwari.dll build samples\kakiwari.kwr   # → samples\out\kakiwari\
-# 拡張（開発時）
-cd editors\vscode; npm install; npm run build
+# 拡張を普段の VS Code に入れる（サーバーを同梱した VSIX を作ってインストール）
+pwsh tools\Package-And-Install.ps1        # 初回は先に editors\vscode で npm install
+# 開発用ウィンドウで試すだけなら
 code --extensionDevelopmentPath=C:\MyProj\Kakiwari\editors\vscode C:\MyProj\Kakiwari
 ```
 
-拡張は `Kakiwari.Lsp/bin/Debug/net10.0` を一時フォルダへ複製して起動する。サーバーを作り直したら、
-開発用ウィンドウで「Developer: Reload Window」。
+拡張は、同梱のサーバー（無ければ `Kakiwari.Lsp/bin/Debug/net10.0`）を一時フォルダへ複製して起動する。
+だから開いたままでもビルドや入れ直しができる。終わったら「Developer: Reload Window」。
 
 ## 3. 次の一手の候補
 

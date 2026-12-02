@@ -92,18 +92,19 @@ function serverPath(context: vscode.ExtensionContext): string | undefined {
     const exe = process.platform === 'win32' ? 'kakiwari-lsp.exe' : 'kakiwari-lsp';
     const configured = vscode.workspace.getConfiguration('kakiwari').get<string>('server.path');
     if (configured && fs.existsSync(configured)) return configured;
-    const shipped = path.join(context.extensionPath, 'server', exe);
-    if (fs.existsSync(shipped)) return shipped;
 
-    // Development: the repository's own build, two folders up from editors/vscode. It runs from a copy,
-    // so that `dotnet build` can overwrite the build while this window keeps using the server.
+    // The server shipped in the extension, or in development the repository's own build (two folders up
+    // from editors/vscode). Either runs from a copy, so that a build or a reinstall can overwrite the
+    // original while open windows keep using the server.
+    const shipped = path.join(context.extensionPath, 'server');
     const build = path.join(context.extensionPath, '..', '..', 'Kakiwari.Lsp', 'bin', 'Debug', 'net10.0');
-    if (!fs.existsSync(path.join(build, exe))) return undefined;
+    const source = [shipped, build].find(dir => fs.existsSync(path.join(dir, exe)));
+    if (!source) return undefined;
     const shadowRoot = path.join(os.tmpdir(), 'kakiwari-lsp-shadow');
     for (const old of fs.existsSync(shadowRoot) ? fs.readdirSync(shadowRoot) : []) {
         try { fs.rmSync(path.join(shadowRoot, old), { recursive: true, force: true }); } catch { /* still running elsewhere */ }
     }
     const shadow = path.join(shadowRoot, `${process.pid}-${Date.now()}`);
-    fs.cpSync(build, shadow, { recursive: true });
+    fs.cpSync(source, shadow, { recursive: true });
     return path.join(shadow, exe);
 }
