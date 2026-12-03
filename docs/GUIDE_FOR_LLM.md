@@ -126,6 +126,10 @@ slide tree
     node Sales
 ```
 
+Code goes in a ``` fence with its language (```csharp, ```python, ```ts, ```powershell,
+```json, ```sql, ```bash, ```kakiwari): `slide code` for one listing, or a fence inside a card or a
+`side` of a compare to show before and after. Code does not wrap; a line too wide is KW302.
+
 A `chart` takes `series <name>` items with one `<label> <value>` line per point. `type` is
 `column` (default), `bar` (long labels, rankings) or `line` (a trend); `unit` names the unit;
 `highlight <label>` puts that one category in the accent color and mutes the rest, which is
@@ -171,7 +175,8 @@ kakiwari build deck.kwr
 ```
 
 writes `deck.pptx` (editable in PowerPoint: native shapes, one text box per block,
-speaker notes from `note`), `deck.pdf`, and `sheet.png`, every slide on one image with any slide that has a finding framed in
+speaker notes from `note`), `deck.html` (one file for any browser), `deck.pdf`, and `sheet.png`,
+every slide on one image with any slide that has a finding framed in
 red or amber. Look at it once for rhythm (repeated kinds, a long run of the same layout,
 a section with no divider). You do not need to inspect slides one by one for overflow:
 `check` already measured them.

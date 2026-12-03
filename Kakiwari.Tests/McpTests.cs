@@ -78,9 +78,12 @@ public class McpTests : IDisposable
         Assert.Contains("## Story", read);
         Assert.Contains("```kakiwari", read);
 
-        var export = DeckTools.ExportPptx(Deck);
-        Assert.StartsWith("Wrote", export);
-        Assert.True(File.Exists(Path.ChangeExtension(Deck, ".pptx")));
+        foreach (var format in new[] { "pptx", "html", "pdf" })
+        {
+            Assert.StartsWith("Wrote", DeckTools.Export(Deck, format));
+            Assert.True(new FileInfo(Path.ChangeExtension(Deck, "." + format)).Length > 0);
+        }
+        Assert.StartsWith("There is no format", DeckTools.Export(Deck, "key"));
         Assert.Contains("# Reference", DeckTools.ReadGuide());
     }
 }

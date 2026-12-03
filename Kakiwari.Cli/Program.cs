@@ -12,7 +12,7 @@ const string Usage = """
       kakiwari check <deck.kwr> [--json]
                                         Every finding, measured; exit code 1 on an error
       kakiwari build <deck.kwr> [--out <dir>]
-                                        SVG and PNG per slide, deck.pdf, deck.pptx (editable) and sheet.png
+                                        SVG and PNG per slide, deck.pdf, deck.pptx (editable), deck.html (one file) and sheet.png
     """;
 
 if (args.Length == 0 || args[0] is "-h" or "--help" or "help")
@@ -81,7 +81,8 @@ switch (args[0])
             using (var pdf = File.Create(Path.Combine(dir, "deck.pdf"))) SkiaRenderer.Pdf(compilation.Slides, compilation.Fonts, pdf);
             File.WriteAllBytes(Path.Combine(dir, "sheet.png"), SkiaRenderer.ContactSheet(compilation.Slides, compilation.Fonts));
             using (var pptx = File.Create(Path.Combine(dir, "deck.pptx"))) PptxWriter.Write(compilation, pptx);
-            Console.WriteLine($"Wrote {compilation.Slides.Count} slides, deck.pdf, deck.pptx and sheet.png to {Path.GetFullPath(dir)}");
+            File.WriteAllText(Path.Combine(dir, "deck.html"), HtmlWriter.Write(compilation));
+            Console.WriteLine($"Wrote {compilation.Slides.Count} slides, deck.pdf, deck.pptx, deck.html and sheet.png to {Path.GetFullPath(dir)}");
         }
 
         return compilation.Diagnostics.Any(d => d.Severity == Severity.Error) ? 1 : 0;

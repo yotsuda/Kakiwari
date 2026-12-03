@@ -91,7 +91,7 @@ public class LspTests
         var target = Path.Combine(Path.GetTempPath(), $"kakiwari-{Guid.NewGuid():N}.pptx");
         try
         {
-            var export = await rpc.InvokeWithParameterObjectAsync<JsonElement>("kakiwari/exportPptx", new { uri = Uri, path = target });
+            var export = await rpc.InvokeWithParameterObjectAsync<JsonElement>("kakiwari/export", new { uri = Uri, format = "pptx", path = target });
             Assert.Equal(2, export.GetProperty("slides").GetInt32());
             Assert.True(new FileInfo(target).Length > 0);
         }

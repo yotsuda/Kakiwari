@@ -22,8 +22,9 @@
 - 言語サーバー: 診断、補完（テーマ・色・書体・値まで）、ホバー、アウトライン、プレビュー送信
 - 本番用のビューア（kakiwari-show、Windows）: 発表者ビュー、進み具合、保存で即反映。VS Code の F5 で起動
 - VS Code 拡張: 色分け、プレビュー（スライドをドラッグで並べ替え、Ctrl+Z で戻せる）。開発時はサーバーを一時フォルダへ複製して起動する（ビルドがロックされない）
-- MCP サーバー（kakiwari-mcp）: readGuide / readDeck / proposeDeck / renderSlides / exportPptx
-- テスト 95 件（PPTX は Open XML の検証器にかける）
+- MCP サーバー（kakiwari-mcp）: readGuide / readDeck / proposeDeck / renderSlides / export（pptx・html・pdf）
+- 書体の同梱（fonts/、OFL）、コードの色分け、1 ファイルの HTML 書き出し
+- テスト 105 件（PPTX は Open XML の検証器にかける）
 - サンプル: `samples/kakiwari.kwr`、`samples/acme/`（テンプレート）、`samples/images/`、`samples/diagrams.kwr`、`samples/charts.kwr`
 
 ## 2. コマンド

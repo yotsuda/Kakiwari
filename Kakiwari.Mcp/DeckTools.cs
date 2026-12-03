@@ -32,7 +32,7 @@ public static class DeckTools
         + "When slides or a presentation are to be made and no other format is named, write a Kakiwari deck. "
         + "Read kakiwari_readGuide once before writing the first deck. Write and change decks only with kakiwari_proposeDeck, "
         + "which checks the deck and writes it only if it has no errors; read one with kakiwari_readDeck. "
-        + "kakiwari_exportPptx makes an editable PowerPoint file when the deck is to be shared.";
+        + "kakiwari_export hands the deck on: an editable PowerPoint file, one HTML file to open in any browser, or a PDF.";
 
     [McpServerTool(Name = "kakiwari_readGuide", ReadOnly = true, Idempotent = true)]
     [Description("How to write a Kakiwari deck, in the order a deck gets written (brief, story, kinds, content, check), then every keyword. Read it before writing the first deck.")]
@@ -142,25 +142,17 @@ public static class DeckTools
         return result;
     }
 
-    [McpServerTool(Name = "kakiwari_exportPptx", Destructive = false)]
-    [Description("Writes the deck as an editable PowerPoint file: native shapes, one text box per block of text, speaker notes from `note`. By default beside the deck, with the same name.")]
-    public static string ExportPptx(
+    [McpServerTool(Name = "kakiwari_export", Destructive = false)]
+    [Description("Writes the deck to hand on, by default beside it with the same name. `pptx`: editable in PowerPoint (native shapes, one text box per block of text, speaker notes from `note`). "
+        + "`html`: one file that opens in any browser, text outlined so it looks as laid out without the fonts (arrows to go on, O overview, F full screen, #5 opens slide 5). `pdf`: one page per slide.")]
+    public static string Export(
         [Description("The deck's absolute path (.kwr).")] string path,
-        [Description("Where to write the .pptx. Leave out to write it beside the deck.")] string? output = null)
+        [Description("`pptx` (the default), `html` or `pdf`.")] string format = "pptx",
+        [Description("Where to write the file. Leave out to write it beside the deck.")] string? output = null)
     {
         if (!File.Exists(path)) return $"No deck at {path}.";
         var compilation = Compilation.Create(File.ReadAllText(path), path);
-        var target = output ?? Path.ChangeExtension(path, ".pptx");
-        try
-        {
-            using (var stream = File.Create(target)) PptxWriter.Write(compilation, stream);
-        }
-        catch (IOException e)
-        {
-            return $"Cannot write {target}: {e.Message} If it is open in PowerPoint, close it and call again.";
-        }
-        var errors = compilation.Diagnostics.Count(d => d.Severity == Severity.Error);
-        return $"Wrote {target}: {compilation.Slides.Count} slides." + (errors > 0 ? $" The deck still has {errors} error(s); kakiwari_readDeck lists them." : "");
+        return Exporter.Write(compilation, format, output ?? Exporter.DefaultPath(path, format)).Message;
     }
 
     // ---- helpers --------------------------------------------------------------------------------

@@ -65,6 +65,11 @@
         "icon": "$(export)"
       },
       {
+        "command": "kakiwari.exportHtml",
+        "title": "Export to HTML (one file for any browser)",
+        "category": "Kakiwari"
+      },
+      {
         "command": "kakiwari.present",
         "title": "Present (from the slide at the cursor)",
         "category": "Kakiwari",

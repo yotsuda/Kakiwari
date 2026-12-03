@@ -33,7 +33,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     context.subscriptions.push(
         vscode.commands.registerCommand('kakiwari.openPreview', () => openPreview(context)),
         vscode.commands.registerCommand('kakiwari.showStory', showStory),
-        vscode.commands.registerCommand('kakiwari.exportPptx', exportPptx),
+        vscode.commands.registerCommand('kakiwari.exportPptx', () => exportAs('pptx')),
+        vscode.commands.registerCommand('kakiwari.exportHtml', () => exportAs('html')),
         vscode.commands.registerCommand('kakiwari.present', present),
         vscode.window.onDidChangeTextEditorSelection(e => {
             if (e.textEditor.document.languageId === 'kakiwari') {
@@ -98,7 +99,8 @@ async function showStory(): Promise<void> {
     await vscode.window.showTextDocument(document, vscode.ViewColumn.Beside);
 }
 
-async function exportPptx(): Promise<void> {
+/** Writes the deck beside it as PowerPoint or as one HTML file, and offers to open it. */
+async function exportAs(format: 'pptx' | 'html'): Promise<void> {
     const editor = vscode.window.activeTextEditor;
     if (!editor || editor.document.languageId !== 'kakiwari' || !client) return;
     if (editor.document.isUntitled) {
@@ -106,7 +108,7 @@ async function exportPptx(): Promise<void> {
         return;
     }
     const result = await client.sendRequest<{ path?: string; slides?: number; errors?: number; error?: string }>(
-        'kakiwari/exportPptx', { uri: editor.document.uri.toString() });
+        'kakiwari/export', { uri: editor.document.uri.toString(), format });
     if (result.error || !result.path) {
         void vscode.window.showErrorMessage(`Kakiwari: ${result.error ?? 'the export failed.'}`);
         return;

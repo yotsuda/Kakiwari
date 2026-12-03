@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using Kakiwari.Layout;
+using SkiaSharp;
 
 namespace Kakiwari.Render;
 
@@ -10,11 +11,20 @@ namespace Kakiwari.Render;
 /// </summary>
 public static class SvgRenderer
 {
-    public static string Render(SlideLayout slide, FontSet fonts)
+    /// <param name="outlineText">
+    /// Text as the outlines of its glyphs instead of <c>&lt;text&gt;</c>: for a file read on machines that may
+    /// not have the faces (the HTML export). The words are kept in the SVG's title for screen readers and search.
+    /// </param>
+    public static string Render(SlideLayout slide, FontSet fonts, bool outlineText = false)
     {
         var sb = new StringBuilder();
         sb.Append(CultureInfo.InvariantCulture,
-            $"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 {SlideLayout.Width} {SlideLayout.Height}\" width=\"{SlideLayout.Width}\" height=\"{SlideLayout.Height}\" style=\"font-kerning:none;font-feature-settings:normal\">");
+            $"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 {SlideLayout.Width} {SlideLayout.Height}\" width=\"{SlideLayout.Width}\" height=\"{SlideLayout.Height}\" style=\"font-kerning:none;font-feature-settings:normal\"{(outlineText ? " role=\"img\"" : "")}>");
+        if (outlineText)
+        {
+            var words = slide.Elements.OfType<TextBox>().Select(b => string.Join(" ", b.Lines.Select(l => string.Concat(l.Select(r => r.Text)))));
+            sb.Append("<title>").Append(Escape(string.Join(" / ", words))).Append("</title>");
+        }
         sb.Append(CultureInfo.InvariantCulture, $"<rect width=\"{SlideLayout.Width}\" height=\"{SlideLayout.Height}\" fill=\"{slide.Background.Hex}\"/>");
 
         var gradients = 0;
@@ -43,6 +53,17 @@ public static class SvgRenderer
                 case EllipseElement c:
                     sb.Append(CultureInfo.InvariantCulture,
                         $"<circle cx=\"{F(c.Cx)}\" cy=\"{F(c.Cy)}\" r=\"{F(c.R)}\" fill=\"{c.Fill.Hex}\"/>");
+                    break;
+                case TextElement t when outlineText:
+                    var gx = t.X;
+                    foreach (var (face, part) in fonts.Segments(t.Face, t.Text))
+                    {
+                        using var paint = new SKPaint { Typeface = fonts.Face(face), TextSize = t.Size, IsAntialias = true };
+                        using var outline = paint.GetTextPath(part, gx, t.Baseline);
+                        var data = outline.ToSvgPathData();
+                        if (data.Length > 0) sb.Append(CultureInfo.InvariantCulture, $"<path d=\"{data}\" fill=\"{t.Fill.Hex}\"/>");
+                        gx += fonts.Measure(face, t.Size, part);
+                    }
                     break;
                 case TextElement t:
                     // A face without a glyph falls back to the body face, as FontSet.Segments measured it.
