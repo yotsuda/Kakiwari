@@ -13,6 +13,8 @@ export interface PreviewSlide {
     switchable?: boolean;
     /** Marked `@skip`: kept in the deck, out of the talk; drawn faint. */
     skipped?: boolean;
+    /** Marked `@handout`: out of the talk, in the PDF; drawn faint too. */
+    handout?: boolean;
     /** A built slide's parts, in fractions of the slide, with the click each comes at (0: from the start). */
     parts?: { step: number; x: number; y: number; w: number; h: number }[];
     /** The slide's `@todo` notes, pinned to the block before each. */
@@ -137,6 +139,7 @@ function texts(): Record<string, string> {
         switchTitle: t('Change the kind'),
         switchLabel: t('⇄ Kind'),
         skipped: t('@skip · not presented'),
+        handout: t('@handout · PDF only, not presented'),
         stats: t('{0} slides · laid out {1} in {2} ms', '{0}', '{1}', '{2}'),
         errors: t('{0} errors', '{0}'),
         warnings: t('{0} warnings', '{0}'),
@@ -336,7 +339,7 @@ ${faces}
       const badges = (s.errors ? '<span class="error">✗ ' + s.errors + '</span>' : '')
                    + (s.warnings ? '<span class="warning">⚠ ' + s.warnings + '</span>' : '');
       el.querySelector('.label').innerHTML = '<span>' + (i + 1) + '</span><span>' + s.kind + '</span>'
-        + (s.skipped ? '<span class="skip">' + escape(T.skipped) + '</span>' : '') + badges
+        + (s.skipped ? '<span class="skip">' + escape(s.handout ? T.handout : T.skipped) + '</span>' : '') + badges
         + (s.switchable ? '<button class="switch" title="' + escape(T.switchTitle) + '">' + escape(T.switchLabel) + '</button>' : '');
       const sw = el.querySelector('.switch');
       if (sw) sw.addEventListener('click', e => { e.stopPropagation(); vscode.postMessage({ type: 'alternatives', slide: i + 1 }); });

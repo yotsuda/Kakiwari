@@ -126,6 +126,9 @@ public sealed class SlideLayout
     /// <summary>The slide is marked <c>@skip</c>: left out of the talk, HTML and PDF, faint in the sheet.</summary>
     public bool Skipped { get; init; }
 
+    /// <summary>The slide is marked <c>@handout</c>: not presented, but printed (in the PDF).</summary>
+    public bool Handout { get; init; }
+
     /// <summary>The source span of each laid-out block, with its box: for going from the picture back to the text.</summary>
     public List<(TextSpan Span, float X, float Y, float W, float H)> Regions { get; } = [];
 }

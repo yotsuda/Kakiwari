@@ -151,7 +151,7 @@ public static class SkiaRenderer
 
             var errors = slides[i].Diagnostics.Count(d => d.Severity == Severity.Error);
             var warnings = slides[i].Diagnostics.Count(d => d.Severity == Severity.Warning);
-            var head = slides[i].Skipped ? $"{i + 1}  skip" : $"{i + 1}";
+            var head = slides[i].Handout ? $"{i + 1}  handout" : slides[i].Skipped ? $"{i + 1}  skip" : $"{i + 1}";
             paint.Color = new SKColor(0xE6, 0xE6, 0xE6);
             canvas.DrawText(head, x, y + 26, text, paint);
             if (errors + warnings > 0)

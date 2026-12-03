@@ -35,8 +35,11 @@ public sealed class Compilation
     /// <summary>One layout per slide, in deck order, page numbers drawn.</summary>
     public IReadOnlyList<SlideLayout> Slides { get; }
 
-    /// <summary>The slides of the talk: all but those marked <c>@skip</c>. What HTML (the talk) and PDF show.</summary>
+    /// <summary>The slides of the talk: all but those marked <c>@skip</c> or <c>@handout</c>. What the HTML player shows.</summary>
     public IReadOnlyList<SlideLayout> Presented => field ??= Slides.Where(s => !s.Skipped).ToList();
+
+    /// <summary>The slides of the handout: the talk and those marked <c>@handout</c>, in deck order. What the PDF shows.</summary>
+    public IReadOnlyList<SlideLayout> Printed => field ??= Slides.Where(s => !s.Skipped || s.Handout).ToList();
 
     /// <summary>Everything found, in source order: syntax, meaning, measurement.</summary>
     public IReadOnlyList<Diagnostic> Diagnostics { get; }
@@ -76,9 +79,10 @@ public sealed class Compilation
                 laidOut++;
             }
 
-            // A skipped slide is not a page of the talk: it has no number, and the pages after it go on without it.
-            var page = new SlideLayout { Index = slide.Index, Background = body.Background, Skipped = slide.Skipped, Build = body.Build };
-            IReadOnlyList<Element> number = slide.Skipped ? [] : layouter.PageNumber(slide, ++pageNumber);
+            // A skipped slide is not a page: it has no number, and the pages after it go on without it. A
+            // handout slide is a page of the PDF, and numbered as one.
+            var page = new SlideLayout { Index = slide.Index, Background = body.Background, Skipped = slide.Skipped, Handout = slide.Handout, Build = body.Build };
+            IReadOnlyList<Element> number = slide.Skipped && !slide.Handout ? [] : layouter.PageNumber(slide, ++pageNumber);
             page.Elements.AddRange(body.Elements);
             page.Elements.AddRange(number);
             page.Steps.AddRange(body.Steps.Select(s => (IReadOnlyList<Element>)s.Concat(number).ToList()));

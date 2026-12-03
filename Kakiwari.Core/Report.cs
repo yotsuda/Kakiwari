@@ -59,8 +59,10 @@ public static class Report
         sb.AppendLine(deck.Title.Length > 0 ? deck.Title : "(untitled)");
         foreach (var key in new[] { "audience", "goal", "time" })
             if (deck.Brief.TryGetValue(key, out var v)) sb.AppendLine($"  {key}: {v.Plain}");
-        var skipped = deck.Slides.Count(s => s.Skipped);
-        sb.AppendLine($"  {deck.Slides.Count} slides{(skipped > 0 ? $" ({deck.Slides.Count - skipped} presented, {skipped} skipped)" : "")}, look {deck.Theme.Name}");
+        var (handout, skipped) = (deck.Slides.Count(s => s.Handout), deck.Slides.Count(s => s.Skipped && !s.Handout));
+        var counts = skipped + handout == 0 ? ""
+            : $" ({deck.Slides.Count - skipped - handout} presented" + (skipped > 0 ? $", {skipped} skipped" : "") + (handout > 0 ? $", {handout} for the handout only" : "") + ")";
+        sb.AppendLine($"  {deck.Slides.Count} slides{counts}, look {deck.Theme.Name}");
 
         Section? section = null;
         foreach (var slide in deck.Slides)
@@ -81,7 +83,7 @@ public static class Report
                 _ => slide.Field("point")?.Plain,
             } ?? "(no point)";
             var errors = c.Slides[slide.Index].Diagnostics.Count(d => d.Severity == Severity.Error);
-            var mark = (slide.Skipped ? "  (skip: not presented)" : "") + (errors > 0 ? $"  ✗{errors}" : "");
+            var mark = (slide.Handout ? "  (handout: not presented, in the PDF)" : slide.Skipped ? "  (skip: not presented)" : "") + (errors > 0 ? $"  ✗{errors}" : "");
             sb.AppendLine($"  {slide.Index + 1,2} {slide.Kind.Id,-18} {text.Replace("\n", " / ")}{mark}");
             if (Steps(c.Slides[slide.Index]) is { } steps) sb.AppendLine($"     {"",-18} {steps}");
         }

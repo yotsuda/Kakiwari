@@ -111,7 +111,11 @@ public sealed class Slide
     /// <summary>The marks at the end of the <c>slide</c> (or <c>panel</c>) line.</summary>
     public List<Mark> Marks { get; } = [];
     /// <summary>Marked <c>@skip</c>: kept in the file and the sheet, left out of the talk and of what is handed on.</summary>
-    public bool Skipped => Marks.Any(m => m.Name == "skip");
+    /// <summary>Not presented: marked <c>@skip</c> (a spare) or <c>@handout</c> (for the printed handout only).</summary>
+    public bool Skipped => Marks.Any(m => m.Name is "skip" or "handout");
+
+    /// <summary>Marked <c>@handout</c>: left out of the talk, kept in the PDF.</summary>
+    public bool Handout => Marks.Any(m => m.Name == "handout");
     public CodeListing? Code { get; set; }
     /// <summary>The arrows of a <c>flow</c>, between the nodes named by their ids.</summary>
     public List<Edge> Edges { get; } = [];

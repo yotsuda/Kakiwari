@@ -138,6 +138,19 @@ public class CompilationTests
     }
 
     [Fact]
+    public void A_handout_slide_is_not_presented_but_printed_and_numbered()
+    {
+        // The trial: supplements for the handout vanished from the PDF under @skip.
+        var c = Compile("slide text/statement\n  point one\n\nslide text/statement @skip\n  point spare\n\nslide text/statement @handout\n  point more\n");
+        Assert.DoesNotContain(c.Diagnostics, d => d.Code.StartsWith("KW2", StringComparison.Ordinal));
+        Assert.Equal([0], c.Presented.Select(s => s.Index));
+        Assert.Equal([0, 2], c.Printed.Select(s => s.Index));
+        Assert.Contains(c.Slides[2].Elements, e => e is Kakiwari.Layout.TextElement { Text: "2" });   // page 2 of the PDF
+        Assert.Equal(1, Kakiwari.Render.HtmlWriter.Write(c).Split("<section class=\"slide\">").Length - 1);
+        Assert.Contains("for the handout only", Report.Story(c));
+    }
+
+    [Fact]
     public void A_mark_on_a_line_of_text_is_reported_and_not_drawn()
     {
         // The trial: `@key` at the end of a card's text was drawn as "@key", silently.

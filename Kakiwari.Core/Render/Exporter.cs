@@ -22,7 +22,7 @@ public static class Exporter
                     using (var stream = File.Create(target)) PptxWriter.Write(compilation, stream);
                     break;
                 case "pdf":
-                    using (var stream = File.Create(target)) SkiaRenderer.Pdf(compilation.Presented, compilation.Fonts, stream);
+                    using (var stream = File.Create(target)) SkiaRenderer.Pdf(compilation.Printed, compilation.Fonts, stream);
                     break;
                 case "html":
                     File.WriteAllText(target, HtmlWriter.Write(compilation));
@@ -39,8 +39,27 @@ public static class Exporter
         }
 
         var errors = compilation.Diagnostics.Count(d => d.Severity == Severity.Error);
-        var skipped = compilation.Slides.Count - compilation.Presented.Count;
-        var left = skipped == 0 ? "" : format == "pptx" ? $" ({skipped} skipped, kept as hidden slides)" : $" ({skipped} skipped, left out)";
-        return (true, $"Wrote {target}: {compilation.Presented.Count} slides{left}." + (errors > 0 ? $" The deck still has {errors} error(s)." : ""));
+        var handout = compilation.Slides.Count(s => s.Handout);
+        var skipped = compilation.Slides.Count(s => s.Skipped) - handout;
+        var notes = new List<string>();
+        int count;
+        switch (format)
+        {
+            case "pptx":
+                count = compilation.Slides.Count;
+                if (skipped + handout > 0) notes.Add($"{skipped + handout} not presented, kept as hidden slides");
+                break;
+            case "pdf":
+                count = compilation.Printed.Count;
+                if (handout > 0) notes.Add($"{handout} for the handout only");
+                if (skipped > 0) notes.Add($"{skipped} skipped, left out");
+                break;
+            default:
+                count = compilation.Presented.Count;
+                if (skipped + handout > 0) notes.Add($"{skipped + handout} not presented, left out");
+                break;
+        }
+        var left = notes.Count > 0 ? $" ({string.Join(", ", notes)})" : "";
+        return (true, $"Wrote {target}: {count} slides{left}." + (errors > 0 ? $" The deck still has {errors} error(s)." : ""));
     }
 }

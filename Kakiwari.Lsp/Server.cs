@@ -249,7 +249,7 @@ public sealed class Server(JsonRpc rpc)
             : Exporter.DefaultPath(doc.Path, format);
         var (ok, message) = Exporter.Write(c, format, target);
         return ok
-            ? new { path = target, slides = format == "pptx" ? c.Slides.Count : c.Presented.Count, errors = c.Diagnostics.Count(d => d.Severity == Severity.Error) }
+            ? new { path = target, slides = format switch { "pptx" => c.Slides.Count, "pdf" => c.Printed.Count, _ => c.Presented.Count }, errors = c.Diagnostics.Count(d => d.Severity == Severity.Error) }
             : (object)new { error = message };
     }
 
@@ -318,6 +318,7 @@ public sealed class Server(JsonRpc rpc)
                 kind = slide.Kind.Id,
                 switchable = slide.Kind.Panel,
                 skipped = layout.Skipped,
+                handout = layout.Handout,
                 svg = changed ? svg : null,
                 startLine = source.GetLinePosition(span.Start).Line,
                 endLine = source.GetLinePosition(span.End).Line,
@@ -480,12 +481,15 @@ public sealed class Server(JsonRpc rpc)
         {
             if (!_documents.TryGetValue(uri, out var doc) || doc.Compilation is not { } c) return Array.Empty<object>();
             var text = c.Tree.Text;
-            var pages = c.Presented.Count;
+            // Pages as numbered: the talk and the handout slides (which are pages of the PDF).
+            var pages = c.Printed.Count;
             var page = 0;
             var lenses = new List<object>();
             foreach (var slide in c.Deck.Slides)
             {
-                var title = slide.Skipped ? Say("skipped · not presented", "skip · 発表しない") : $"p. {++page} / {pages}";
+                var title = slide.Handout ? $"p. {++page} / {pages} · " + Say("handout only · not presented", "配布資料のみ · 発表しない")
+                    : slide.Skipped ? Say("skipped · not presented", "skip · 発表しない")
+                    : $"p. {++page} / {pages}";
                 lenses.Add(new { range = Range(text, slide.HeaderSpan), command = new { title, command = "" } });
             }
             return lenses;

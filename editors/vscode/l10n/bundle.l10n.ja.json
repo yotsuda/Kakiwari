@@ -9,6 +9,7 @@
   "Change the kind": "型を切り替える",
   "⇄ Kind": "⇄ 型",
   "@skip · not presented": "@skip · 発表しない",
+  "@handout · PDF only, not presented": "@handout · 配布資料（PDF）のみ・発表しない",
   "{0} slides · laid out {1} in {2} ms": "{0} 枚 · {1} 枚を {2} ms で組んだ",
   "{0} errors": "エラー {0} 件",
   "{0} warnings": "警告 {0} 件",
