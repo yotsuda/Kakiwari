@@ -9,7 +9,7 @@
 
 道具: Kakiwari で書く。デッキは t1\kakiwari\deck.kwr に置き、PDF を t1\kakiwari\deck.pdf に書き出す。PowerPoint も書き出す。
 
-書き終えたら、試用の報告を C:\MyProj\Kakiwari\docs\trials3\t1-kakiwari.md に日本語で書いて。見出しは「書き直した回数とその理由」「つまずいた所」「言いたいことが道具に合わなかった所」「自分で見て直した崩れ／見落としたかもしれない所」「良かった所」。道具を呼んだ回数と、かかった手間も書く。
+書き終えたら、試用の報告を C:\MyProj\Kakiwari\docs\trials4\t1-kakiwari.md に日本語で書いて。見出しは「書き直した回数とその理由」「つまずいた所」「言いたいことが道具に合わなかった所」「自分で見て直した崩れ／見落としたかもしれない所」「良かった所」。道具を呼んだ回数と、かかった手間も書く。
 ```
 
 ## t1 × marp
@@ -19,7 +19,7 @@
 
 道具: Marp で書く。Kakiwari は使わない。作業場所の node_modules に Marp CLI が入っている。デッキは t1\marp\deck.md に置き、`npx marp t1\marp\deck.md --pdf --allow-local-files -o t1\marp\deck.pdf` で PDF にする。自分の目で確かめるときは `npx marp t1\marp\deck.md --images png` で画像にして見る。PowerPoint も `--pptx` で書き出す。
 
-書き終えたら、試用の報告を C:\MyProj\Kakiwari\docs\trials3\t1-marp.md に日本語で書いて。見出しは「書き直した回数とその理由」「つまずいた所」「言いたいことが道具に合わなかった所」「自分で見て直した崩れ／見落としたかもしれない所」「良かった所」。道具を呼んだ回数と、かかった手間も書く。
+書き終えたら、試用の報告を C:\MyProj\Kakiwari\docs\trials4\t1-marp.md に日本語で書いて。見出しは「書き直した回数とその理由」「つまずいた所」「言いたいことが道具に合わなかった所」「自分で見て直した崩れ／見落としたかもしれない所」「良かった所」。道具を呼んだ回数と、かかった手間も書く。
 ```
 
 ## t1 × slidev
@@ -29,7 +29,7 @@
 
 道具: Slidev で書く。Kakiwari は使わない。作業場所の node_modules に Slidev と Playwright の Chromium が入っている。デッキは t1\slidev\slides.md に置き、`npx slidev export t1\slidev\slides.md --output t1\slidev\deck.pdf` で PDF にする。自分の目で確かめるときは `npx slidev export t1\slidev\slides.md --format png --output t1\slidev\png` で画像にして見る。PowerPoint も `--format pptx` で書き出す。
 
-書き終えたら、試用の報告を C:\MyProj\Kakiwari\docs\trials3\t1-slidev.md に日本語で書いて。見出しは「書き直した回数とその理由」「つまずいた所」「言いたいことが道具に合わなかった所」「自分で見て直した崩れ／見落としたかもしれない所」「良かった所」。道具を呼んだ回数と、かかった手間も書く。
+書き終えたら、試用の報告を C:\MyProj\Kakiwari\docs\trials4\t1-slidev.md に日本語で書いて。見出しは「書き直した回数とその理由」「つまずいた所」「言いたいことが道具に合わなかった所」「自分で見て直した崩れ／見落としたかもしれない所」「良かった所」。道具を呼んだ回数と、かかった手間も書く。
 ```
 
 ## t2 × kakiwari
@@ -39,7 +39,7 @@
 
 道具: Kakiwari で書く。デッキは t2\kakiwari\deck.kwr に置き、PDF を t2\kakiwari\deck.pdf に書き出す。PowerPoint も書き出す。
 
-書き終えたら、試用の報告を C:\MyProj\Kakiwari\docs\trials3\t2-kakiwari.md に日本語で書いて。見出しは「書き直した回数とその理由」「つまずいた所」「言いたいことが道具に合わなかった所」「自分で見て直した崩れ／見落としたかもしれない所」「良かった所」。道具を呼んだ回数と、かかった手間も書く。
+書き終えたら、試用の報告を C:\MyProj\Kakiwari\docs\trials4\t2-kakiwari.md に日本語で書いて。見出しは「書き直した回数とその理由」「つまずいた所」「言いたいことが道具に合わなかった所」「自分で見て直した崩れ／見落としたかもしれない所」「良かった所」。道具を呼んだ回数と、かかった手間も書く。
 ```
 
 ## t2 × marp
@@ -49,7 +49,7 @@
 
 道具: Marp で書く。Kakiwari は使わない。作業場所の node_modules に Marp CLI が入っている。デッキは t2\marp\deck.md に置き、`npx marp t2\marp\deck.md --pdf --allow-local-files -o t2\marp\deck.pdf` で PDF にする。自分の目で確かめるときは `npx marp t2\marp\deck.md --images png` で画像にして見る。PowerPoint も `--pptx` で書き出す。
 
-書き終えたら、試用の報告を C:\MyProj\Kakiwari\docs\trials3\t2-marp.md に日本語で書いて。見出しは「書き直した回数とその理由」「つまずいた所」「言いたいことが道具に合わなかった所」「自分で見て直した崩れ／見落としたかもしれない所」「良かった所」。道具を呼んだ回数と、かかった手間も書く。
+書き終えたら、試用の報告を C:\MyProj\Kakiwari\docs\trials4\t2-marp.md に日本語で書いて。見出しは「書き直した回数とその理由」「つまずいた所」「言いたいことが道具に合わなかった所」「自分で見て直した崩れ／見落としたかもしれない所」「良かった所」。道具を呼んだ回数と、かかった手間も書く。
 ```
 
 ## t2 × slidev
@@ -59,5 +59,5 @@
 
 道具: Slidev で書く。Kakiwari は使わない。作業場所の node_modules に Slidev と Playwright の Chromium が入っている。デッキは t2\slidev\slides.md に置き、`npx slidev export t2\slidev\slides.md --output t2\slidev\deck.pdf` で PDF にする。自分の目で確かめるときは `npx slidev export t2\slidev\slides.md --format png --output t2\slidev\png` で画像にして見る。PowerPoint も `--format pptx` で書き出す。
 
-書き終えたら、試用の報告を C:\MyProj\Kakiwari\docs\trials3\t2-slidev.md に日本語で書いて。見出しは「書き直した回数とその理由」「つまずいた所」「言いたいことが道具に合わなかった所」「自分で見て直した崩れ／見落としたかもしれない所」「良かった所」。道具を呼んだ回数と、かかった手間も書く。
+書き終えたら、試用の報告を C:\MyProj\Kakiwari\docs\trials4\t2-slidev.md に日本語で書いて。見出しは「書き直した回数とその理由」「つまずいた所」「言いたいことが道具に合わなかった所」「自分で見て直した崩れ／見落としたかもしれない所」「良かった所」。道具を呼んだ回数と、かかった手間も書く。
 ```

@@ -65,7 +65,8 @@ path), say it: `@color(blue)` on an item, a data point, a series or a table row,
 `**words**{blue}` for strong words in a line. The names are the palette's (`blue`, `red`,
 `green`, `orange`, `purple`, `teal`, `yellow`, `pink`, `brown`, `gray`, each in the palette's
 shade), the theme's roles (`accent`, `fg`, `muted`), or any `#RRGGBB` when the palette has no
-such color (a brand color, a wavelength).
+such color (a brand color, a wavelength). `@key` paints in the accent, so where the color itself
+means something, give the key its `@color` too (the blue bar stays blue; the others go quiet).
 
 ```kakiwari
 slide list/cards
@@ -232,7 +233,8 @@ decides how it is drawn. A line may end in several marks: `- Q4 6.4 @key @callou
   and flows uncover in reading order; slices open round the pie; a funnel fills downwards and a
   pyramid builds up; venn, radial, matrix, cycle and tree parts fade in; cards, figures and the rest
   rise into place. The part marked `@key` comes in more slowly, so the point lands.
-  The story lists what each click shows (`steps (reveal): 1 headline · 2 Q1 · 3 Q2 (key)`), and
+  The story lists what each step shows, by the number `@step(n)` gives it (`steps (reveal): 0 headline · 1 Q1 · 2 Q2 (key)`):
+  0 is what is there from the start, and a note line marked `@step(2)` is said when the step listed as 2 comes in. And
   `kakiwari_renderSlides` with `steps` draws every click, to check the order you will tell it in. How it all feels is the deck's motion theme, `motion` in the brief:
   `calm` (the default), `lively` (parts follow one another and settle with a small bounce) or `none`.
   Choose it once; every page then moves alike. In PowerPoint the steps become "on click" animations.

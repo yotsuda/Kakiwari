@@ -37,6 +37,7 @@ public sealed partial class SlideLayouter
     private sealed class DrawingState
     {
         public required CodeListing Code;
+        public XElement? Root;
         public required (float X, float Y, float W, float H) Frame;
         public readonly List<(float X, float Y, float W, float H, TextSpan Span, Rgb Ink, float Size)> Labels = [];
         public readonly List<(ShapeElement Shape, int Index)> Filled = [];
@@ -58,7 +59,7 @@ public sealed partial class SlideLayouter
         var (w, h) = (vw * scale, vh * scale);
         var x0 = AreaLeft + (room.W - w) / 2;
         var y0 = top + (room.H - h) / 2;
-        var state = new DrawingState { Code = code, Frame = (x0, y0, w, h) };
+        var state = new DrawingState { Code = code, Frame = (x0, y0, w, h), Root = svg };
         var matrix = new Affine(scale, 0, 0, scale, x0 - vx * scale, y0 - vy * scale);
         var paint = new Paint(null, null, 1, 1, false, false, false, 16, false, "start", "auto") { };
 
@@ -377,6 +378,19 @@ public sealed partial class SlideLayouter
         if (Regex.Match(v, @"^rgb\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*\)$") is { Success: true } rgb)
             return new Rgb((byte)Math.Min(255, int.Parse(rgb.Groups[1].Value)), (byte)Math.Min(255, int.Parse(rgb.Groups[2].Value)), (byte)Math.Min(255, int.Parse(rgb.Groups[3].Value)));
         if (_p.Named(v) is { } named) return named;
+        // `url(#sky)`: a gradient is drawn in one color, the mix of its stops (the shapes stay plain in PowerPoint too).
+        if (Regex.Match(v, @"^url\(\s*#([^)\s]+)\s*\)$") is { Success: true } url
+            && state.Root?.Descendants().FirstOrDefault(d => d.Attribute("id")?.Value == url.Groups[1].Value) is { } gradient)
+        {
+            var stops = gradient.Descendants().Where(d => d.Name.LocalName == "stop")
+                .Select(s => s.Attribute("stop-color")?.Value ?? Regex.Match(s.Attribute("style")?.Value ?? "", @"stop-color\s*:\s*([^;]+)").Groups[1].Value)
+                .Where(c => c.Length > 0).Select(c => SvgColor(c, span, state)).OfType<Rgb>().ToList();
+            if (state.Reported.Add("gradient"))
+                _out.Diagnostics.Add(Diagnostic.Info("KW324", "A gradient is drawn in one color, the mix of its stops.", span,
+                    "For a change of color along the way, draw it in parts, each in its color."));
+            if (stops.Count > 0)
+                return stops.Skip(1).Select((c, i) => (c, i)).Aggregate(stops[0], (acc, t) => acc.Mix(t.c, 1.0 / (t.i + 2)));
+        }
         if (state.Reported.Add("color " + v))
             _out.Diagnostics.Add(Diagnostic.Warning("KW325", $"`{v}` is not a color Kakiwari knows; it is drawn in the text color.", span,
                 "A palette color (" + string.Join(", ", Hues.ColorNames) + "), a theme role (fg, muted, accent, bg, bg2, line), #RRGGBB, black or white."));

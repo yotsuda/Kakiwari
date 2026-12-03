@@ -675,7 +675,8 @@ public sealed class Binder
         {
             var kind = slides[i].Kind.Id;
             var look = Look(slides[i]);
-            if (slides[i].Kind.Name is "divider" or "cover" || Look(slides[i - 1]) != look || Look(slides[i - 2]) != look) continue;
+            // Drawings are each a picture of their own: a lesson told in drawings is not one idiom repeated.
+            if (slides[i].Kind.Name is "divider" or "cover" or "drawing" || Look(slides[i - 1]) != look || Look(slides[i - 2]) != look) continue;
             if (i >= 3 && Look(slides[i - 3]) == look) continue; // reported once per run
             _diagnostics.Add(Diagnostic.Info("KW405", $"Three `{kind}` slides in a row ({i - 1}–{i + 1}).", slides[i].HeaderSpan,
                 "Vary the idiom: make one of them a statement, a chart, a diagram or a picture, or merge two."));

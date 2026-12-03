@@ -92,7 +92,8 @@ public static class Report
 
     /// <summary>
     /// What each click of a built slide shows, as the speaker will step through it:
-    /// <c>steps: 1 headline · 2 Q1 · 3 Q2 · 4 Q4 (key)</c>. Null for a slide that is not built.
+    /// <c>steps (reveal): 0 headline · 1 Q1 · 2 Q2 · 3 Q4 (key)</c>, each step by the number <c>@step(n)</c> gives it
+    /// (on a part or on a note line), 0 for what is there from the start. Null for a slide that is not built.
     /// </summary>
     public static string? Steps(Kakiwari.Layout.SlideLayout layout)
     {
@@ -105,11 +106,14 @@ public static class Report
         }
         var byStep = layout.Parts.GroupBy(p => p.Step).ToDictionary(g => g.Key, g => string.Join(", ", g.Select(Name)));
         var focus = layout.Build == Kakiwari.Layout.BuildMode.Focus;
+        // Each step is named by the number `@step(n)` gives it, so a note's `@step(3)` is read off this line
+        // as it is: 0 is what is there from the start, the numbers after it are the parts' own.
+        var written = layout.Parts.GroupBy(p => p.Step).ToDictionary(g => g.Key, g => g.First().Written);
         var clicks = Enumerable.Range(0, layout.Steps.Count).Select(k =>
         {
             var parts = byStep.GetValueOrDefault(k, "");
-            if (k == 0) return $"1 {(focus ? "everything" : "headline")}{(parts.Length > 0 && !focus ? ", " + parts : "")}";
-            return $"{k + 1} {(focus ? "focus on " : "")}{(parts.Length > 0 ? parts : "—")}";
+            if (k == 0) return $"0 {(focus ? "everything" : "headline")}{(parts.Length > 0 && !focus ? ", " + parts : "")}";
+            return $"{written.GetValueOrDefault(k, k)} {(focus ? "focus on " : "")}{(parts.Length > 0 ? parts : "—")}";
         });
         return $"steps ({(focus ? "focus" : "reveal")}): {string.Join(" · ", clicks)}";
     }

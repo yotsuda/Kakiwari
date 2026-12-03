@@ -38,8 +38,8 @@ public class HtmlTests
     {
         var c = Compilation.Create("slide chart/column @build\n  point p\n  - Q1 4\n  - Q2 5 @key\n\nslide list/cards @build(focus)\n  point q\n  - A\n  - B\n");
         var story = Report.Story(c);
-        Assert.Contains("steps (reveal): 1 headline · 2 Q1 4 · 3 Q2 5 (key)", story);
-        Assert.Contains("steps (focus): 1 everything · 2 focus on A · 3 focus on B", story);
+        Assert.Contains("steps (reveal): 0 headline · 1 Q1 4 · 2 Q2 5 (key)", story);
+        Assert.Contains("steps (focus): 0 everything · 1 focus on A · 2 focus on B", story);
     }
 
     [Fact]
@@ -94,7 +94,7 @@ public class HtmlTests
         Assert.Equal(3, arrows.Count);
         Assert.True(arrows[0].X2 > arrows[0].X1 && arrows[1].X2 < arrows[1].X1);   // there, then back
         Assert.True(arrows[1].Y1 > arrows[0].Y1);                                    // top to bottom
-        Assert.Contains("2 Hello? · 3 Hello. · 4 Think", Report.Story(c));
+        Assert.Contains("1 Hello? · 2 Hello. · 3 Think", Report.Story(c));
         Assert.Contains(Compilation.Create("slide process/sequence\n  point p\n  - A\n  - B\n  edge A -> C hi\n").Diagnostics, d => d.Code == "KW201");
     }
 
@@ -134,7 +134,7 @@ public class HtmlTests
         var texts = c.Slides[0].Elements.OfType<Kakiwari.Layout.TextElement>().Select(t => t.Text).ToList();
         Assert.Contains("18", texts);
         Assert.Contains("21", texts);
-        Assert.Contains("steps (reveal): 1 headline · 2 A · 3 B (key)", Report.Story(c));   // a part per series
+        Assert.Contains("steps (reveal): 0 headline · 1 A · 2 B (key)", Report.Story(c));   // a part per series
     }
 
     [Fact]

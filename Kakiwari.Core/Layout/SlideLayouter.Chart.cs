@@ -37,8 +37,9 @@ public sealed partial class SlideLayouter
             : _p.Hue(i);
         // A mark: its own `@color`, else quiet when other categories are the key, else its series' color.
         Rgb MarkColor(int s, string category) =>
-            series[s].Points.FirstOrDefault(p => p.Label == category)?.Color is { } own ? ColorOf(own, SeriesColor(s))
-            : muted.Contains(category) || (keys.Count > 0 && !keys.Contains(category)) ? _p.Muted.Mix(_p.Bg, 0.45f) : SeriesColor(s);
+            muted.Contains(category) || (keys.Count > 0 && !keys.Contains(category)) ? _p.Muted.Mix(_p.Bg, 0.45f)
+            : series[s].Points.FirstOrDefault(p => p.Label == category)?.Color is { } own ? ColorOf(own, SeriesColor(s))
+            : SeriesColor(s);
 
         var y = top;
         if (series.Count > 1) y = Legend(series, SeriesColor, y) + 16;
@@ -72,9 +73,9 @@ public sealed partial class SlideLayouter
         // Several slices may be the key (the three kinds of routine questions): they share the accent, cut apart
         // by thin lines, and read as one group against the grey rest.
         var anyKey = points.Any(p => E(p) == Emphasis.Key);
-        Rgb Color(int i) => points[i].Color is { } own ? ColorOf(own, _p.Accent)
+        Rgb Color(int i) => E(points[i]) != Emphasis.Key && (anyKey || E(points[i]) == Emphasis.Muted) ? _p.Muted.Mix(_p.Bg, Math.Min(0.8f, 0.25f + 0.12f * i))
+            : points[i].Color is { } own ? ColorOf(own, _p.Accent)
             : E(points[i]) == Emphasis.Key ? _p.Accent
-            : anyKey || E(points[i]) == Emphasis.Muted ? _p.Muted.Mix(_p.Bg, Math.Min(0.8f, 0.25f + 0.12f * i))
             : _p.Hue(i);
 
         var height = AreaBottom - top;
