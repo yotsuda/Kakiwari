@@ -289,7 +289,7 @@ public static class TextLayout
 
         var b = before.Text[^1];
         var a = after.Text[0];
-        if ("、。，．！？」』）】〕〉》".Contains(b)) return true;
+        if ("、。，．！？：；」』）】〕〉》".Contains(b)) return true;
         if (NoLineEnd.Contains(a)) return true;
         return IsHiragana(b) && !IsHiragana(a) && Particles.Contains(b);
     }

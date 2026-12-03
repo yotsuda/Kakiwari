@@ -166,6 +166,13 @@ public class TextLayoutTests
     }
 
     [Fact]
+    public void A_headline_breaks_after_a_colon_rather_than_before_a_latin_letter()
+    {
+        var lines = Lines("決めてほしいこと：道 C で進めるか", 1664, Wrap.Balance, 112);
+        Assert.Equal(["決めてほしいこと：", "道 C で進めるか"], lines);
+    }
+
+    [Fact]
     public void A_word_in_kana_and_kanji_is_not_split()
     {
         foreach (var width in new[] { 300f, 340f, 380f, 420f, 460f, 500f })

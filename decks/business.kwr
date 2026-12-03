@@ -1,0 +1,98 @@
+// Kakiwari の事業化の検討。Kakiwari の MCP の道具だけで書いた最初の実用デッキ。
+deck Kakiwari をどう事業にするか
+  audience 開発者本人（判断する人）
+  goal 公開と収益化の進め方を 1 つ選んでもらう
+  time 10m
+  look ink
+
+slide cover
+  title Kakiwari をどう事業にするか
+  sub 公開の範囲と、お金をもらう場所を決める
+  date 2026-12-03
+
+section 前提
+  story 守れるのはコードではなく、積み上げた質
+
+slide divider
+
+slide statement
+  point アイデアは、見せた時点で真似できる
+  sub 守りになるのは、組版の規則・和文の質・テストの積み上げ
+
+slide compare
+  point 価値の芯は、測る組版と検査にある
+  side 真似しやすい
+    - point を必須にする発想
+    - 行とインデントの文法
+    - VS Code のプレビュー
+  side 真似しにくい
+    - 実際のフォントで測る組版
+    - 和文の禁則と文節の規則
+    - 編集できる PPTX の忠実さ
+    - 増え続ける回帰テスト
+
+section 選択肢
+  story 公開の範囲と課金の場所で、道は 4 つに分かれる
+
+slide divider
+
+slide table
+  point 4 つの道は、何を開いて、どこで稼ぐかが違う
+  | 道 | 公開する範囲 | お金をもらう所 |
+  | A オープンソース | すべて | 会社向けの支援 |
+  | B 遅れて公開 | 2 年後にすべて | それまでの利用料 |
+  | C 核心を閉じる | 文法・拡張・ガイド | 組版エンジンと PPTX |
+  | D すべて閉じる | なし | 製品の利用料 |
+  note B は FSL のような、一定期間の後にオープンソースへ移る形を想定。
+
+slide matrix
+  point 守りやすさと広まりやすさは、両立しにくい
+  x-axis 広まりやすさ
+  y-axis 真似されにくさ
+  quadrant D すべて閉じる
+    守れるが、書き手が増えない
+  quadrant **C 核心を閉じる**
+    入口で広め、核心で守る
+  quadrant 避けたい所
+    閉じたまま、質も伸びない
+  quadrant A オープンソース
+    広まるが、核心も渡す
+
+section 提案
+  story 核心を閉じ、入口を開く
+
+slide divider
+
+slide statement
+  point **C：核心を閉じ、入口を開く**を勧める
+  sub 文法・拡張・ガイドは公開し、組版エンジンと PPTX は閉じる
+
+slide flow
+  point 書き手は開いた入口から入り、閉じた核心に届く
+  node writer 書き手
+    人と AI
+  node grammar 文法とガイド
+    公開
+  node ext VS Code 拡張
+    公開
+  node engine 組版エンジン
+    非公開
+  node out PDF・PPTX
+  edge writer -> grammar
+  edge writer -> ext
+  edge grammar -> engine
+  edge ext -> engine
+  edge engine -> out
+
+slide steps
+  point 3 段で進め、段ごとに判断し直す
+  step いま
+    private で作り込み、実際の資料で使い倒す
+  step 次
+    文法とガイドを公開し、書き手を増やす
+  step その後
+    エンジンを提供し、会社の利用から料金をもらう
+
+slide closing
+  point 決めてほしいこと：道 C で進めるか
+  sub 次の一手：実際の資料を Kakiwari で 3 本作る
