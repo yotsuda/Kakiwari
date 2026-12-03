@@ -1,5 +1,6 @@
 import * as fs from 'fs';
 import * as os from 'os';
+import { spawn } from 'child_process';
 import * as path from 'path';
 import * as vscode from 'vscode';
 import { LanguageClient, LanguageClientOptions, ServerOptions } from 'vscode-languageclient/node';
@@ -33,6 +34,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
         vscode.commands.registerCommand('kakiwari.openPreview', () => openPreview(context)),
         vscode.commands.registerCommand('kakiwari.showStory', showStory),
         vscode.commands.registerCommand('kakiwari.exportPptx', exportPptx),
+        vscode.commands.registerCommand('kakiwari.present', present),
         vscode.window.onDidChangeTextEditorSelection(e => {
             if (e.textEditor.document.languageId === 'kakiwari') {
                 preview?.follow(e.textEditor.document.uri.toString(), e.selections[0].active.line);
@@ -126,5 +128,39 @@ function serverPath(context: vscode.ExtensionContext): string | undefined {
     }
     const shadow = path.join(shadowRoot, `${process.pid}-${Date.now()}`);
     fs.cpSync(source, shadow, { recursive: true });
+
+    // The presentation viewer: shipped beside the server (so it was copied with it), or in development
+    // the repository's own build.
+    const viewer = process.platform === 'win32' ? 'kakiwari-show.exe' : 'kakiwari-show';
+    showPath = [
+        path.join(shadow, 'show', viewer),
+        path.join(context.extensionPath, '..', '..', 'Kakiwari.Show', 'bin', 'Debug', 'net10.0-windows', viewer),
+    ].find(p => fs.existsSync(p));
     return path.join(shadow, exe);
+}
+
+let showPath: string | undefined;
+
+/** Presents the deck in the viewer, from the slide the cursor is on. */
+async function present(): Promise<void> {
+    const editor = vscode.window.activeTextEditor;
+    if (!editor || editor.document.languageId !== 'kakiwari') return;
+    if (!showPath) {
+        void vscode.window.showErrorMessage('Kakiwari: the presentation viewer (kakiwari-show) is not installed. It runs on Windows.');
+        return;
+    }
+    if (editor.document.isUntitled) {
+        void vscode.window.showWarningMessage('Kakiwari: save the deck first.');
+        return;
+    }
+    if (editor.document.isDirty) await editor.document.save();
+
+    const uri = editor.document.uri.toString();
+    const line = editor.selection.active.line;
+    const slides = latest.get(uri)?.slides ?? [];
+    const at = slides.findIndex(s => line >= s.startLine && line <= s.endLine);
+    const start = at >= 0 ? at + 1 : 1;
+    const child = spawn(showPath, [editor.document.uri.fsPath, String(start)], { detached: true, stdio: 'ignore' });
+    child.on('error', e => void vscode.window.showErrorMessage(`Kakiwari: could not start the viewer: ${e.message}`));
+    child.unref();
 }

@@ -1,0 +1,162 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+
+namespace Kakiwari.Show;
+
+/// <summary>
+/// The speaker's screen: the slide on screen, the next one, the notes in large type, and the time: how long
+/// the talk has run and, from the brief's <c>time</c>, whether it is ahead of or behind its budget here.
+/// </summary>
+public sealed class PresenterWindow : Window
+{
+    private static readonly Brush Ink = new SolidColorBrush(Color.FromRgb(0xEC, 0xE9, 0xE2));
+    private static readonly Brush Dim = new SolidColorBrush(Color.FromRgb(0x9A, 0x9F, 0xA7));
+    private static readonly Brush Ahead = new SolidColorBrush(Color.FromRgb(0x7F, 0xC8, 0x8A));
+    private static readonly Brush Behind = new SolidColorBrush(Color.FromRgb(0xF2, 0x8B, 0x6C));
+    private static readonly Brush Warn = new SolidColorBrush(Color.FromRgb(0xF2, 0xB1, 0x34));
+
+    private readonly Presentation _talk;
+    private readonly SlideView _current = new();
+    private readonly SlideView _next = new();
+    private readonly TextBlock _point = Text(30, Ink, bold: true);
+    private readonly TextBlock _notes = Text(30, Ink);
+    private readonly TextBlock _position = Text(28, Ink, bold: true);
+    private readonly TextBlock _elapsed = Text(44, Ink, bold: true);
+    private readonly TextBlock _pace = Text(24, Dim);
+    private readonly TextBlock _clock = Text(24, Dim);
+    private readonly TextBlock _status = Text(15, Dim);
+    private readonly TextBlock _nextLabel = Text(20, Dim);
+
+    public PresenterWindow(Presentation talk)
+    {
+        _talk = talk;
+        Title = "Kakiwari — presenter";
+        Background = new SolidColorBrush(Color.FromRgb(0x17, 0x19, 0x1D));
+        KeyDown += (_, e) => _talk.OnKey(e);
+        Closed += (_, _) => Application.Current.Shutdown();
+
+        var grid = new Grid { Margin = new Thickness(24) };
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(62, GridUnitType.Star) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(24) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(38, GridUnitType.Star) });
+        grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+
+        // Left: the slide on screen, and its point under it.
+        var left = new DockPanel();
+        DockPanel.SetDock(_point, Dock.Bottom);
+        _point.Margin = new Thickness(0, 16, 0, 0);
+        left.Children.Add(_point);
+        left.Children.Add(Framed(_current));
+        Grid.SetColumn(left, 0);
+        grid.Children.Add(left);
+
+        // Right: the next slide, small, then the notes.
+        var right = new DockPanel();
+        var next = new StackPanel();
+        next.Children.Add(_nextLabel);
+        next.Children.Add(new Border { Height = 0 });
+        var nextFrame = Framed(_next);
+        nextFrame.Height = 260;
+        next.Children.Add(nextFrame);
+        DockPanel.SetDock(next, Dock.Top);
+        right.Children.Add(next);
+        _notes.Margin = new Thickness(0, 24, 0, 0);
+        right.Children.Add(new ScrollViewer { Content = _notes, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
+        Grid.SetColumn(right, 2);
+        grid.Children.Add(right);
+
+        // Bottom: where the talk is and how it is going for time.
+        var bar = new DockPanel { Margin = new Thickness(0, 20, 0, 0), LastChildFill = false };
+        foreach (var (block, gap) in new[] { (_position, 32.0), (_elapsed, 24.0), (_pace, 32.0), (_clock, 32.0) })
+        {
+            block.Margin = new Thickness(0, 0, gap, 0);
+            block.VerticalAlignment = VerticalAlignment.Center;
+            bar.Children.Add(block);
+        }
+        _status.VerticalAlignment = VerticalAlignment.Center;
+        DockPanel.SetDock(_status, Dock.Right);
+        bar.Children.Add(_status);
+        Grid.SetRow(bar, 1);
+        Grid.SetColumnSpan(bar, 3);
+        grid.Children.Add(bar);
+
+        Content = grid;
+    }
+
+    public void Render()
+    {
+        var c = _talk.Compilation;
+        var count = c.Slides.Count;
+        var i = _talk.Index;
+        _current.Show(count > 0 ? c.Slides[i] : null, c.Fonts, _talk.Blank);
+        _next.Show(i + 1 < count ? c.Slides[i + 1] : null, c.Fonts);
+        _nextLabel.Text = i + 1 < count ? $"次  {i + 2}. {Label(c, i + 1)}" : "次  (最後のスライド)";
+
+        _point.Text = count > 0 ? Label(c, i) : "";
+        _notes.Text = count > 0 && c.Deck.Slides[i].Field("note") is { } note ? note.Plain : "（ノートなし）";
+        _notes.Foreground = count > 0 && c.Deck.Slides[i].Field("note") is not null ? Ink : Dim;
+        _position.Text = _talk.Typed.Length > 0 ? $"→ {_talk.Typed}" : $"{i + 1} / {count}";
+
+        var errors = c.Diagnostics.Count(d => d.Severity == Severity.Error);
+        var blank = _talk.Blank switch { Blank.Black => "黒画面（B で戻る）  ", Blank.White => "白画面（W で戻る）  ", _ => "" };
+        _status.Text = blank + (errors > 0 ? $"{errors} 件のエラー  " : "")
+            + "→ 次  ← 前  番号↵ 移動  B 黒  W 白  T 計時  S 入替  Esc 終了";
+        _status.Foreground = errors > 0 || _talk.Blank != Blank.None ? Warn : Dim;
+        UpdateClock();
+    }
+
+    public void UpdateClock()
+    {
+        var elapsed = _talk.Elapsed;
+        _elapsed.Text = _talk.Started ? $"{(int)elapsed.TotalMinutes:00}:{elapsed.Seconds:00}" : "00:00";
+        _clock.Text = DateTime.Now.ToString("HH:mm");
+
+        // The budget spread evenly over the slides: by slide i the talk should have used i/N of it.
+        var c = _talk.Compilation;
+        if (c.Deck.Minutes is { } minutes && c.Slides.Count > 1 && _talk.Started)
+        {
+            var due = TimeSpan.FromMinutes(minutes * _talk.Index / (double)(c.Slides.Count - 1));
+            var drift = elapsed - due;
+            var late = drift > TimeSpan.Zero;
+            var abs = late ? drift : -drift;
+            _pace.Text = $"予定 {minutes} 分 ・ {(late ? "遅れ" : "先行")} {(int)abs.TotalMinutes}:{abs.Seconds:00}";
+            _pace.Foreground = late && abs > TimeSpan.FromSeconds(30) ? Behind : Ahead;
+        }
+        else
+        {
+            _pace.Text = c.Deck.Minutes is { } m ? $"予定 {m} 分 ・ 表紙から進むと計り始めます" : "";
+            _pace.Foreground = Dim;
+        }
+    }
+
+    private static string Label(Compilation c, int i)
+    {
+        var s = c.Deck.Slides[i];
+        var text = s.Kind.Name switch
+        {
+            "cover" => s.Field("title")?.Plain,
+            "divider" => s.Section?.Title,
+            _ => s.Field("point")?.Plain,
+        };
+        return (text ?? s.Kind.Name).Replace('\n', ' ');
+    }
+
+    private static Border Framed(SlideView view) => new()
+    {
+        Child = view,
+        BorderBrush = new SolidColorBrush(Color.FromRgb(0x3A, 0x41, 0x4B)),
+        BorderThickness = new Thickness(1),
+        Background = Brushes.Black,
+    };
+
+    private static TextBlock Text(double size, Brush brush, bool bold = false) => new()
+    {
+        FontSize = size,
+        Foreground = brush,
+        FontWeight = bold ? FontWeights.Bold : FontWeights.Normal,
+        FontFamily = new FontFamily("Noto Sans JP, Yu Gothic UI, Segoe UI"),
+        TextWrapping = TextWrapping.Wrap,
+    };
+}

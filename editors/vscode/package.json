@@ -63,6 +63,12 @@
         "title": "Export to PowerPoint (.pptx)",
         "category": "Kakiwari",
         "icon": "$(export)"
+      },
+      {
+        "command": "kakiwari.present",
+        "title": "Present (from the slide at the cursor)",
+        "category": "Kakiwari",
+        "icon": "$(play)"
       }
     ],
     "menus": {
@@ -76,10 +82,20 @@
           "command": "kakiwari.exportPptx",
           "when": "editorLangId == kakiwari",
           "group": "navigation"
+        },
+        {
+          "command": "kakiwari.present",
+          "when": "editorLangId == kakiwari",
+          "group": "navigation"
         }
       ]
     },
     "keybindings": [
+      {
+        "command": "kakiwari.present",
+        "key": "f5",
+        "when": "editorLangId == kakiwari"
+      },
       {
         "command": "kakiwari.openPreview",
         "key": "ctrl+k v",

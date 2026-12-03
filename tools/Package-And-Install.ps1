@@ -19,6 +19,11 @@ try {
     $rid = [System.Runtime.InteropServices.RuntimeInformation]::RuntimeIdentifier
     dotnet publish ..\..\Kakiwari.Lsp\Kakiwari.Lsp.csproj -c Release -r $rid --no-self-contained -o server --nologo -v q
     if ($LASTEXITCODE -ne 0) { throw 'dotnet publish failed' }
+    # The presentation viewer (Windows only), started by "Kakiwari: Present".
+    if ($IsWindows) {
+        dotnet publish ..\..\Kakiwari.Show\Kakiwari.Show.csproj -c Release -r $rid --no-self-contained -o server\show --nologo -v q
+        if ($LASTEXITCODE -ne 0) { throw 'dotnet publish (Kakiwari.Show) failed' }
+    }
 
     npm run build
     if ($LASTEXITCODE -ne 0) { throw 'npm run build failed' }
