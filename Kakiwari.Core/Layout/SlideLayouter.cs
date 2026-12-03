@@ -1467,10 +1467,14 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
         {
             Region(s, x, top, block.Width, y - top);
             Check(y, s);
-            if (block.Broken && _brokenReported.Add(s.Start))
+            if (block.Torn is { } torn && _brokenReported.Add(s.Start))
             {
-                _out.Diagnostics.Add(Diagnostic.Warning("KW315", "A word is wider than its box and was broken inside it.", s,
-                    "Use a shorter word, give the box more room (fewer items side by side), or break the line yourself."));
+                // Japanese has no spaces to break at: the fix is nearly always a break of one's own, at a seam.
+                var japanese = torn.Any(c => c >= '　');
+                _out.Diagnostics.Add(Diagnostic.Warning("KW315", $"\"{torn}\" does not fit on one line of its box and was broken inside a word: {block.Set}", s,
+                    japanese
+                        ? "Break the line yourself between phrases (a line you break is kept), shorten the text, or give the box more room (fewer items side by side)."
+                        : "Use a shorter word, give the box more room (fewer items side by side), or break the line yourself."));
             }
         }
         return y;

@@ -320,6 +320,34 @@ public sealed class Binder
         }
 
         BindContent(slide, line, kind, panel: false);
+        CheckTextLineMarks(line);
+    }
+
+    /// <summary>
+    /// A mark on a line of text (under an item or a field) is not read as one, except <c>@todo</c>: it
+    /// would be drawn as text. It is taken off the text (<see cref="TextPara"/>) and reported where it stands.
+    /// </summary>
+    private void CheckTextLineMarks(SyntaxNode slideLine)
+    {
+        foreach (var node in slideLine.DescendantNodes().Where(n => n.Kind == SyntaxKind.TextLine))
+        {
+            if (node.TokenOf(SyntaxKind.TextToken) is not { } t) continue;
+            foreach (var mark in Spec.SplitMarks(t.Text, t.Span.Start).Marks.Where(m => Spec.Mark(m.Name) is not null))
+            {
+                if (mark.Name == "todo") CheckMarks([mark], MarkPlace.Field, "a line of text");
+                else
+                    _diagnostics.Add(Diagnostic.Error("KW203", $"`@{mark.Name}` does not belong on a line of text; it marks a whole item, row or tag.", mark.Span,
+                        $"Put it at the end of the item's own line: `- <label> @{mark.Name}`."));
+            }
+        }
+    }
+
+    /// <summary>A line of text as a paragraph, without the marks it ends in (reported by <see cref="CheckTextLineMarks"/>).</summary>
+    private static Para TextPara(SyntaxToken t)
+    {
+        var (text, marks) = Spec.SplitMarks(t.Text, t.Span.Start);
+        if (marks.Count == 0 || marks.Any(m => Spec.Mark(m.Name) is null)) return ParsePara(t.Text, t.Span);
+        return ParsePara(text, new TextSpan(t.Span.Start, text.Length));
     }
 
     /// <summary>
@@ -650,7 +678,7 @@ public sealed class Binder
                 var image = ImageLine.Match(t.Text);
                 body.Add(image.Success
                     ? new Para([new Inline(image.Groups["alt"].Value, InlineStyle.None)], t.Span) { ImagePath = image.Groups["src"].Value.Trim() }
-                    : ParsePara(t.Text, t.Span));
+                    : TextPara(t));
             }
             body.AddRange(ReadBody(child));
         }
@@ -690,7 +718,7 @@ public sealed class Binder
             else if (child.Kind == SyntaxKind.CodeBlock) text.Add(new Para([], child.Span) { Code = ReadCode(child) });
             else if (child.ChildTokens().FirstOrDefault() is { } t)
             {
-                text.Add(ParsePara(t.Text, t.Span));
+                text.Add(TextPara(t));
                 text.AddRange(ReadBody(child));
             }
         }

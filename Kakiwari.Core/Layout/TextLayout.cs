@@ -30,7 +30,11 @@ public sealed class TextBlock
     /// <summary>The last line holds only a word or two and no narrower measure would fix it.</summary>
     public bool Orphan { get; init; }
     /// <summary>A word (or a Japanese phrase) was wider than the line and had to be broken inside.</summary>
-    public bool Broken { get; init; }
+    public bool Broken => Torn is not null;
+    /// <summary>The word or phrase that was broken inside, as written; null if none was.</summary>
+    public string? Torn { get; init; }
+    /// <summary>The lines as set, joined by " / ": how the text broke.</summary>
+    public string Set => string.Join(" / ", Lines.Select(l => string.Concat(l.Runs.Select(r => r.Text)).Trim()));
 }
 
 /// <summary>
@@ -83,7 +87,7 @@ public static class TextLayout
 
         if (wrap == Wrap.None) return new TextBlock { Lines = [Line(groups, style, fonts)], Style = style };
 
-        var lines = Greedy(groups, maxWidth, style, fonts, out var broken);
+        var lines = Greedy(groups, maxWidth, style, fonts, out var torn);
         var orphan = false;
 
         if (wrap == Wrap.Balance && lines.Count > 1)
@@ -94,9 +98,9 @@ public static class TextLayout
                 var mid = (lo + hi) / 2;
                 // A narrower measure counts only if it breaks no word that the full measure kept whole.
                 var attempt = Greedy(groups, mid, style, fonts, out var b);
-                if (attempt.Count == lines.Count && (broken || !b)) hi = mid; else lo = mid;
+                if (attempt.Count == lines.Count && (torn is not null || b is null)) hi = mid; else lo = mid;
             }
-            lines = Greedy(groups, hi, style, fonts, out broken);
+            lines = Greedy(groups, hi, style, fonts, out torn);
         }
 
         if (lines.Count > 1 && IsShort(lines[^1], style))
@@ -105,14 +109,14 @@ public static class TextLayout
             for (var k = 1; k <= 12; k++)
             {
                 var attempt = Greedy(groups, maxWidth * (1 - k * 0.025f), style, fonts, out var b);
-                if (attempt.Count != lines.Count || (b && !broken)) break;
+                if (attempt.Count != lines.Count || (b is not null && torn is null)) break;
                 if (!IsShort(attempt[^1], style)) { fixedLines = attempt; break; }
             }
             lines = fixedLines;
             orphan = IsShort(lines[^1], style);
         }
 
-        return new TextBlock { Lines = lines, Style = style, Orphan = orphan, Broken = broken };
+        return new TextBlock { Lines = lines, Style = style, Orphan = orphan, Torn = torn };
     }
 
     /// <summary>The natural width of a line of text, unwrapped.</summary>
@@ -125,9 +129,9 @@ public static class TextLayout
 
     private static bool IsShort(LaidLine line, TextStyle style) => line.Width < style.Size * 2.6f;
 
-    private static List<LaidLine> Greedy(List<Group> groups, float maxWidth, TextStyle style, FontSet fonts, out bool broken)
+    private static List<LaidLine> Greedy(List<Group> groups, float maxWidth, TextStyle style, FontSet fonts, out string? torn)
     {
-        broken = false;
+        torn = null;
         var lines = new List<LaidLine>();
         var current = new List<Group>();
         float x = 0;
@@ -146,12 +150,12 @@ public static class TextLayout
                 space = 0;
             }
 
-            if (current.Count == 0 && g.Width > maxWidth && Pieces(g, style, fonts, out var torn) is { Count: > 1 } pieces)
+            if (current.Count == 0 && g.Width > maxWidth && Pieces(g, style, fonts, out var inside) is { Count: > 1 } pieces)
             {
                 // Wider than a whole line: break it up, at the seams of a phrase if it has any, else inside
                 // a word. Every split makes smaller pieces, so this ends; a piece that cannot be split any
                 // further takes a line of its own even if it is too wide.
-                if (torn) broken = true;
+                if (inside) torn ??= TextOf(g);
                 var rest = queue.ToList();
                 queue = new Queue<Group>(pieces.Concat(rest));
                 continue;
@@ -202,6 +206,9 @@ public static class TextLayout
             if (pieces.Count > 0 && a.Level < level) pieces[^1].Add(a); else pieces.Add([a]);
         return pieces.Select((p, i) => Make(p, i == 0 ? g.SpaceBefore : p[0].Space)).ToList();
     }
+
+    private static string TextOf(Group g) =>
+        string.Concat(g.Atoms.Select((a, i) => (i > 0 && a.Space is not null ? " " : "") + a.Text));
 
     private static Group Make(List<Atom> atoms, Atom? spaceBefore)
     {

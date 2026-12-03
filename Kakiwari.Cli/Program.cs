@@ -59,7 +59,7 @@ switch (args[0])
         }
         else
         {
-            foreach (var d in compilation.Diagnostics) Console.WriteLine(Report.Format(d, compilation.Tree.Text, name));
+            foreach (var d in compilation.Diagnostics) Console.WriteLine(Report.Format(d, compilation, name));
             var errors = compilation.Diagnostics.Count(d => d.Severity == Severity.Error);
             var warnings = compilation.Diagnostics.Count(d => d.Severity == Severity.Warning);
             Console.WriteLine($"{compilation.Slides.Count} slides: {errors} error(s), {warnings} warning(s).");

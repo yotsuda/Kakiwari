@@ -150,14 +150,7 @@ public static class DeckTools
             var sb = new StringBuilder($"Nothing written: {errors} error(s). This proposal is kept: send `edits` or `slides` to fix it, and they apply to it (not to the file); `text` starts again.\n\n");
             foreach (var d in compilation.Diagnostics.Where(d => d.Severity == Severity.Error))
             {
-                sb.AppendLine(Report.Format(d, compilation.Tree.Text, Path.GetFileName(path)));
-                // Where it is, in the terms the author thinks in: the slide, and the line itself.
-                var source = compilation.Tree.Text;
-                var line = source.GetLinePosition(d.Span.Start).Line;
-                var end = line + 1 < source.LineCount ? source.LineStart(line + 1) : source.Length;
-                var slide = compilation.Deck.Slides.FirstOrDefault(s => s.Node.FullSpan.Contains(d.Span.Start));
-                if (slide is not null) sb.AppendLine($"    in slide {slide.Index + 1} ({slide.Kind.Id}): {slide.Field("point")?.Plain ?? ""}");
-                sb.AppendLine($"    | {source.Text[source.LineStart(line)..end].TrimEnd()}");
+                sb.AppendLine(Report.Format(d, compilation, Path.GetFileName(path)));
             }
             return [Text(sb.ToString())];
         }
@@ -213,7 +206,7 @@ public static class DeckTools
         var advice = c.Diagnostics.Count - findings.Count;
         sb.Append($"\n## Findings ({findings.Count}{(advice > 0 ? $", plus {advice} advice" : "")})\n\n");
         if (findings.Count == 0) sb.AppendLine("None.");
-        foreach (var d in c.Diagnostics) sb.AppendLine(Report.Format(d, c.Tree.Text, Path.GetFileName(path)));
+        foreach (var d in c.Diagnostics) sb.AppendLine(Report.Format(d, c, Path.GetFileName(path)));
         return sb.ToString();
     }
 

@@ -8,12 +8,23 @@ namespace Kakiwari;
 /// <summary>Text the command line and the language server both hand out: findings, the story, the guide.</summary>
 public static class Report
 {
-    public static string Format(Diagnostic d, SourceText text, string file)
+    /// <summary>
+    /// A finding as an author reads it: where (file, line), what, then where in the terms they think in
+    /// (the slide and its point, and the line itself), then what to do.
+    /// </summary>
+    public static string Format(Diagnostic d, Compilation c, string file)
     {
+        var text = c.Tree.Text;
         var p = text.GetLinePosition(d.Span.Start);
         var severity = d.Severity.ToString().ToLowerInvariant();
-        var line = $"{file}:{p.Line + 1}:{p.Character + 1}: {severity} {d.Code}: {d.Message}";
-        return d.Hint is null ? line : $"{line}\n    → {d.Hint}";
+        var sb = new StringBuilder($"{file}:{p.Line + 1}:{p.Character + 1}: {severity} {d.Code}: {d.Message}");
+        var slide = c.Deck.Slides.FirstOrDefault(s => s.Node.FullSpan.Contains(d.Span.Start));
+        if (slide is not null) sb.Append($"\n    in slide {slide.Index + 1} ({slide.Kind.Id}): {slide.Field("point")?.Plain.Replace("\n", " / ") ?? ""}".TrimEnd());
+        var end = p.Line + 1 < text.LineCount ? text.LineStart(p.Line + 1) : text.Length;
+        var source = text.Text[text.LineStart(p.Line)..end].TrimEnd();
+        if (source.Trim().Length > 0) sb.Append($"\n    | {source}");
+        if (d.Hint is not null) sb.Append($"\n    → {d.Hint}");
+        return sb.ToString();
     }
 
     public static string Json(Compilation c, string file)

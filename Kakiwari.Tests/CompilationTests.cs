@@ -138,6 +138,19 @@ public class CompilationTests
     }
 
     [Fact]
+    public void A_mark_on_a_line_of_text_is_reported_and_not_drawn()
+    {
+        // The trial: `@key` at the end of a card's text was drawn as "@key", silently.
+        var c = Compile("slide list/cards\n  point p\n  - 送り直す\n    もう一度送る @key\n  - 分ける\n    小さくする @todo(例)\n  - 宛先\n    me @example\n");
+        var d = Assert.Single(c.Diagnostics, d => d.Code == "KW203");
+        Assert.Contains("@key", d.Message);
+        Assert.Contains(c.Diagnostics, d => d.Code == "KW212");
+        var texts = c.Slides[0].Elements.OfType<Kakiwari.Layout.TextElement>().Select(t => t.Text).ToList();
+        Assert.DoesNotContain(texts, t => t.Contains("@key") || t.Contains("@todo"));
+        Assert.Contains(texts, t => t.Contains("@example"));   // not a mark: text
+    }
+
+    [Fact]
     public void Cached_diagnostics_move_with_their_slide()
     {
         var bad = "slide text/code\n  point p\n  ```\n  " + new string('x', 140) + "\n  ```\n";
