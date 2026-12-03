@@ -45,10 +45,29 @@ public static class TextLayout
 
     private enum AtomKind { Cjk, Latin, Space }
 
-    private sealed record Atom(string Text, InlineStyle Style, AtomKind Kind, float Width);
+    /// <summary>
+    /// How freely a line may break before an atom. <see cref="Free"/>: between phrases (文節) or Latin
+    /// words, where a reader expects it. <see cref="Phrase"/>: inside a phrase too long for its line, at a
+    /// seam a reader still accepts (誰が|どう|気づくか, 公開|API). <see cref="Char"/>: anywhere kinsoku
+    /// allows, splitting a word (気|づく, 10|社): the last resort, reported as KW315. <see cref="Never"/>: kinsoku.
+    /// </summary>
+    private const int Never = 0, Char = 1, Phrase = 2, Free = 3;
+
+    /// <param name="Level">How freely a line may break before this atom.</param>
+    /// <param name="Space">The space before it, if any.</param>
+    /// <param name="Keep">The strong run it belongs to, if that run is short enough to keep on one line (-1: none).</param>
+    private sealed record Atom(string Text, InlineStyle Style, AtomKind Kind, float Width)
+    {
+        public int Level { get; init; } = Free;
+        public Atom? Space { get; init; }
+        public int Keep { get; init; } = -1;
+    }
 
     /// <summary>Atoms that must stay on one line; <see cref="SpaceBefore"/> is the space that precedes it, if any.</summary>
     private sealed record Group(List<Atom> Atoms, float Width, Atom? SpaceBefore);
+
+    /// <summary>A strong run this long or shorter (in characters) is kept on one line when it can be: the accent is not torn.</summary>
+    private const int KeepStrong = 12;
 
     /// <summary>A headline's text is the head face; elsewhere strong text is the body's bold.</summary>
     public static FaceKind FaceOf(InlineStyle style, TextStyle text) =>
@@ -102,7 +121,7 @@ public static class TextLayout
 
     /// <summary>The widest piece the text is never broken inside (a word, a phrase): the least width it can be set in without KW315.</summary>
     public static float WidestPiece(Para para, TextStyle style, FontSet fonts) =>
-        Groups(para, style, fonts).Select(g => g.Width).DefaultIfEmpty(0).Max();
+        Groups(para, style, fonts).SelectMany(g => Split(g, Phrase)).Select(g => g.Width).DefaultIfEmpty(0).Max();
 
     private static bool IsShort(LaidLine line, TextStyle style) => line.Width < style.Size * 2.6f;
 
@@ -127,11 +146,12 @@ public static class TextLayout
                 space = 0;
             }
 
-            if (current.Count == 0 && g.Width > maxWidth && Pieces(g, style, fonts) is { Count: > 1 } pieces)
+            if (current.Count == 0 && g.Width > maxWidth && Pieces(g, style, fonts, out var torn) is { Count: > 1 } pieces)
             {
-                // Wider than a whole line: break it up. Every split makes smaller pieces, so this ends;
-                // a piece that cannot be split any further takes a line of its own even if it is too wide.
-                broken = true;
+                // Wider than a whole line: break it up, at the seams of a phrase if it has any, else inside
+                // a word. Every split makes smaller pieces, so this ends; a piece that cannot be split any
+                // further takes a line of its own even if it is too wide.
+                if (torn) broken = true;
                 var rest = queue.ToList();
                 queue = new Queue<Group>(pieces.Concat(rest));
                 continue;
@@ -146,42 +166,48 @@ public static class TextLayout
     }
 
     /// <summary>
-    /// A group too wide for its line, broken into smaller groups: by characters keeping kinsoku, then by
-    /// characters ignoring it, then a single word by its letters. One piece back means it cannot be split.
+    /// A group too wide for its line, broken into smaller groups: at the seams of a phrase (not torn), else
+    /// by characters keeping kinsoku, else every letter on its own (torn). One piece back means it cannot be split.
     /// </summary>
-    private static List<Group> Pieces(Group g, TextStyle style, FontSet fonts)
+    private static List<Group> Pieces(Group g, TextStyle style, FontSet fonts, out bool torn)
     {
-        if (g.Atoms.Count > 1)
+        var phrases = Split(g, Phrase);
+        torn = phrases.Count <= 1;
+        if (!torn) return phrases;
+        var chars = Split(g, Char);
+        if (chars.Count > 1) return chars;
+        var letters = new List<Group>();
+        foreach (var a in g.Atoms)
         {
-            var kept = SplitKeepingKinsoku(g);
-            return kept.Count > 1 ? kept : g.Atoms.Select(a => new Group([a], a.Width, null)).ToList();
+            var face = FaceOf(a.Style, style);
+            var e = System.Globalization.StringInfo.GetTextElementEnumerator(a.Text);
+            var first = true;
+            while (e.MoveNext())
+            {
+                var t = e.GetTextElement();
+                var w = fonts.Measure(face, style.Size, t);
+                var space = !first ? null : letters.Count == 0 ? g.SpaceBefore : a.Space;
+                letters.Add(new Group([new Atom(t, a.Style, a.Kind, w)], w, space));
+                first = false;
+            }
         }
-        return SplitChars(g.Atoms[0], style, fonts);
+        return letters;
     }
 
-    /// <summary>A phrase broken into characters, still never putting 、。」 at a line start or 「（ at a line end.</summary>
-    private static List<Group> SplitKeepingKinsoku(Group g)
+    /// <summary>A group cut before every atom a line may break before at <paramref name="level"/> or more freely.</summary>
+    private static List<Group> Split(Group g, int level)
     {
         var pieces = new List<List<Atom>>();
         foreach (var a in g.Atoms)
-        {
-            var glue = pieces.Count > 0 && (NoLineStart.Contains(a.Text[0]) || NoLineEnd.Contains(pieces[^1][^1].Text[^1]));
-            if (glue) pieces[^1].Add(a); else pieces.Add([a]);
-        }
-        return pieces.Select(p => new Group(p, p.Sum(a => a.Width), null)).ToList();
+            if (pieces.Count > 0 && a.Level < level) pieces[^1].Add(a); else pieces.Add([a]);
+        return pieces.Select((p, i) => Make(p, i == 0 ? g.SpaceBefore : p[0].Space)).ToList();
     }
 
-    private static List<Group> SplitChars(Atom atom, TextStyle style, FontSet fonts)
+    private static Group Make(List<Atom> atoms, Atom? spaceBefore)
     {
-        var face = FaceOf(atom.Style, style);
-        var list = new List<Group>();
-        var e = System.Globalization.StringInfo.GetTextElementEnumerator(atom.Text);
-        while (e.MoveNext())
-        {
-            var t = e.GetTextElement();
-            list.Add(new Group([new Atom(t, atom.Style, atom.Kind, fonts.Measure(face, style.Size, t))], fonts.Measure(face, style.Size, t), null));
-        }
-        return list;
+        float w = 0;
+        for (var i = 0; i < atoms.Count; i++) w += atoms[i].Width + (i > 0 ? atoms[i].Space?.Width ?? 0 : 0);
+        return new Group(atoms, w, spaceBefore);
     }
 
     private static LaidLine Line(List<Group> groups, TextStyle style, FontSet fonts)
@@ -207,7 +233,11 @@ public static class TextLayout
         foreach (var g in groups)
         {
             if (g.SpaceBefore is { } s) Add(s);
-            foreach (var a in g.Atoms) Add(a);
+            for (var i = 0; i < g.Atoms.Count; i++)
+            {
+                if (i > 0 && g.Atoms[i].Space is { } inner) Add(inner);
+                Add(g.Atoms[i]);
+            }
         }
         if (sb.Length > 0) runs.Add(new Run(sb.ToString(), runStyle!.Value, runX, x - runX));
         return new LaidLine(runs, x);
@@ -216,9 +246,11 @@ public static class TextLayout
     private static List<Group> Groups(Para para, TextStyle style, FontSet fonts)
     {
         var atoms = new List<Atom>();
-        foreach (var inline in para.Inlines)
+        for (var n = 0; n < para.Inlines.Count; n++)
         {
+            var inline = para.Inlines[n];
             var face = FaceOf(inline.Style, style);
+            var keep = inline.Style.HasFlag(InlineStyle.Strong) && inline.Text.Trim().Length <= KeepStrong ? n : -1;
             var text = inline.Text;
             var i = 0;
             while (i < text.Length)
@@ -241,62 +273,63 @@ public static class TextLayout
                     kind = AtomKind.Latin;
                 }
                 var t = text[start..i];
-                atoms.Add(new Atom(t, inline.Style, kind, fonts.Measure(face, style.Size, t)));
+                atoms.Add(new Atom(t, inline.Style, kind, fonts.Measure(face, style.Size, t)) { Keep = kind == AtomKind.Space ? -1 : keep });
             }
         }
 
+        // Each word or character learns how freely a line may break before it; groups end where it is free.
         var groups = new List<Group>();
         var current = new List<Atom>();
-        Atom? pendingSpace = null;
-        Atom? spaceForCurrent = null;
-
-        void Close()
+        Atom? space = null;
+        foreach (var a in atoms)
         {
-            if (current.Count > 0) groups.Add(new Group(current, current.Sum(a => a.Width), spaceForCurrent));
-            current = [];
-            spaceForCurrent = null;
+            if (a.Kind == AtomKind.Space) { space ??= a; continue; }
+            var level = current.Count == 0 && groups.Count == 0 ? Free : Level(current.Count > 0 ? current[^1] : groups[^1].Atoms[^1], a, space is not null);
+            if (level == Free && current.Count > 0) { groups.Add(Make(current, current[0].Space)); current = []; }
+            current.Add(a with { Level = level, Space = space });
+            space = null;
         }
-
-        for (var k = 0; k < atoms.Count; k++)
-        {
-            var a = atoms[k];
-            if (a.Kind == AtomKind.Space)
-            {
-                Close();
-                pendingSpace = a;
-                continue;
-            }
-            if (current.Count > 0 && CanBreak(current[^1], a)) Close();
-            if (current.Count == 0)
-            {
-                spaceForCurrent = pendingSpace;
-                pendingSpace = null;
-            }
-            current.Add(a);
-        }
-        Close();
+        if (current.Count > 0) groups.Add(Make(current, current[0].Space));
         return groups;
     }
 
-    /// <summary>
-    /// Between two Japanese characters a line breaks only between phrases (文節), the way a reader
-    /// parses it: after punctuation, before an opening bracket, and where a particle meets kanji or
-    /// katakana (崩れの|原因は、|測らずに|見積もる). A phrase too long for the line is still broken
-    /// between characters by <see cref="Greedy"/>, so this never makes text overflow.
-    /// </summary>
-    private static bool CanBreak(Atom before, Atom after)
-    {
-        if (NoLineStart.Contains(after.Text[0])) return false;
-        if (NoLineEnd.Contains(before.Text[^1])) return false;
-        if (before.Kind != AtomKind.Cjk && after.Kind != AtomKind.Cjk) return false;
-        if (before.Kind != AtomKind.Cjk || after.Kind != AtomKind.Cjk) return true;
+    private const string Closing = "、。，．！？：；」』）】〕〉》";
 
+    /// <summary>
+    /// How freely a line may break between two words or characters, the way a reader parses the text.
+    /// Between Japanese characters: freely between phrases (文節), after punctuation, before an opening
+    /// bracket, and where a particle meets kanji or katakana (崩れの|原因は、|測らずに|見積もる); inside a
+    /// phrase only at its seams, where kana meets kanji or a particle meets kana (誰が|どう|気づくか); never
+    /// between a kanji and its kana ending (気|づく). A Latin word or a number in Japanese text is a word of
+    /// its phrase, space or no space: it keeps its particle and its counter (CSS から, 10 社, 4つ), and a line
+    /// breaks before it after a particle (受注が|10 社). A short strong run stays on one line if it can.
+    /// </summary>
+    private static int Level(Atom before, Atom after, bool spaced)
+    {
         var b = before.Text[^1];
         var a = after.Text[0];
-        if ("、。，．！？：；」』）】〕〉》".Contains(b)) return true;
-        if (NoLineEnd.Contains(a)) return true;
-        return IsHiragana(b) && !IsHiragana(a) && Particles.Contains(b);
+        if (NoLineStart.Contains(a) || NoLineEnd.Contains(b)) return Never;
+        int level;
+        if (before.Kind == AtomKind.Latin && after.Kind == AtomKind.Latin)
+            level = spaced ? Free : Never;
+        else if (before.Kind == AtomKind.Latin)   // a Latin word, then Japanese
+            level = NoLineEnd.Contains(a) ? Free : IsHiragana(a) || char.IsDigit(b) ? Char : Phrase;
+        else if (after.Kind == AtomKind.Latin)    // Japanese, then a Latin word
+            level = Closing.Contains(b) || IsHiragana(b) && Particles.Contains(b) ? Free : Phrase;
+        else if (Closing.Contains(b) || NoLineEnd.Contains(a))
+            level = Free;
+        else if (IsHiragana(b) && !IsHiragana(a))
+            level = Particles.Contains(b) ? Free : Phrase;
+        else if (IsHiragana(b) && Particles.Contains(b))
+            level = Phrase;
+        else if (!IsHiragana(a) && IsKatakana(b) != IsKatakana(a))
+            level = Phrase;
+        else
+            level = Char;
+        return level == Free && before.Keep >= 0 && before.Keep == after.Keep ? Phrase : level;
     }
+
+    private static bool IsKatakana(char c) => c is >= 'ァ' and <= 'ヿ';
 
     /// <summary>
     /// Kana that end a phrase: particles and the endings of a verb's connective forms. A phrase ends

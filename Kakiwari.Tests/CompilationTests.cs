@@ -203,6 +203,41 @@ public class TextLayoutTests
         Assert.All(lines.Skip(1), l => Assert.NotEqual('、', l[0]));
     }
 
+    [Fact]
+    public void A_number_keeps_its_counter_and_a_latin_word_its_particle()
+    {
+        // The trials: 「10 / 社未満」「CSS / から」. A space between a Latin word and Japanese is not a break.
+        foreach (var width in Enumerable.Range(0, 30).Select(k => 260f + k * 20))
+        {
+            var lines = Lines("APAC の受注が 10 社未満なら HTML と CSS から毎回組み立てる", width, Wrap.Pretty, 32);
+            Assert.DoesNotContain(lines, l => l.EndsWith("10", StringComparison.Ordinal) || l.EndsWith("CSS", StringComparison.Ordinal) || l.EndsWith("APAC", StringComparison.Ordinal));
+            Assert.DoesNotContain(lines.Skip(1), l => l.StartsWith('社') || l.StartsWith('か') || l.StartsWith('の'));
+        }
+    }
+
+    [Fact]
+    public void A_short_accent_is_not_torn()
+    {
+        foreach (var width in Enumerable.Range(0, 20).Select(k => 400f + k * 30))
+        {
+            var lines = Lines("一瞬のうちに、**4つの仕事**が動いている", width, Wrap.Balance, 48);
+            Assert.Contains(lines, l => l.Contains("4つの仕事", StringComparison.Ordinal));
+        }
+    }
+
+    [Fact]
+    public void A_phrase_too_long_for_the_line_breaks_at_its_seams_not_inside_a_word()
+    {
+        // 誰がどう気づくか has no break between phrases; in a narrow card it went 気 / づくか, with KW315.
+        foreach (var width in new[] { 120f, 140f, 160f, 180f, 200f })   // 気づくか alone fits (4 × 28)
+        {
+            var block = TextLayout.Typeset(Binder.ParsePara("誰がどう気づくか", default), new TextStyle(28), width, Wrap.Pretty, Fonts);
+            var lines = block.Lines.Select(l => string.Concat(l.Runs.Select(r => r.Text))).ToList();
+            Assert.False(block.Broken);
+            Assert.DoesNotContain(lines, l => l.EndsWith('気'));
+        }
+    }
+
     [Theory]
     [InlineData("プレビュー", 40f)]
     [InlineData("直して再挑戦", 30f)]
