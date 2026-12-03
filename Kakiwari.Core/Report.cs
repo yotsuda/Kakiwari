@@ -99,6 +99,7 @@ public static class Report
             sb.AppendLine();
             foreach (var f in k.Fields) sb.AppendLine($"- `{f.Name}`{(f.Required ? " (required)" : "")} — {f.Doc}");
             if (k.Item is not null) sb.AppendLine($"- `{k.Item}` ×{k.MinItems}–{k.MaxItems} — {k.ItemDoc}");
+            if (k.Edges) sb.AppendLine("- `edge <name> -> <name> [label]` — an arrow between two nodes.");
             if (k.Bullets) sb.AppendLine($"- `- text` ×{k.MinItems}–{k.MaxItems} — one bullet per line.");
             if (k.Table) sb.AppendLine("- `| a | b |` — one row per line; the first row is the header.");
             if (k.Code) sb.AppendLine("- a ``` fenced block.");

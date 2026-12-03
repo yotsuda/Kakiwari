@@ -117,6 +117,47 @@ public class DiagramTests
     }
 
     [Fact]
+    public void Flow_layers_follow_the_arrows_and_cycles_do_not_hang()
+    {
+        Assert.Equal([0, 1, 2, 1], SlideLayouter.Layers(4, [(0, 1), (1, 2), (0, 3)]));
+        // A cycle: the edge that closes it is set aside, the rest still layers.
+        Assert.Equal([0, 1, 2], SlideLayouter.Layers(3, [(0, 1), (1, 2), (2, 0)]));
+    }
+
+    [Fact]
+    public void Flow_draws_forward_edges_left_to_right_and_back_edges_round_the_outside()
+    {
+        var c = Compile("slide flow\n  point p\n  node a A\n  node b B\n  node c C\n  edge a -> b\n  edge b -> c\n  edge c -> a again");
+        Assert.DoesNotContain(c.Diagnostics, d => d.Severity != Severity.Info && d.Code != "KW401");
+        var boxes = c.Slides[0].Elements.OfType<RectElement>().Where(r => r.Radius >= 10).ToList();   // the nodes, not the label backgrounds
+        Assert.True(boxes[0].X < boxes[1].X && boxes[1].X < boxes[2].X);
+        var arrows = c.Slides[0].Elements.OfType<LineElement>().Where(l => l.Arrow).ToList();
+        Assert.Equal(3, arrows.Count);
+        // The edge back to the first box runs below all of them.
+        var lowest = c.Slides[0].Elements.OfType<LineElement>().Max(l => MathF.Max(l.Y1, l.Y2));
+        Assert.True(lowest > boxes.Max(b => b.Y + b.H));
+    }
+
+    [Fact]
+    public void Flow_edges_must_name_nodes_that_exist()
+    {
+        var c = Compile("slide flow\n  point p\n  node api API\n  node db DB\n  edge api -> dbb\n  edge api db");
+        var unknown = Assert.Single(c.Diagnostics, d => d.Code == "KW201");
+        Assert.Equal("Did you mean `db`?", unknown.Hint);
+        Assert.Contains(c.Diagnostics, d => d.Code == "KW202" && d.Message.Contains("edge"));
+        Assert.Contains(Compile("slide flow\n  point p\n  node a A\n  node a B").Diagnostics, d => d.Code == "KW207");
+    }
+
+    [Fact]
+    public void A_word_too_wide_for_its_box_is_reported()
+    {
+        var nodes = string.Join("\n", Enumerable.Range(1, 7).Select(i => $"  node n{i} Supercalifragilistic{i}"));
+        var edges = string.Join("\n", Enumerable.Range(1, 6).Select(i => $"  edge n{i} -> n{i + 1}"));
+        var c = Compile($"slide flow\n  point p\n{nodes}\n{edges}");
+        Assert.Contains(c.Diagnostics, d => d.Code == "KW315");
+    }
+
+    [Fact]
     public void Timeline_needs_two_events()
     {
         var c = Compile("slide timeline\n  point p\n  event 2026\n    Only");

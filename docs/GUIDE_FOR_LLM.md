@@ -68,6 +68,7 @@ all points in one grammar. A point fits in two lines (KW311).
 | a sequence                           | `steps`     |
 | dated events: a history, a plan      | `timeline`  |
 | a hierarchy: an organization, a breakdown | `tree` |
+| boxes joined by arrows: a system     | `flow`      |
 | stages that repeat                   | `cycle`     |
 | where things stand on two questions  | `matrix`    |
 | layers that build on each other      | `pyramid`   |
@@ -109,7 +110,10 @@ Diagrams are written as structure, never as positions. A `tree` nests `node` lin
 indentation (lines under a node that do not start with `node` are its text); a `timeline`
 takes `event <when>` items with what happened on the first line under each. Kakiwari places
 the boxes, draws the lines and measures every label; a tree too wide or too deep to read is
-reported (KW307): split it into one slide per branch.
+reported (KW307): split it into one slide per branch. A `flow` names its nodes
+(`node api API server`) and joins them with `edge api -> db writes`; the nodes are placed in
+layers along the arrows, an edge that runs back goes round the outside, and a word too wide
+for its box is reported (KW315) instead of being silently broken.
 
 ```kakiwari
 slide tree

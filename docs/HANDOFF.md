@@ -12,8 +12,8 @@
 試作 0.2。動くもの:
 
 - 構文（red-green、完全に戻せる、ブロック単位の再利用）、binder、組版、SVG/PNG/PDF/一覧画像
-- 型 21 種: cover, divider, statement, number, cards, steps, compare, list, table, quote, code,
-  image, figure, photo, timeline, tree, cycle, matrix, pyramid, funnel, closing
+- 型 22 種: cover, divider, statement, number, cards, steps, compare, list, table, quote, code,
+  image, figure, photo, timeline, tree, flow, cycle, matrix, pyramid, funnel, closing
 - 編集できる PPTX の書き出し（CLI の build、VS Code の「Export to PowerPoint」）
 - テーマ: `theme` ブロック / `.kwt` テンプレート。色、書体、ロゴ（反転版も）、フッター、章名
 - 画像: 切り抜き（fit / focus）、写真の上の文字が読める暗さの自動調整、解像度の検査
@@ -21,7 +21,7 @@
 - 言語サーバー: 診断、補完（テーマ・色・書体・値まで）、ホバー、アウトライン、プレビュー送信
 - VS Code 拡張: 色分け、プレビュー。開発時はサーバーを一時フォルダへ複製して起動する（ビルドがロックされない）
 - MCP サーバー（kakiwari-mcp）: readGuide / readDeck / proposeDeck / renderSlides / exportPptx
-- テスト 61 件（PPTX は Open XML の検証器にかける）
+- テスト 69 件（PPTX は Open XML の検証器にかける）
 - サンプル: `samples/kakiwari.kwr`、`samples/acme/`（テンプレート）、`samples/images/`、`samples/diagrams.kwr`
 
 ## 2. コマンド
@@ -43,4 +43,4 @@ code --extensionDevelopmentPath=C:\MyProj\Kakiwari\editors\vscode C:\MyProj\Kaki
 
 ## 3. 次の一手の候補
 
-DESIGN.md §8。自由な構成図、和文の分かち書き、VS Code の languageModelTools への登録。ライセンスは保留（private）。
+DESIGN.md §8。和文の分かち書き、VS Code の languageModelTools への登録、flow の長い辺が途中の箱を横切る問題。ライセンスは保留（private）。

@@ -20,7 +20,8 @@ public sealed record KindSpec(
     bool Table = false,
     bool Code = false,
     bool HasPoint = true,
-    string Example = "");
+    string Example = "",
+    bool Edges = false);
 
 /// <summary>
 /// The language in one place. The binder, completion, hover and the guide for an AI all read it, so
@@ -118,6 +119,12 @@ public static class Spec
         new("tree", "A hierarchy drawn top-down: an organization, a breakdown, a decision. Nodes nest by indentation.",
             [Point], Item: "node", ItemDoc: "`node <label>`; indented under it, more `node` lines are its children, other lines its text.", MinItems: 1, MaxItems: 3,
             Example: "slide tree\n  point Decisions flow down three levels\n  node Board\n    node Engineering\n      node Team A\n      node Team B\n    node Sales"),
+
+        new("flow", "Boxes joined by arrows: a system, a pipeline, a process with branches. Write the nodes and the edges; Kakiwari places them in layers along the arrows.",
+            [Point, new("direction", "Which way the arrows run: `right` (the default) or `down`.")],
+            Item: "node", ItemDoc: "`node <name> <label>`: the name is for `edge` lines, the label is shown; a line or two under it.", MinItems: 2, MaxItems: 12,
+            Edges: true,
+            Example: "slide flow\n  point A request passes three services\n  node web Browser\n  node api API server\n    checks the token\n  node db Database\n  edge web -> api\n  edge api -> db writes"),
 
         new("cycle", "Stages that repeat: each leads to the next, the last back to the first.",
             [Point], Item: "stage", ItemDoc: "`stage <label>`, a line or two under it.", MinItems: 3, MaxItems: 6,

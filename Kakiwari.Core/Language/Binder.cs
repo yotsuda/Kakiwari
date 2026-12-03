@@ -306,7 +306,16 @@ public sealed class Binder
                     if (name == kind.Item)
                     {
                         var head = child.TokenOf(SyntaxKind.ValueToken) is { } h ? ParsePara(h.Text, h.Span) : new Para([], nameToken!.Span);
-                        slide.Items.Add(kind.Name == "tree" ? ReadNode(child, head) : new Item(name!, head, ReadBody(child), child.Span));
+                        slide.Items.Add(kind.Name switch
+                        {
+                            "tree" => ReadNode(child, head),
+                            "flow" => FlowNode(child, nameToken!),
+                            _ => new Item(name!, head, ReadBody(child), child.Span),
+                        });
+                    }
+                    else if (kind.Edges && name == "edge")
+                    {
+                        if (ReadEdge(child) is { } edge) slide.Edges.Add(edge);
                     }
                     else if (fields.Any(f => f.Name == name))
                     {
@@ -346,6 +355,8 @@ public sealed class Binder
             }
         }
 
+        if (kind.Edges) CheckEdges(slide);
+
         foreach (var f in kind.Fields.Where(f => f.Required && !slide.Fields.ContainsKey(f.Name)))
         {
             _diagnostics.Add(Diagnostic.Error("KW202", $"A `{kind.Name}` slide needs `{f.Name}`.", slide.HeaderSpan,
@@ -371,7 +382,7 @@ public sealed class Binder
         {
             _diagnostics.Add(Diagnostic.Error("KW204", "A code slide needs a ``` block.", slide.HeaderSpan));
         }
-        foreach (var (field, allowed) in new[] { ("tone", Spec.Tones), ("fit", Spec.Fits), ("focus", Spec.Focuses), ("side", (IReadOnlyList<string>)["left", "right"]) })
+        foreach (var (field, allowed) in new[] { ("tone", Spec.Tones), ("fit", Spec.Fits), ("focus", Spec.Focuses), ("side", (IReadOnlyList<string>)["left", "right"]), ("direction", ["right", "down"]) })
         {
             if (slide.Fields.TryGetValue(field, out var v) && !allowed.Contains(v.Plain.Trim()))
             {
@@ -485,6 +496,65 @@ public sealed class Binder
             else body.Add(ParsePara(token.Text, token.Span));
         }
         return new Item("node", head, body, line.Span) { Children = children };
+    }
+
+    /// <summary><c>node id label</c>: the first word names the node for <c>edge</c> lines, the rest is what it shows.</summary>
+    private static Item FlowNode(SyntaxNode line, SyntaxToken keyword)
+    {
+        var value = line.TokenOf(SyntaxKind.ValueToken);
+        if (value is null) return new Item("node", new Para([], keyword.Span), ReadBody(line), line.Span) { Id = "" };
+        var text = value.Text;
+        var space = text.IndexOf(' ');
+        var id = space < 0 ? text : text[..space];
+        var labelStart = space < 0 ? 0 : space + 1;
+        while (labelStart < text.Length && labelStart > 0 && text[labelStart] == ' ') labelStart++;
+        var label = space < 0
+            ? ParsePara(id, value.Span)
+            : ParsePara(text[labelStart..], new TextSpan(value.Span.Start + labelStart, text.Length - labelStart));
+        return new Item("node", label, ReadBody(line), line.Span) { Id = id };
+    }
+
+    /// <summary><c>edge a -> b label</c>.</summary>
+    private Edge? ReadEdge(SyntaxNode line)
+    {
+        var value = line.TokenOf(SyntaxKind.ValueToken);
+        var match = value is null ? null : EdgeLine.Match(value.Text);
+        if (value is null || match is null || !match.Success)
+        {
+            _diagnostics.Add(Diagnostic.Error("KW202", "An edge is written `edge a -> b`, with an optional label after it.",
+                value?.Span ?? line.Span, "Name the two nodes by the first word of their `node` lines."));
+            return null;
+        }
+        TextSpan Span(System.Text.RegularExpressions.Group g) => new(value.Span.Start + g.Index, g.Length);
+        var label = match.Groups["label"].Success && match.Groups["label"].Length > 0
+            ? ParsePara(match.Groups["label"].Value, Span(match.Groups["label"]))
+            : null;
+        return new Edge(match.Groups["from"].Value, match.Groups["to"].Value, label,
+            Span(match.Groups["from"]), Span(match.Groups["to"]), line.Span);
+    }
+
+    private static readonly System.Text.RegularExpressions.Regex EdgeLine = new(@"^(?<from>\S+)\s*->\s*(?<to>\S+)(\s+(?<label>.+))?$");
+
+    private void CheckEdges(Slide slide)
+    {
+        var ids = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var node in slide.Items)
+        {
+            if (string.IsNullOrEmpty(node.Id))
+                _diagnostics.Add(Diagnostic.Error("KW202", "A node needs a name: `node <name> <label>`.", node.Span));
+            else if (!ids.Add(node.Id))
+                _diagnostics.Add(Diagnostic.Error("KW207", $"Two nodes are named `{node.Id}`.", node.Head.Span, "Give each node its own first word."));
+        }
+        foreach (var edge in slide.Edges)
+        {
+            foreach (var (id, span) in new[] { (edge.From, edge.FromSpan), (edge.To, edge.ToSpan) })
+            {
+                if (ids.Contains(id)) continue;
+                var suggestion = Spec.Suggest(id, ids);
+                _diagnostics.Add(Diagnostic.Error("KW201", $"There is no node `{id}`.", span,
+                    suggestion is not null ? $"Did you mean `{suggestion}`?" : "Nodes: " + string.Join(", ", ids.Select(i => $"`{i}`")) + "."));
+            }
+        }
     }
 
     private static readonly System.Text.RegularExpressions.Regex ImageLine = new(@"^!\[(?<alt>[^\]]*)\]\((?<src>[^)]+)\)$");

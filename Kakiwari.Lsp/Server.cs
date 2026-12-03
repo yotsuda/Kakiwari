@@ -242,7 +242,8 @@ public sealed class Server(JsonRpc rpc)
                     "theme" => Spec.ThemeFields.Select(f => (f.Name, f.Doc)),
                     "slide" when Spec.Kind(headerValue) is { } kind =>
                         Spec.FieldsOf(kind).Select(f => (f.Name, f.Doc))
-                            .Concat(kind.Item is null ? [] : [(kind.Item, kind.ItemDoc ?? "")]),
+                            .Concat(kind.Item is null ? [] : [(kind.Item, kind.ItemDoc ?? "")])
+                            .Concat(kind.Edges ? [("edge", "`edge <name> -> <name> [label]`: an arrow between two nodes.")] : []),
                     _ => [],
                 };
             }
@@ -255,6 +256,7 @@ public sealed class Server(JsonRpc rpc)
                     "fit" => Spec.Fits.Select(f => (f, f == "cover" ? "Fill the space; crop what overflows." : "Show all of the picture.")),
                     "focus" => Spec.Focuses.Select(f => (f, "What to keep when the picture is cropped.")),
                     "side" => new[] { ("left", "The picture on the left."), ("right", "The picture on the right.") },
+                    "direction" => new[] { ("right", "Arrows run left to right."), ("down", "Arrows run top to bottom.") },
                     "tone" => Spec.Tones.Select(t => (t, "A tone.")),
                     _ => [],
                 };

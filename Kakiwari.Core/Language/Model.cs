@@ -34,7 +34,13 @@ public sealed record Item(string Keyword, Para Head, IReadOnlyList<Para> Body, T
 {
     /// <summary>The nodes under this one, in a <c>tree</c>.</summary>
     public IReadOnlyList<Item> Children { get; init; } = [];
+
+    /// <summary>The name a <c>flow</c> node is referred to by in <c>edge</c> lines.</summary>
+    public string? Id { get; init; }
 }
+
+/// <summary><c>edge a -> b label</c>: an arrow from node <see cref="From"/> to node <see cref="To"/>.</summary>
+public sealed record Edge(string From, string To, Para? Label, TextSpan FromSpan, TextSpan ToSpan, TextSpan Span);
 
 public sealed record CodeListing(string Language, IReadOnlyList<string> Lines, IReadOnlyList<TextSpan> LineSpans, TextSpan Span);
 
@@ -60,6 +66,8 @@ public sealed class Slide
     public List<Para> Bullets { get; } = [];
     public List<List<Para>> Rows { get; } = [];
     public CodeListing? Code { get; set; }
+    /// <summary>The arrows of a <c>flow</c>, between the nodes named by their ids.</summary>
+    public List<Edge> Edges { get; } = [];
 
     public TextValue? Field(string name) => Fields.GetValueOrDefault(name);
 

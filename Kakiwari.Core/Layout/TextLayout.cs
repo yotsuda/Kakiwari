@@ -29,6 +29,8 @@ public sealed class TextBlock
     public float Width => Lines.Count == 0 ? 0 : Lines.Max(l => l.Width);
     /// <summary>The last line holds only a word or two and no narrower measure would fix it.</summary>
     public bool Orphan { get; init; }
+    /// <summary>A word (or a Japanese phrase) was wider than the line and had to be broken inside.</summary>
+    public bool Broken { get; init; }
 }
 
 /// <summary>
@@ -62,7 +64,7 @@ public static class TextLayout
 
         if (wrap == Wrap.None) return new TextBlock { Lines = [Line(groups, style, fonts)], Style = style };
 
-        var lines = Greedy(groups, maxWidth, style, fonts);
+        var lines = Greedy(groups, maxWidth, style, fonts, out var broken);
         var orphan = false;
 
         if (wrap == Wrap.Balance && lines.Count > 1)
@@ -71,9 +73,11 @@ public static class TextLayout
             for (var i = 0; i < 14; i++)
             {
                 var mid = (lo + hi) / 2;
-                if (Greedy(groups, mid, style, fonts).Count == lines.Count) hi = mid; else lo = mid;
+                // A narrower measure counts only if it breaks no word that the full measure kept whole.
+                var attempt = Greedy(groups, mid, style, fonts, out var b);
+                if (attempt.Count == lines.Count && (broken || !b)) hi = mid; else lo = mid;
             }
-            lines = Greedy(groups, hi, style, fonts);
+            lines = Greedy(groups, hi, style, fonts, out broken);
         }
 
         if (lines.Count > 1 && IsShort(lines[^1], style))
@@ -81,15 +85,15 @@ public static class TextLayout
             var fixedLines = lines;
             for (var k = 1; k <= 12; k++)
             {
-                var attempt = Greedy(groups, maxWidth * (1 - k * 0.025f), style, fonts);
-                if (attempt.Count != lines.Count) break;
+                var attempt = Greedy(groups, maxWidth * (1 - k * 0.025f), style, fonts, out var b);
+                if (attempt.Count != lines.Count || (b && !broken)) break;
                 if (!IsShort(attempt[^1], style)) { fixedLines = attempt; break; }
             }
             lines = fixedLines;
             orphan = IsShort(lines[^1], style);
         }
 
-        return new TextBlock { Lines = lines, Style = style, Orphan = orphan };
+        return new TextBlock { Lines = lines, Style = style, Orphan = orphan, Broken = broken };
     }
 
     /// <summary>The natural width of a line of text, unwrapped.</summary>
@@ -98,8 +102,9 @@ public static class TextLayout
 
     private static bool IsShort(LaidLine line, TextStyle style) => line.Width < style.Size * 2.6f;
 
-    private static List<LaidLine> Greedy(List<Group> groups, float maxWidth, TextStyle style, FontSet fonts)
+    private static List<LaidLine> Greedy(List<Group> groups, float maxWidth, TextStyle style, FontSet fonts, out bool broken)
     {
+        broken = false;
         var lines = new List<LaidLine>();
         var current = new List<Group>();
         float x = 0;
@@ -118,10 +123,11 @@ public static class TextLayout
                 space = 0;
             }
 
-            if (current.Count == 0 && g.Width > maxWidth && (g.Atoms.Count > 1 || g.Atoms[0].Text.Length > 1))
+            if (current.Count == 0 && g.Width > maxWidth && Pieces(g, style, fonts) is { Count: > 1 } pieces)
             {
-                // Wider than a whole line: break it up, atoms first, then characters.
-                var pieces = g.Atoms.Count > 1 ? SplitKeepingKinsoku(g) : SplitChars(g.Atoms[0], style, fonts);
+                // Wider than a whole line: break it up. Every split makes smaller pieces, so this ends;
+                // a piece that cannot be split any further takes a line of its own even if it is too wide.
+                broken = true;
                 var rest = queue.ToList();
                 queue = new Queue<Group>(pieces.Concat(rest));
                 continue;
@@ -133,6 +139,20 @@ public static class TextLayout
 
         if (current.Count > 0) lines.Add(Line(current, style, fonts));
         return lines;
+    }
+
+    /// <summary>
+    /// A group too wide for its line, broken into smaller groups: by characters keeping kinsoku, then by
+    /// characters ignoring it, then a single word by its letters. One piece back means it cannot be split.
+    /// </summary>
+    private static List<Group> Pieces(Group g, TextStyle style, FontSet fonts)
+    {
+        if (g.Atoms.Count > 1)
+        {
+            var kept = SplitKeepingKinsoku(g);
+            return kept.Count > 1 ? kept : g.Atoms.Select(a => new Group([a], a.Width, null)).ToList();
+        }
+        return SplitChars(g.Atoms[0], style, fonts);
     }
 
     /// <summary>A phrase broken into characters, still never putting 、。」 at a line start or 「（ at a line end.</summary>

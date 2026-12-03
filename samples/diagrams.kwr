@@ -80,3 +80,32 @@ slide funnel
     800 人
   level 継続
     90 人
+
+slide flow
+  point 1 回の編集は、3 つの段を通ってプレビューに届く
+  node edit エディタ
+    1 文字の変更
+  node parse 構文木
+    変わらない所は再利用
+  node layout 組版と検査
+    変わった 1 枚だけ
+  node svg プレビュー
+  node pptx PowerPoint
+  edge edit -> parse
+  edge parse -> layout
+  edge layout -> svg 差分
+  edge layout -> pptx 出力
+
+slide flow
+  point 書き込みは、検査を通ったときだけ起こる
+  direction down
+  node ai AI が proposeDeck を呼ぶ
+  node compile 組んで測る
+  node error 何も書かない
+    行番号と直し方を返す
+  node write 書き込む
+    一覧画像を返す
+  edge ai -> compile
+  edge compile -> error エラーあり
+  edge compile -> write エラーなし
+  edge error -> ai 直して再挑戦

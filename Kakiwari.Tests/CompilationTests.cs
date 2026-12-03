@@ -166,6 +166,19 @@ public class TextLayoutTests
         Assert.All(lines.Skip(1), l => Assert.NotEqual('、', l[0]));
     }
 
+    [Theory]
+    [InlineData("プレビュー", 40f)]
+    [InlineData("直して再挑戦", 30f)]
+    [InlineData("「括弧」。", 20f)]
+    [InlineData("𠮷野家の𠮷", 10f)]
+    public void Text_narrower_than_one_glued_piece_still_ends(string text, float width)
+    {
+        // Balance narrows the measure below a kinsoku-glued piece; splitting must always make progress.
+        var task = Task.Run(() => Lines(text, width, Wrap.Balance, 24));
+        Assert.True(task.Wait(TimeSpan.FromSeconds(5)), "line breaking did not end");
+        Assert.Equal(text, string.Concat(task.Result));
+    }
+
     [Fact]
     public void Latin_breaks_at_spaces_only()
     {

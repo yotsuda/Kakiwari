@@ -10,7 +10,7 @@ namespace Kakiwari.Layout;
 /// the headline always at the top margin, nothing below y 920 but the footer, and when the content does
 /// not fit it is reported, never shrunk.
 /// </summary>
-public sealed class SlideLayouter(Deck deck, FontSet fonts, string? baseDirectory = null)
+public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? baseDirectory = null)
 {
     public const float W = SlideLayout.Width, H = SlideLayout.Height, Margin = 128;
     public const float Right = W - Margin, ContentWidth = W - 2 * Margin;
@@ -30,6 +30,7 @@ public sealed class SlideLayouter(Deck deck, FontSet fonts, string? baseDirector
     private float _bottomLimit;
     private (float Over, TextSpan Span)? _overflow;
     private float _maxRight;
+    private readonly HashSet<int> _brokenReported = [];
 
     private Palette PaletteOf(Slide slide)
     {
@@ -60,6 +61,7 @@ public sealed class SlideLayouter(Deck deck, FontSet fonts, string? baseDirector
         _bottomLimit = slide.Kind.Name == "cover" ? H - Margin : SafeBottom;
         _overflow = null;
         _maxRight = 0;
+        _brokenReported.Clear();
 
         switch (slide.Kind.Name)
         {
@@ -80,6 +82,7 @@ public sealed class SlideLayouter(Deck deck, FontSet fonts, string? baseDirector
             case "timeline": Timeline(); break;
             case "tree": Tree(); break;
             case "cycle": Cycle(); break;
+            case "flow": Flow(); break;
             case "matrix": Matrix(); break;
             case "pyramid": Stack(narrowTop: true); break;
             case "funnel": Stack(narrowTop: false); break;
@@ -1010,6 +1013,11 @@ public sealed class SlideLayouter(Deck deck, FontSet fonts, string? baseDirector
         {
             Region(s, x, top, block.Width, y - top);
             Check(y, s);
+            if (block.Broken && _brokenReported.Add(s.Start))
+            {
+                _out.Diagnostics.Add(Diagnostic.Warning("KW315", "A word is wider than its box and was broken inside it.", s,
+                    "Use a shorter word, give the box more room (fewer items side by side), or break the line yourself."));
+            }
         }
         return y;
     }
