@@ -293,7 +293,9 @@
       let saved = null;
       try { saved = JSON.parse(localStorage.getItem('kakiwari-screens:' + signature()) || 'null'); } catch { }
       const byKey = k => screens.find(s => screenKey(s) === k);
-      const speakerScreen = (saved && byKey(saved.presenter)) || details.currentScreen;
+      // Started by the editor's "Present", the speaker sits at the primary monitor; started by P, where they pressed it.
+      const fromEditor = new URLSearchParams(location.search).has('present');
+      const speakerScreen = (saved && byKey(saved.presenter)) || (fromEditor && screens.find(s => s.isPrimary)) || details.currentScreen;
       let roomScreen = (saved && byKey(saved.audience)) || screens.find(s => s !== speakerScreen && s.width >= s.height) || screens.find(s => s !== speakerScreen);
       if (roomScreen === speakerScreen) roomScreen = screens.find(s => s !== speakerScreen);
       try { await document.documentElement.requestFullscreen({ screen: roomScreen }); }
@@ -355,8 +357,9 @@
   });
 
   if (isPopup) {
-    // The presenter's window: full screen on its own monitor at the speaker's first click or key.
-    hint(T.fullscreen, 0);
+    // The presenter's window: opened full screen where the browser allows it; else full screen on its own
+    // monitor at the speaker's first click or key.
+    setTimeout(() => { if (!document.fullscreenElement) hint(T.fullscreen, 0); }, 600);
     const goFull = () => {
       if (document.fullscreenElement) return;
       document.documentElement.requestFullscreen().then(() => { hintBox.classList.remove('show'); report(); }).catch(() => { });

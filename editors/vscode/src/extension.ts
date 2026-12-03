@@ -258,7 +258,9 @@ async function present(context: vscode.ExtensionContext): Promise<void> {
     const slides = latest.get(uri)?.slides ?? [];
     const at = Math.max(0, slides.findIndex(s => line >= s.startLine && line <= s.endLine));
     if (!presenter) {
-        presenter = new Presenter(target => client!.sendRequest('kakiwari/html', { uri: target }));
+        // The presentation browser's profile: Kakiwari's own, kept with the extension's other data.
+        const profile = path.join(context.globalStorageUri.fsPath, 'presentation-browser');
+        presenter = new Presenter(target => client!.sendRequest('kakiwari/html', { uri: target }), profile);
         context.subscriptions.push(presenter);
     }
     await presenter.present(uri, at);

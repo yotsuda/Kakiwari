@@ -299,7 +299,12 @@ AI（私）がスライドを作るときの手順は、次の 5 段になる。
 - 時計は最初に「進む」を押したときに動き出す。最後のスライドから送ると黒い画面（← で戻る）。
   キー: →/Space/PageDown/Enter 次、←/PageUp/Backspace 前、番号+Enter 移動、B 黒、W 白、T 時計を戻す、S 入れ替え、M 移動。
   言葉は `navigator.language` が日本語なら日本語、ほかは英語。
-- VS Code の「Kakiwari: Present」（F5）: 拡張（`present.ts`）が言語サーバーの `kakiwari/html` で HTML を得て 127.0.0.1 の決まったポート
+- ブラウザは窓ごとに人のクリックかキーがないと全画面にさせない（`window.open` の `fullscreen` 指定は Chrome で窓が開かず、Edge では位置も無視された。
+  `--kiosk` でも開いた窓は全画面にならず、画面の選択も効かなかった。2026-12-03 に試した）。そこで VS Code から始めるときは、拡張が
+  Kakiwari 専用のプロフィール（拡張のグローバル保存領域の `presentation-browser`。拡張機能・同期なし）で Edge か Chrome を起動し、
+  開発者ツールの通信路をパイプでつなぐ（`--remote-debugging-pipe`。ポートは開かない。`browser.ts`）。許可を与え、P と、発表者用の窓への
+  最初のキー（文字のキー。Shift のような修飾キーは人の操作と数えられない）を送る。クリックなしで、両方の窓がタイトルなし・タスクバーより前面の全画面になる。
+  VS Code から始めたときの既定は、発表者用を主モニタ、スライドを別の横長の画面。操れないときは、アプリ窓で開いてクリックで始める形に戻る。- VS Code の「Kakiwari: Present」（F5）: 拡張（`present.ts`）が言語サーバーの `kakiwari/html` で HTML を得て 127.0.0.1 の決まったポート
   （48761 から空きを探す）で配信し、Edge か Chrome のアプリ窓（`--app`）で開く。ポートが同じなので許可は覚えられる。
   始めるスライドはカーソルの位置（`@skip` は数えない）。保存すると `/events`（Server-Sent Events）で知らせ、ページは HTML を取り直して
   位置を保ったままスライドを差し替える。

@@ -1,13 +1,13 @@
-import * as fs from 'fs';
 import * as http from 'http';
-import * as path from 'path';
 import { spawn } from 'child_process';
 import * as vscode from 'vscode';
+import { findBrowser, PresentationBrowser } from './browser';
 
 /**
  * "Present": the deck's own HTML player, served from this machine only (127.0.0.1) and opened in Edge or
- * Chrome as an app window. The player does the rest: P (or the first click) puts the slides full screen
- * on another monitor and opens the presenter's view. Saving the deck tells the open pages to reload their
+ * Chrome, in a browser of Kakiwari's own that the extension drives (browser.ts): the slides full screen on
+ * another monitor and the presenter's view full screen here, at once. If the browser cannot be driven, the
+ * page opens as an app window and the speaker starts it with a click. Saving the deck tells the open pages to reload their
  * slides, keeping their place. The same port each time, so the browser remembers the permission to
  * place windows on the monitors.
  */
@@ -18,7 +18,10 @@ export class Presenter implements vscode.Disposable {
     private readonly listeners = new Set<http.ServerResponse>();
     private readonly saved: vscode.Disposable;
 
-    constructor(private readonly html: (uri: string) => Promise<{ html?: string; pages?: number[]; error?: string }>) {
+    private browser: PresentationBrowser | undefined;
+
+    constructor(private readonly html: (uri: string) => Promise<{ html?: string; pages?: number[]; error?: string }>,
+        private readonly profile: string) {
         this.saved = vscode.workspace.onDidSaveTextDocument(doc => {
             if (doc.uri.toString() === this.uri) this.changed();
         });
@@ -37,7 +40,13 @@ export class Presenter implements vscode.Disposable {
         let page = pages.findIndex(i => i >= slideIndex);
         if (page < 0) page = Math.max(0, pages.length - 1);
         await this.listen();
-        const url = `http://127.0.0.1:${this.port}/deck.html?live&present#${page + 1}`;
+        const origin = `http://127.0.0.1:${this.port}`;
+        const url = `${origin}/deck.html?live&present#${page + 1}`;
+        const executable = findBrowser();
+        if (executable) {
+            this.browser ??= new PresentationBrowser(executable, this.profile);
+            if (await this.browser.present(url, origin)) return;
+        }
         if (!openApp(url)) await vscode.env.openExternal(vscode.Uri.parse(url));
     }
 
@@ -94,22 +103,10 @@ export class Presenter implements vscode.Disposable {
 
 /** Opens the page as an app window (no address bar) in Edge or Chrome, if either is installed. */
 function openApp(url: string): boolean {
-    const browser = browsers().find(p => fs.existsSync(p));
+    const browser = findBrowser();
     if (!browser) return false;
     const child = spawn(browser, [`--app=${url}`], { detached: true, stdio: 'ignore' });
     child.on('error', () => void vscode.env.openExternal(vscode.Uri.parse(url)));
     child.unref();
     return true;
-}
-
-/** Where Edge and Chrome are, per system: the ones that can place the slides on another monitor. */
-function browsers(): string[] {
-    if (process.platform === 'win32') {
-        const roots = [process.env['ProgramFiles(x86)'], process.env['ProgramFiles'], process.env['LOCALAPPDATA']].filter((r): r is string => !!r);
-        return roots.flatMap(r => [path.join(r, 'Microsoft', 'Edge', 'Application', 'msedge.exe'), path.join(r, 'Google', 'Chrome', 'Application', 'chrome.exe')]);
-    }
-    if (process.platform === 'darwin') {
-        return ['/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'];
-    }
-    return ['/usr/bin/microsoft-edge', '/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium', '/usr/bin/chromium-browser'];
 }
