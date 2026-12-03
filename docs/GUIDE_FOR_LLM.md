@@ -66,8 +66,9 @@ A point is a claim, not a topic: "Overflow comes from guessing", not "About over
 all points in one grammar. A point fits in two lines (KW311).
 
 A `deck/divider` shows its section's story as a slide of its own. A short talk may leave the
-dividers out: the sections still group the story. `deck/cover` takes `by` and `date`; leave
-`by` out when you do not know who presents rather than invent a name.
+dividers out: the sections still group the story (and become PowerPoint's sections). Do not
+number section titles: Kakiwari numbers them (KW214). `deck/cover` takes `by` and `date`; leave
+either out when you do not know it, rather than invent a name or a day.
 
 ## 3. Pick the kind that makes the point
 
@@ -128,21 +129,24 @@ slide layout/split
 ```
 
 Marks go at the end of a line, `@name` or `@name(note)`, and say what the line means; the kind
-decides how it is drawn. A mark belongs to the line it marks: `@key` goes on the item's own
+decides how it is drawn. A line may end in several marks: `- Q4 6.4 @key @callout(…)`. A mark belongs to the line it marks: `@key` goes on the item's own
 `- label` line, not on the text under it (there it is reported, KW203).
 
 - `@key` on an item, a row or a tag: the one the point is about. A card is filled with the accent,
-  a step's number, a bar, a row, a slice or a level takes the accent and the others go quiet.
+  a step's number, a figure of `list/stats`, a bar, a row, a slice or a level takes the accent and the
+  others go quiet.
   Use one per slide: in a `layout/split`, a key in each panel paints both in the same color, which
   reads as "the same thing" (KW216).
 - `@was(107%)` on a `list/stats` figure: the value before, set small above it (`107% →`), so the
   audience reads the change and not only where it stands.
 - `@callout(what happened)` on a data point of a column, bar, line or waterfall chart: a few words
-  set beside it on the chart. One or two per chart; the rest goes in `note`.
+  set beside it on the chart, on the point where it happened (a change from Q2 on goes on Q2). One or
+  two per chart; the rest goes in `note`.
 - `@at(tr)` on a `relation/matrix` item: its quadrant, `tl`, `tr`, `bl` or `br` (top = high on the
   y-axis, right = high on the x-axis), so you place it by meaning instead of by order.
 - On `relation/compare`, `@key` on a side makes it the favored one; without it the second side is.
   Keep the sides in their natural order (before, then after) and mark the one the point is for.
+  Mark both sides `@key` when neither is better (two names for the same thing): both get the accent.
 - `@muted` on an item, a row or a tag: a side note, drawn quiet (what has ended, what is for reference).
 - `@todo(what is left)` on any line: unfinished. Reported (KW212) until it is removed, so a draft can
   be written and finished later.
@@ -198,7 +202,8 @@ a Latin word its particle (`CSS から`), and a short `**accent**` stays on one 
 
 Diagrams are written as structure, never as positions. In a `hierarchy/tree` the bullets under an
 item are its children; in a `process/timeline` an item is a date with what happened on the first
-line under it. Kakiwari places the boxes, draws the lines and measures every label; a tree too
+line under it, set large; the lines after it are small notes, so the fact that matters goes on the
+first line (and its item gets `@key`). Kakiwari places the boxes, draws the lines and measures every label; a tree too
 wide or too deep to read is reported (KW307). A `process/flow` joins its items in order; for
 branches, name items (`- API server #api`, a one-word label is its own name) and join them with
 `edge api -> db writes`. The boxes are placed in layers along the arrows, an edge that runs back
@@ -229,11 +234,19 @@ over each column). `chart/waterfall` builds a total step by step: each item a pa
 zero, taken away), floating from where the last one ended, then the total (`total <label>`, or
 `total none`); the first item can be the starting amount. Use it for how an amount splits up,
 or how last year's figure became this year's.
-`chart/table` shows the same data as a table; it also takes `| a | b |` rows (the first is the
+Which chart is decided by what the point says about the numbers: a trend over time is a line; a
+comparison of a few values, columns (bars for long labels or a ranking); what a whole is made of,
+a pie (shares) or stacked columns (amounts, over time); **how one figure became another, or how a
+change splits up, a waterfall**. If the point is about a difference ("two thirds of the growth"),
+draw the difference, not the two totals.
+
+`chart/table` shows the same data as a table; an empty top-left cell (`| | DNS | TCP |`) makes
+the first column the rows' headings; it also takes `| a | b |` rows (the first is the
 header), or makes items that are not data into two columns. A value is shown as written (`2.0`
 stays `2.0`). A `chart/pie` always shows each slice's share of the total, as a percentage, whatever
 the values are: for amounts whose total matters, use `chart/waterfall`, which shows the parts and the total.
-`source` is set small under the slide: the source of the data, or how a measure is defined.
+`source` is set small under the slide: the source of the data, how a measure is defined, or a short
+note on figures the chart does not draw. In a waterfall, `@muted` on the starting amount keeps it quiet.
 
 ```kakiwari
 slide chart/column
@@ -275,7 +288,18 @@ puts a picture there, filling its width. On a `picture/photo` slide the point is
 photo and the scrim under it is made just dark enough to read; you do not pick it. A picture
 enlarged enough to blur is reported (KW306) with the size it needs.
 
-Keep a slide to what can be taken in at a glance; detail goes in `note`. KW404 warns when the
+Keep a slide to what can be taken in at a glance; detail goes in `note`. On a built slide, a note
+line may end in `@step(n)`: it is what to say when the parts of step n come in, and the
+presenter's view lights it at that click (lines without a step are always shown):
+
+```kakiwari
+  note Sales grew every quarter.
+    Q1 was the floor. @step(1)
+    Q4: the first large APAC order. @step(4)
+```
+
+Lines you break yourself are kept, but a box may still wrap a long one again: KW317 says so and
+how many characters fit. Emoji and rare symbols are not in the slide fonts (KW318). KW404 warns when the
 text of a slide's items and table rows passes about 260 characters, in any language; the note
 does not count. A note has
 no limit; it goes to PowerPoint's speaker notes and the presenter's view, not into the PDF.
