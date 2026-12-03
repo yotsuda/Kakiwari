@@ -55,6 +55,14 @@ public class HtmlTests
     }
 
     [Fact]
+    public void Without_lang_the_deck_s_own_words_decide_it()
+    {
+        Assert.Contains("<html lang=\"en\">", HtmlWriter.Write(Compilation.Create("slide text/statement\n  point Plain English\n")));
+        Assert.Contains("<html lang=\"ja\">", HtmlWriter.Write(Compilation.Create("slide text/statement\n  point 日本語の主張\n")));
+        Assert.Contains("<html lang=\"en\">", HtmlWriter.Write(Compilation.Create("deck d\n  lang en\n\nslide text/statement\n  point 日本語\n")));
+    }
+
+    [Fact]
     public void The_story_marks_a_skipped_slide()
     {
         var c = Compilation.Create("slide text/statement\n  point A\n\nslide text/statement @skip\n  point B\n");

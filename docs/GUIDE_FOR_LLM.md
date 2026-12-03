@@ -18,8 +18,15 @@ deck Kakiwari: slides an AI can typeset
 ```
 
 `goal` is what every slide is judged against. `time` sets the budget: about one slide a
-minute (KW402 warns past two). `look` is `paper`, `ink` or `field`; `accent #RRGGBB`
-overrides its accent and is checked for contrast.
+minute (KW402 warns past two). It counts every slide presented, the cover and dividers too
+(they take seconds, so a few over is fine); slides marked `@skip` or `@handout` are not
+counted. `look` is `paper`, `ink` or `field`; `accent #RRGGBB` overrides its accent and is
+checked for contrast. `lang` may be left out: it is `ja` when the deck has Japanese in it,
+else `en`.
+
+With no project folder to put it in, give the deck a folder of its own named after it
+(`Documents/Slides/<name>/<name>.kwr`); `kakiwari_proposeDeck` creates the folder, and
+exported files go beside the deck.
 
 If the deck has to wear an organization's look, it comes from a theme, never from the
 slides. `template acme.kwt` in the brief loads a theme file; a `theme` block in the deck
@@ -57,6 +64,10 @@ alone do not make the argument, fix the story now, before writing any content.
 
 A point is a claim, not a topic: "Overflow comes from guessing", not "About overflow". Keep
 all points in one grammar. A point fits in two lines (KW311).
+
+A `deck/divider` shows its section's story as a slide of its own. A short talk may leave the
+dividers out: the sections still group the story. `deck/cover` takes `by` and `date`; leave
+`by` out when you do not know who presents rather than invent a name.
 
 ## 3. Pick the kind that makes the point
 
@@ -117,10 +128,15 @@ slide layout/split
 ```
 
 Marks go at the end of a line, `@name` or `@name(note)`, and say what the line means; the kind
-decides how it is drawn:
+decides how it is drawn. A mark belongs to the line it marks: `@key` goes on the item's own
+`- label` line, not on the text under it (there it is reported, KW203).
 
 - `@key` on an item, a row or a tag: the one the point is about. A card is filled with the accent,
   a step's number, a bar, a row, a slice or a level takes the accent and the others go quiet.
+  Use one per slide: in a `layout/split`, a key in each panel paints both in the same color, which
+  reads as "the same thing".
+- `@was(107%)` on a `list/stats` figure: the value before, set small above it (`107% →`), so the
+  audience reads the change and not only where it stands.
 - `@muted` on an item, a row or a tag: a side note, drawn quiet (what has ended, what is for reference).
 - `@todo(what is left)` on any line: unfinished. Reported (KW212) until it is removed, so a draft can
   be written and finished later.
@@ -128,15 +144,24 @@ decides how it is drawn:
   one (each item, table row or panel). `@build(focus)` shows everything at once and moves the accent
   from part to part. `@step(n)` on a part sets its step (same number: together; `@step(0)`: from the
   start). The slide is laid out once, at its last step, and a PDF shows that.
-  How a part comes in is the kind's: columns grow from their axis, bars, rows and steps appear in
-  reading order, slices open round the pie, cards rise into place; the part marked `@key` comes in
-  more slowly, so the point lands. How it all feels is the deck's motion theme, `motion` in the brief:
+  What a part is depends on the kind: an item (a card, a step, a figure, a bar, a point of a line
+  chart, a slice), a table row, or a whole panel of a `layout/split` (what is inside a panel comes in
+  with it). A chart with several series steps by series: each click brings in a whole series.
+  How a part comes in is the kind's: columns grow from their axis; bars, line points, rows, steps
+  and flows uncover in reading order; slices open round the pie; a funnel fills downwards and a
+  pyramid builds up; venn, radial, matrix, cycle and tree parts fade in; cards, figures and the rest
+  rise into place. The part marked `@key` comes in more slowly, so the point lands.
+  The story lists what each click shows (`steps (reveal): 1 headline · 2 Q1 · 3 Q2 (key)`), and
+  `kakiwari_renderSlides` with `steps` draws every click, to check the order you will tell it in. How it all feels is the deck's motion theme, `motion` in the brief:
   `calm` (the default), `lively` (parts follow one another and settle with a small bounce) or `none`.
   Choose it once; every page then moves alike. In PowerPoint the steps become "on click" animations.
   Build only where the order of telling matters: a conclusion held back, a sequence walked through.
 - `@skip` on the `slide` line: a spare slide, kept in the file but not presented (left out of HTML and
   PDF, a hidden slide in PowerPoint, faint in the sheet). Pages are numbered without it. Use it for
   backup material you may show if asked, instead of deleting it.
+- `@handout` on the `slide` line: for the printed handout only. Not presented (left out of the HTML
+  talk, a hidden slide in PowerPoint) but kept in the PDF, numbered as a page. Use it for supplements
+  the audience reads afterwards; put such slides after the closing slide.
 
 ```kakiwari
 slide list/cards
@@ -148,9 +173,22 @@ slide list/cards
   - Remembers @todo(a concrete example)
 ```
 
-Fields are `keyword value`; a line you break is a break the layout keeps. Inline: `**words**` in
-the accent color (the words the audience should catch; one or two per slide), `` `code` `` in
-monospace. Indent with two spaces. Comments are `// …` lines.
+Fields are `keyword value`; a line you break is a break the layout keeps. To break a `point` (or
+any field), go on with the next line indented under it:
+
+```kakiwari
+  point その一瞬に、
+    **4つの仕事**が順に動いている
+```
+
+Under an item, lines written one under the other are one paragraph, broken where you broke them;
+leave a blank line between them to start a new paragraph. Inline: `**words**` in the accent color
+(the words the audience should catch; one or two per slide), `` `code` `` in monospace. Indent
+with two spaces. Comments are `// …` lines.
+
+Japanese needs no spaces around numbers or Latin words: write `投資を**8億円**増やす`. A space you
+write is kept, and shows, most at headline size. Either way a number keeps its counter (`10 社`),
+a Latin word its particle (`CSS から`), and a short `**accent**` stays on one line.
 
 Diagrams are written as structure, never as positions. In a `hierarchy/tree` the bullets under an
 item are its children; in a `process/timeline` an item is a date with what happened on the first
@@ -177,7 +215,10 @@ Charts read the items as data: `- <label> <value>`, one per point. For several s
 a series and its points are bullets under it. `unit` names the unit; the point marked `@key` is in
 the accent color and the rest are muted, which is usually what the point is about.
 `chart/table` shows the same data as a table; it also takes `| a | b |` rows (the first is the
-header), or makes items that are not data into two columns.
+header), or makes items that are not data into two columns. A value is shown as written (`2.0`
+stays `2.0`). A `chart/pie` always shows each slice's share of the total, as a percentage, whatever
+the values are: for amounts whose total matters, use `chart/bar` and say the total in the point.
+`source` is set small under the slide: the source of the data, or how a measure is defined.
 
 ```kakiwari
 slide chart/column
@@ -189,9 +230,10 @@ slide chart/column
 ```
 
 Code goes in a ``` fence with its language (```csharp, ```python, ```ts, ```powershell,
-```json, ```sql, ```bash, ```kakiwari): `text/code` for one listing, or a fence under an item
-of `list/cards` or `relation/compare` to show before and after. Code does not wrap; a line too
-wide is KW302.
+```json, ```sql, ```bash, ```kakiwari, ```http, ```diff); a fence with no language is shown plain.
+`text/code` for one listing, or a fence under an item of `list/cards` or `relation/compare` to show
+before and after. To show what a change removed and added, one ```diff block says it best: lines
+starting with `-` are tinted red, `+` green. Code does not wrap; a line too wide is KW302.
 
 To put two things on one slide (a diagram and its explanation, a chart beside a table), use
 `layout/split` with two or three `panel <kind>` items: each panel is written exactly as a slide of
@@ -218,8 +260,10 @@ puts a picture there, filling its width. On a `picture/photo` slide the point is
 photo and the scrim under it is made just dark enough to read; you do not pick it. A picture
 enlarged enough to blur is reported (KW306) with the size it needs.
 
-Keep a slide to what can be taken in at a glance; detail goes in `note` (KW404 warns past
-about 260 characters).
+Keep a slide to what can be taken in at a glance; detail goes in `note`. KW404 warns when the
+text of a slide's items and table rows passes about 260 characters, in any language; the note
+does not count. A note has
+no limit; it goes to PowerPoint's speaker notes and the presenter's view, not into the PDF.
 
 ## Changing a deck
 
@@ -228,7 +272,11 @@ With the MCP tools, change a deck by whole slides: `kakiwari_proposeDeck` with `
 slides in a new order at once (`[1, 4, 2, 3]`, every number once). Use `edits` only for a small
 change inside one slide. When a proposal is refused (an error), it is kept: fix it with `edits` or
 `slides`, which then apply to the refused proposal; there is no need to send the whole text again.
-Each error names its slide and quotes its line.
+Every finding names its slide and quotes its line.
+
+A deck with no findings can still look wrong where nothing is measured: look at the sheet
+`kakiwari_proposeDeck` returns, and at a slide or two with `kakiwari_renderSlides`, before you
+hand it on.
 
 ## 5. Check, and fix what it measured
 
@@ -243,6 +291,8 @@ Every finding has a line, a code and a hint. The ones that matter most:
 - **KW311 / KW312**: a headline or a statement is too long to read at a glance.
 - **KW302**: a code line or a source line is too wide.
 - **KW313**: a last line holds only a word or two that the layout could not fix by itself.
+- **KW315**: a word or phrase did not fit on one line of its box and was broken inside a word; the
+  finding quotes it and shows how it was set. In Japanese, break the line yourself between phrases.
 - **KW2xx**: unknown words, a missing `point`, item counts; each hint names what fits.
 
 Fix errors first, then warnings. Infos (KW401, KW403, KW313) are advice.

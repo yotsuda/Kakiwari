@@ -32,6 +32,9 @@ public sealed class Binder
     {
         var binder = new Binder(baseDirectory);
         binder.BindDocument(tree.Root);
+        // No `lang`: the deck's own words say which it is.
+        if (!binder._deck.Brief.ContainsKey("lang"))
+            binder._deck.Lang = tree.Text.Text.Any(c => c is >= '぀' and <= 'ヿ' or >= '一' and <= '鿿') ? "ja" : "en";
         return (binder._deck, binder._diagnostics);
     }
 

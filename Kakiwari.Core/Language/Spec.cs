@@ -129,7 +129,7 @@ public static class Spec
         new("time", "How long the talk is, as `10m`. About one slide a minute; KW402 warns past two."),
         new("look", "The theme: `paper` (warm light), `ink` (dark) or `field` (cool light)."),
         new("accent", "The accent color as `#RRGGBB`, over the look's own. Checked for contrast (KW205)."),
-        new("lang", "The language of the text, as `ja` or `en`. Decides how lines break."),
+        new("lang", "The language of the text, as `ja` or `en`, for the exported HTML (screen readers, search). Left out, it is `ja` if the deck has Japanese in it, else `en`. Line breaking reads Japanese and Latin text alike either way."),
         new("template", "A theme file (`.kwt`), relative to the deck: colors, faces and the frame every page shares. Applied over `look`."),
         new("motion", "How built slides move, the same on every page: `calm` (short and quiet, the default), `lively` (parts follow one another and settle with a small bounce) or `none`. Over the template's."),
     ];

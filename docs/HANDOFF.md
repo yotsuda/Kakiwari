@@ -28,16 +28,19 @@
   P（か最初のクリック）でスライドを別の画面に全画面、発表者用の窓（今と次の絵、ノート、時計と進み具合）を開く。S で入れ替え（窓は動かず役を交換）、
   3 台以上は M。最後のスライドの次は黒い画面。WPF のビューア（Kakiwari.Show）は 2026-12-03 にやめた
 - VS Code 拡張: 色分け、プレビュー（スライドをドラッグで並べ替え、Ctrl+Z で戻せる）。開発時はサーバーを一時フォルダへ複製して起動する（ビルドがロックされない）
-- MCP サーバー（kakiwari-mcp）: readGuide / readDeck / proposeDeck / renderSlides / export（pptx・html・pdf）
+- MCP サーバー（kakiwari-mcp）: readGuide / readDeck / proposeDeck / renderSlides（`steps` で @build の段ごと）/ export（pptx・html・pdf）
 - 書体の同梱（fonts/、OFL）、コードの色分け、1 ファイルの HTML 書き出し
 - slide 行の CodeLens: 発表でのページ（`p. 3 / 12`、スライドに印刷される番号）。`@skip` は「skipped · not presented」
 - 画面の言葉は英語が元で、表示言語が日本語なら日本語（VS Code 拡張・CodeLens・HTML の再生。DESIGN 7）
 - 動きのテーマ: `deck` の `motion calm | lively | none`。部分の出方は型が決める（棒は軸から伸び、扇は開き、カードは浮き上がる）。HTML の再生と PPTX で動く（DESIGN 5.3）
-- テスト 272 件
-- 印（`@key`, `@muted`, `@todo(…)`, `@build`, `@build(focus)`, `@step(n)`, `@skip`）: 行の終わりに意味を書く（DESIGN 5.3i）。
+- テスト 286 件
+- 印（`@key`, `@muted`, `@todo(…)`, `@build`, `@build(focus)`, `@step(n)`, `@skip`, `@handout`, `@was(…)`）: 行の終わりに意味を書く（DESIGN 5.3i）。
   動きは HTML の再生で → で進み、PPTX ではクリックで表示するアニメーションになる。`@skip` は発表しない予備のスライド（PPTX では非表示スライド）。
   プレビューには、段の番号（部分を点線で囲んで何回目のクリックで出るか）と `@todo` のメモを重ねる（見出しの「段・メモ」で消せる。スライドには描かれない）
 - サンプル: `samples/kakiwari.kwr`、`samples/acme/`（テンプレート）、`samples/images/`、`samples/diagrams.kwr`、`samples/charts.kwr`
+- 試用（docs/trials）: 新しい会話の AI が、ガイドと MCP だけで 3 本のデッキを書き、つまずいた所を記録した（2026-12-03）。
+  直したことは DESIGN 5.3j。残り: グラフ上の注釈、2 者のやりとりの図（シーケンス図）、積み上げ棒・滝グラフ、
+  matrix の位置を名前で書く、compare の「推す側」と前後の向きを分ける、1 枚に `@key` が 2 つのときの色分け（ユーザー未決定）
 
 ## 2. コマンド
 
