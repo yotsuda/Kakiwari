@@ -1027,7 +1027,8 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
         var items = Shown(_slide.Items);
         if (items.Count == 0) return;
         const float gap = 16, pad = 36;
-        var axisStyle = Small with { Bold = true };
+        // The axes say how to read the four quadrants: as large as body text, not a footnote.
+        var axisStyle = Body with { Bold = true, Leading = 1.3f };
         var y = top;
         if (_slide.Field("y-axis") is { } yAxis)
         {
