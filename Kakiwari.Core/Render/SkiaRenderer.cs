@@ -49,6 +49,37 @@ public static class SkiaRenderer
                     paint.Color = Color(p.Fill);
                     using (var polygon = Polygon(p.Points)) canvas.DrawPath(polygon, paint);
                     break;
+                case ShapeElement s:
+                {
+                    var (pts, heads) = s.WithArrows();
+                    var alpha = (byte)Math.Round(s.Opacity * 255);
+                    using var path = new SKPath();
+                    path.MoveTo(pts[0].X, pts[0].Y);
+                    foreach (var q in pts.Skip(1)) path.LineTo(q.X, q.Y);
+                    if (s.Closed) path.Close();
+                    if (s.Fill is { } fill)
+                    {
+                        paint.Style = SKPaintStyle.Fill;
+                        paint.Color = Color(fill).WithAlpha(alpha);
+                        canvas.DrawPath(path, paint);
+                    }
+                    if (s.Stroke is { } stroke && s.StrokeWidth > 0)
+                    {
+                        paint.Style = SKPaintStyle.Stroke;
+                        paint.StrokeWidth = s.StrokeWidth;
+                        paint.StrokeJoin = SKStrokeJoin.Round;
+                        paint.Color = Color(stroke).WithAlpha(alpha);
+                        using var dash = s.Dashed ? SKPathEffect.CreateDash([s.StrokeWidth * 3, s.StrokeWidth * 2], 0) : null;
+                        paint.PathEffect = dash;
+                        canvas.DrawPath(path, paint);
+                        paint.PathEffect = null;
+                        paint.Style = SKPaintStyle.Fill;
+                        foreach (var head in heads)
+                            using (var h = Polygon(head)) canvas.DrawPath(h, paint);
+                    }
+                    paint.Style = SKPaintStyle.Fill;
+                    break;
+                }
                 case EllipseElement c:
                     paint.Style = SKPaintStyle.Fill;
                     paint.Color = Color(c.Fill).WithAlpha((byte)Math.Round(c.Alpha * 255));

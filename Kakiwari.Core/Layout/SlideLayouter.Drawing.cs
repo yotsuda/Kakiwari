@@ -1,0 +1,588 @@
+using System.Globalization;
+using System.Text.RegularExpressions;
+using System.Xml;
+using System.Xml.Linq;
+using Kakiwari.Language;
+using Kakiwari.Syntax;
+
+namespace Kakiwari.Layout;
+
+/// <summary>
+/// <c>picture/drawing</c>: what no kind draws (light through the air, a machine's parts), written as SVG in
+/// a <c>```svg</c> fence. Kakiwari does not paste it as a picture: it reads the shapes and the words, fits the
+/// drawing under the headline, sets the words in the deck's faces and measures them, names colors from the
+/// palette, and writes every shape as a shape PowerPoint can edit. Then it checks what a drawing by hand
+/// gets wrong: a label that leaves the drawing, labels on top of each other, words too small to read from
+/// the back, words that do not stand out from what they sit on.
+/// </summary>
+public sealed partial class SlideLayouter
+{
+    /// <summary>Below this a label is hard to read from the back of a room (body text is 32).</summary>
+    private const float SmallestLabel = 20;
+
+    private sealed record Paint(string? Fill, string? Stroke, float StrokeWidth, float Opacity, bool Dashed,
+        bool ArrowStart, bool ArrowEnd, float FontSize, bool Bold, string Anchor, string Baseline);
+
+    private readonly record struct Affine(float A, float B, float C, float D, float E, float F)
+    {
+        public static Affine Identity => new(1, 0, 0, 1, 0, 0);
+        public (float X, float Y) Apply(float x, float y) => (A * x + C * y + E, B * x + D * y + F);
+        public Affine Then(Affine m) => new(          // this first, then m
+            m.A * A + m.C * B, m.B * A + m.D * B,
+            m.A * C + m.C * D, m.B * C + m.D * D,
+            m.A * E + m.C * F + m.E, m.B * E + m.D * F + m.F);
+        public float Scale => MathF.Sqrt(MathF.Abs(A * D - B * C));
+    }
+
+    private sealed class DrawingState
+    {
+        public required CodeListing Code;
+        public required (float X, float Y, float W, float H) Frame;
+        public readonly List<(float X, float Y, float W, float H, TextSpan Span, Rgb Ink, float Size)> Labels = [];
+        public readonly List<(ShapeElement Shape, int Index)> Filled = [];
+        public readonly List<ShapeElement> Stroked = [];
+        public readonly HashSet<string> Reported = [];
+    }
+
+    private void Drawing()
+    {
+        var top = Headline();
+        if (_slide.Code is not { } code) return;
+        if (ParseSvg(code, _out.Diagnostics) is not { } svg) return;
+
+        var caption = Typeset(_slide.Field("caption"), Small, AreaWidth, Wrap.Balance);
+        var captionH = caption.Count > 0 ? 20 + Sum(caption) : 0;
+        var (vx, vy, vw, vh) = ViewBox(svg);
+        var room = (W: AreaWidth, H: AreaBottom - top - captionH);
+        var scale = MathF.Min(room.W / vw, room.H / vh);
+        var (w, h) = (vw * scale, vh * scale);
+        var x0 = AreaLeft + (room.W - w) / 2;
+        var y0 = top + (room.H - h) / 2;
+        var state = new DrawingState { Code = code, Frame = (x0, y0, w, h) };
+        var matrix = new Affine(scale, 0, 0, scale, x0 - vx * scale, y0 - vy * scale);
+        var paint = new Paint(null, null, 1, 1, false, false, false, 16, false, "start", "auto") { };
+
+        // The top-level groups are the parts of a build, in the order written (or `data-step`).
+        foreach (var child in svg.Elements())
+        {
+            if (child.Name.LocalName == "g")
+                using (Part(SpanOf(child, code))) DrawSvg(child, matrix, paint, state);
+            else
+                DrawSvg(child, matrix, paint, state);
+        }
+        CheckLabels(state, scale);
+        Region(code.Span, x0, y0, w, h);
+        if (caption.Count > 0) Draw(caption, AreaLeft, y0 + h + 20, _p.Muted, _slide.Field("caption")!.Span);
+    }
+
+    /// <summary>The fence read as SVG, or the reason it cannot be, at its line.</summary>
+    private static XElement? ParseSvg(CodeListing code, List<Diagnostic> diagnostics)
+    {
+        if (code.Language != "svg")
+        {
+            diagnostics.Add(Diagnostic.Warning("KW204", "A drawing is written as SVG in a ```svg fence; this one is not drawn.", code.Span,
+                "Open the fence with ```svg and put one <svg viewBox=\"0 0 800 450\"> … </svg> in it."));
+            return null;
+        }
+        try
+        {
+            var root = XElement.Parse(string.Join("\n", code.Lines), LoadOptions.SetLineInfo);
+            if (root.Name.LocalName == "svg") return root;
+            diagnostics.Add(Diagnostic.Error("KW202", $"The drawing's outer element is <{root.Name.LocalName}>; it should be <svg>.", code.LineSpans[0]));
+        }
+        catch (XmlException e)
+        {
+            var line = Math.Clamp(e.LineNumber - 1, 0, code.LineSpans.Count - 1);
+            diagnostics.Add(Diagnostic.Error("KW202", $"The drawing is not well-formed SVG: {e.Message}", code.LineSpans.Count > 0 ? code.LineSpans[line] : code.Span,
+                "Every tag closed (<line … />), attribute values in quotes, & written &amp;."));
+        }
+        return null;
+    }
+
+    /// <summary>The source lines an element covers: from its tag to the last line of what is inside it.</summary>
+    private static TextSpan SpanOf(XElement e, CodeListing code)
+    {
+        static int Line(XObject o) => ((IXmlLineInfo)o).HasLineInfo() ? ((IXmlLineInfo)o).LineNumber : 1;
+        var first = Math.Clamp(Line(e) - 1, 0, code.LineSpans.Count - 1);
+        var last = Math.Clamp(e.DescendantNodes().Select(Line).Append(Line(e)).Max() - 1, first, code.LineSpans.Count - 1);
+        if (e.DescendantNodes().Any() && last + 1 < code.LineSpans.Count && code.Lines[last + 1].Trim().StartsWith("</", StringComparison.Ordinal)) last++;
+        return code.LineSpans.Count == 0 ? code.Span : TextSpan.FromBounds(code.LineSpans[first].Start, code.LineSpans[last].End);
+    }
+
+    private static (float X, float Y, float W, float H) ViewBox(XElement svg)
+    {
+        var box = Numbers(svg.Attribute("viewBox")?.Value);
+        if (box.Count == 4 && box[2] > 0 && box[3] > 0) return (box[0], box[1], box[2], box[3]);
+        var w = Length(svg.Attribute("width")?.Value) ?? 800;
+        var h = Length(svg.Attribute("height")?.Value) ?? 450;
+        return (0, 0, w, h);
+    }
+
+    /// <summary>The steps of a built drawing: its top-level groups, by <c>data-step</c> or in the order written.</summary>
+    private static List<(TextSpan Span, int Step, bool Key, string Label)> DrawingUnits(Slide slide)
+    {
+        if (slide.Code is not { } code || ParseSvg(code, []) is not { } svg) return [];
+        return svg.Elements().Where(e => e.Name.LocalName == "g").Select((g, i) =>
+        {
+            var step = int.TryParse(g.Attribute("data-step")?.Value, out var n) && n >= 0 ? n : i + 1;
+            var label = g.Attribute("id")?.Value ?? g.Descendants().FirstOrDefault(d => d.Name.LocalName == "text")?.Value.Trim() ?? $"group {i + 1}";
+            return (SpanOf(g, code), step, false, label);
+        }).ToList();
+    }
+
+    private void DrawSvg(XElement e, Affine m, Paint inherited, DrawingState state)
+    {
+        var name = e.Name.LocalName;
+        if (name is "defs" or "title" or "desc" or "metadata" or "style" or "marker" or "clipPath" or "mask" or "linearGradient" or "radialGradient" or "symbol") return;
+        var span = SpanOf(e, state.Code);
+        var paint = PaintOf(e, inherited);
+        if (e.Attribute("transform")?.Value is { } t) m = Transform(t, span).Then(m);
+        var scale = m.Scale;
+
+        switch (name)
+        {
+            case "g" or "a" or "svg":
+                foreach (var child in e.Elements()) DrawSvg(child, m, paint, state);
+                return;
+
+            case "rect":
+            {
+                float x = N(e, "x"), y = N(e, "y"), w = N(e, "width"), h = N(e, "height");
+                var rx = Length(e.Attribute("rx")?.Value) ?? Length(e.Attribute("ry")?.Value) ?? 0;
+                rx = MathF.Min(rx, MathF.Min(w, h) / 2);
+                var pts = new List<(float, float)>();
+                if (rx <= 0) pts.AddRange([(x, y), (x + w, y), (x + w, y + h), (x, y + h)]);
+                else
+                {
+                    Arc(pts, x + w - rx, y + rx, rx, rx, -90, 0);
+                    Arc(pts, x + w - rx, y + h - rx, rx, rx, 0, 90);
+                    Arc(pts, x + rx, y + h - rx, rx, rx, 90, 180);
+                    Arc(pts, x + rx, y + rx, rx, rx, 180, 270);
+                }
+                Shape(pts, true, m, paint, span, state, defaultFill: true);
+                return;
+            }
+
+            case "circle" or "ellipse":
+            {
+                float cx = N(e, "cx"), cy = N(e, "cy");
+                var (rx, ry) = name == "circle" ? (N(e, "r"), N(e, "r")) : (N(e, "rx"), N(e, "ry"));
+                var pts = new List<(float, float)>();
+                Arc(pts, cx, cy, rx, ry, 0, 360, 72);
+                pts.RemoveAt(pts.Count - 1);
+                Shape(pts, true, m, paint, span, state, defaultFill: true);
+                return;
+            }
+
+            case "line":
+                Shape([(N(e, "x1"), N(e, "y1")), (N(e, "x2"), N(e, "y2"))], false, m, paint with { Stroke = paint.Stroke ?? "fg" }, span, state, defaultFill: false);
+                return;
+
+            case "polyline" or "polygon":
+            {
+                var v = Numbers(e.Attribute("points")?.Value);
+                var pts = Enumerable.Range(0, v.Count / 2).Select(i => (v[2 * i], v[2 * i + 1])).ToList();
+                if (pts.Count >= 2)
+                    Shape(pts, name == "polygon", m, name == "polyline" ? paint with { Stroke = paint.Stroke ?? "fg" } : paint, span, state, defaultFill: name == "polygon");
+                return;
+            }
+
+            case "path":
+                foreach (var (pts, closed) in PathPoints(e.Attribute("d")?.Value ?? "", span))
+                    if (pts.Count >= 2) Shape(pts, closed, m, paint, span, state, defaultFill: true);
+                return;
+
+            case "text":
+                DrawSvgText(e, m, paint, span, state);
+                return;
+
+            default:
+                if (state.Reported.Add(name))
+                    _out.Diagnostics.Add(Diagnostic.Info("KW324", $"<{name}> is not drawn: a drawing is made of rect, circle, ellipse, line, polyline, polygon, path, text and g.", span,
+                        name == "image" ? "Put a picture on a `picture/image` or `picture/figure` slide." : null));
+                return;
+        }
+    }
+
+    private void Shape(List<(float X, float Y)> local, bool closed, Affine m, Paint paint, TextSpan span, DrawingState state, bool defaultFill)
+    {
+        var fill = paint.Fill is "none" ? null : SvgColor(paint.Fill ?? (defaultFill ? "fg" : "none"), span, state);
+        var stroke = paint.Stroke is null or "none" ? null : SvgColor(paint.Stroke, span, state);
+        if (fill is null && stroke is null) return;
+        var points = local.Select(p => m.Apply(p.X, p.Y)).ToList();
+        var shape = new ShapeElement(points, closed, fill, stroke, paint.StrokeWidth * m.Scale)
+        {
+            Opacity = paint.Opacity, Dashed = paint.Dashed, ArrowStart = paint.ArrowStart, ArrowEnd = paint.ArrowEnd,
+        };
+        if (fill is not null && closed) state.Filled.Add((shape, _out.Elements.Count));
+        if (stroke is not null) state.Stroked.Add(shape);
+        _out.Elements.Add(shape);
+    }
+
+    private void DrawSvgText(XElement e, Affine m, Paint paint, TextSpan span, DrawingState state)
+    {
+        // Each <tspan> with its own x, y or dy is a line of its own; otherwise the text is one line.
+        var lines = new List<(string Text, float X, float Y, Paint Paint)>();
+        float x = N(e, "x"), y = N(e, "y");
+        var own = e.Nodes().OfType<XText>().Select(t => t.Value).Aggregate("", (a, b) => a + b).Trim();
+        if (own.Length > 0 || !e.Elements().Any()) lines.Add((Collapse(e.Value), x, y, paint));
+        if (own.Length == 0)
+            foreach (var span2 in e.Elements().Where(c => c.Name.LocalName == "tspan"))
+            {
+                x = Length(span2.Attribute("x")?.Value) ?? x;
+                y = Length(span2.Attribute("y")?.Value) ?? y + (Length(span2.Attribute("dy")?.Value) ?? 0);
+                lines.Add((Collapse(span2.Value), x, y, PaintOf(span2, paint)));
+            }
+
+        foreach (var (text, lx, ly, p) in lines.Where(l => l.Text.Length > 0))
+        {
+            var size = p.FontSize * m.Scale;
+            var style = new TextStyle(size, Bold: p.Bold, Leading: 1.2f);
+            var para = Binder.ParsePara(text, span);
+            var block = TextLayout.Typeset(para, style, float.MaxValue, Wrap.None, fonts);
+            var (sx, sy) = m.Apply(lx, ly);
+            sy += p.Baseline switch { "middle" or "central" => size * 0.35f, "hanging" or "text-before-edge" => size * 0.8f, _ => 0 };
+            var left = p.Anchor switch { "middle" => sx - block.Width / 2, "end" => sx - block.Width, _ => sx };
+            var lineTop = sy - Baseline(0, style);
+            var ink = SvgColor(p.Fill is null or "none" ? "fg" : p.Fill, span, state) ?? _p.Fg;
+            Draw(block, left, lineTop, ink, span);
+            state.Labels.Add((left, sy - size * 0.88f, block.Width, size * 1.1f, span, ink, size));
+        }
+    }
+
+    private static string Collapse(string s) => Regex.Replace(s, @"\s+", " ").Trim();
+
+    /// <summary>The checks a hand-made drawing needs: words off the drawing, on each other, too small, or lost on what they sit on.</summary>
+    private void CheckLabels(DrawingState state, float scale)
+    {
+        var (fx, fy, fw, fh) = state.Frame;
+        var labels = state.Labels;
+        for (var i = 0; i < labels.Count; i++)
+        {
+            var l = labels[i];
+            var over = MathF.Max(MathF.Max(fx - l.X, l.X + l.W - (fx + fw)), MathF.Max(fy - l.Y, l.Y + l.H - (fy + fh)));
+            if (over > 2)
+                _out.Diagnostics.Add(Diagnostic.Warning("KW320", $"This label runs {MathF.Ceiling(over / scale):0} units past the drawing's edge (its viewBox) and is cut off in the slide's space.", l.Span,
+                    "Move it inside, shorten it, or widen the viewBox."));
+            if (l.Size < SmallestLabel - 0.5f)
+                _out.Diagnostics.Add(Diagnostic.Warning("KW322", $"This label is set at {l.Size:0} px on the slide; below {SmallestLabel:0} it is hard to read from the back (body text is 32).", l.Span,
+                    $"Make it font-size=\"{MathF.Ceiling(SmallestLabel / scale)}\" or more in the drawing's units, or give the drawing a smaller viewBox."));
+            for (var j = 0; j < i; j++)
+            {
+                var o = labels[j];
+                var ox = MathF.Min(l.X + l.W, o.X + o.W) - MathF.Max(l.X, o.X);
+                var oy = MathF.Min(l.Y + l.H, o.Y + o.H) - MathF.Max(l.Y, o.Y);
+                if (ox > 2 && oy > 2)
+                {
+                    _out.Diagnostics.Add(Diagnostic.Warning("KW321", "This label overlaps another one.", l.Span,
+                        $"Move one of them about {MathF.Ceiling(MathF.Min(ox, oy) / scale):0} units apart."));
+                    break;
+                }
+            }
+            // A line through the words (an arrow drawn across its own label).
+            var (bx, by, bw, bh) = (l.X + 3, l.Y + 3, l.W - 6, l.H - 6);
+            if (bw > 0 && bh > 0 && state.Stroked.FirstOrDefault(s => Crosses(s, bx, by, bw, bh)) is { } crossing)
+                _out.Diagnostics.Add(Diagnostic.Warning("KW321", "A line runs through this label.", l.Span,
+                    "Move the label off the line (above it, or beside its end), or route the line around it."));
+            // What the label sits on: the last filled shape under its middle, else the slide.
+            var (cx, cy) = (l.X + l.W / 2, l.Y + l.H / 2);
+            var under = state.Filled.LastOrDefault(f => Inside(f.Shape.Points, cx, cy)).Shape;
+            var ground = under is { Fill: { } g } ? (under.Opacity < 1 ? g.Mix(_p.Bg, 1 - under.Opacity) : g) : _p.Bg;
+            var ratio = Rgb.Contrast(l.Ink, ground);
+            if (ratio < 3)
+                _out.Diagnostics.Add(Diagnostic.Warning("KW323", $"This label reads poorly: {l.Ink} on {ground} is {ratio:0.0}:1 (3:1 at least).", l.Span,
+                    Rgb.Contrast(_p.Fg, ground) >= Rgb.Contrast(_p.Bg, ground) ? "Write it in fill=\"fg\", or lighten what it sits on." : "Write it in fill=\"bg\", or darken what it sits on."));
+        }
+    }
+
+    /// <summary>Whether a stroked outline crosses the box: a segment with an end in it, or cutting one of its sides.</summary>
+    private static bool Crosses(ShapeElement s, float x, float y, float w, float h)
+    {
+        var pts = s.Points;
+        var count = s.Closed ? pts.Count : pts.Count - 1;
+        for (var i = 0; i < count; i++)
+        {
+            var (a, b) = (pts[i], pts[(i + 1) % pts.Count]);
+            if (SegmentHitsBox(a.X, a.Y, b.X, b.Y, x, y, w, h)) return true;
+        }
+        return false;
+    }
+
+    /// <summary>Liang–Barsky: whether the segment has any part inside the box.</summary>
+    private static bool SegmentHitsBox(float x1, float y1, float x2, float y2, float x, float y, float w, float h)
+    {
+        float t0 = 0, t1 = 1, dx = x2 - x1, dy = y2 - y1;
+        foreach (var (p, q) in new[] { (-dx, x1 - x), (dx, x + w - x1), (-dy, y1 - y), (dy, y + h - y1) })
+        {
+            if (p == 0) { if (q < 0) return false; continue; }
+            var r = q / p;
+            if (p < 0) { if (r > t1) return false; if (r > t0) t0 = r; }
+            else { if (r < t0) return false; if (r < t1) t1 = r; }
+        }
+        return true;
+    }
+
+    private static bool Inside(IReadOnlyList<(float X, float Y)> poly, float x, float y)
+    {
+        var inside = false;
+        for (int i = 0, j = poly.Count - 1; i < poly.Count; j = i++)
+            if ((poly[i].Y > y) != (poly[j].Y > y) && x < (poly[j].X - poly[i].X) * (y - poly[i].Y) / (poly[j].Y - poly[i].Y) + poly[i].X)
+                inside = !inside;
+        return inside;
+    }
+
+    // ---- reading SVG ----------------------------------------------------------------------------
+
+    private Paint PaintOf(XElement e, Paint p)
+    {
+        var props = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var a in e.Attributes()) props[a.Name.LocalName] = a.Value.Trim();
+        if (props.TryGetValue("style", out var style))
+            foreach (var decl in style.Split(';', StringSplitOptions.RemoveEmptyEntries))
+                if (decl.Split(':', 2) is [var k, var v]) props[k.Trim()] = v.Trim();
+        string? Get(string k) => props.TryGetValue(k, out var v) && v.Length > 0 && v != "inherit" ? v : null;
+
+        var opacity = p.Opacity;
+        foreach (var k in new[] { "opacity", "fill-opacity", "stroke-opacity" })
+            if (Get(k) is { } o && float.TryParse(o, NumberStyles.Float, CultureInfo.InvariantCulture, out var f)) opacity *= Math.Clamp(f, 0, 1);
+        var weight = Get("font-weight");
+        return p with
+        {
+            Fill = Get("fill") ?? p.Fill,
+            Stroke = Get("stroke") ?? p.Stroke,
+            StrokeWidth = Length(Get("stroke-width")) ?? p.StrokeWidth,
+            Opacity = opacity,
+            Dashed = Get("stroke-dasharray") is { } dash ? dash != "none" : p.Dashed,
+            ArrowStart = Get("marker-start") is { } ms ? ms != "none" : p.ArrowStart,
+            ArrowEnd = Get("marker-end") is { } me ? me != "none" : p.ArrowEnd,
+            FontSize = Length(Get("font-size")) ?? p.FontSize,
+            Bold = weight is null ? p.Bold : weight is "bold" or "bolder" || (int.TryParse(weight, out var wv) && wv >= 600),
+            Anchor = Get("text-anchor") ?? p.Anchor,
+            Baseline = Get("dominant-baseline") ?? Get("alignment-baseline") ?? p.Baseline,
+        };
+    }
+
+    /// <summary>
+    /// A color as a drawing writes it: a palette color (<c>blue</c>), a theme role (<c>fg</c>, <c>accent</c>),
+    /// <c>#RRGGBB</c> or <c>#RGB</c>, <c>rgb(r, g, b)</c>, <c>black</c>, <c>white</c> or <c>currentColor</c>.
+    /// </summary>
+    private Rgb? SvgColor(string value, TextSpan span, DrawingState state)
+    {
+        var v = value.Trim();
+        if (v is "none" or "transparent") return null;
+        if (v is "currentColor") return _p.Fg;
+        if (v is "black") return new Rgb(0, 0, 0);
+        if (v is "white") return new Rgb(255, 255, 255);
+        if (v.Length == 4 && v[0] == '#' && Rgb.TryParse($"#{v[1]}{v[1]}{v[2]}{v[2]}{v[3]}{v[3]}", out var shortHex)) return shortHex;
+        if (Regex.Match(v, @"^rgb\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*\)$") is { Success: true } rgb)
+            return new Rgb((byte)Math.Min(255, int.Parse(rgb.Groups[1].Value)), (byte)Math.Min(255, int.Parse(rgb.Groups[2].Value)), (byte)Math.Min(255, int.Parse(rgb.Groups[3].Value)));
+        if (_p.Named(v) is { } named) return named;
+        if (state.Reported.Add("color " + v))
+            _out.Diagnostics.Add(Diagnostic.Warning("KW325", $"`{v}` is not a color Kakiwari knows; it is drawn in the text color.", span,
+                "A palette color (" + string.Join(", ", Hues.ColorNames) + "), a theme role (fg, muted, accent, bg, bg2, line), #RRGGBB, black or white."));
+        return _p.Fg;
+    }
+
+    private Affine Transform(string text, TextSpan span)
+    {
+        var m = Affine.Identity;
+        foreach (Match t in Regex.Matches(text, @"(\w+)\s*\(([^)]*)\)"))
+        {
+            var a = Numbers(t.Groups[2].Value);
+            float A(int i, float d = 0) => i < a.Count ? a[i] : d;
+            var step = t.Groups[1].Value switch
+            {
+                "translate" => new Affine(1, 0, 0, 1, A(0), A(1)),
+                "scale" => new Affine(A(0, 1), 0, 0, A(1, A(0, 1)), 0, 0),
+                "rotate" => Rotate(A(0), A(1), A(2)),
+                "matrix" when a.Count == 6 => new Affine(a[0], a[1], a[2], a[3], a[4], a[5]),
+                _ => Affine.Identity,
+            };
+            m = step.Then(m);   // the rightmost transform applies first
+        }
+        return m;
+
+        static Affine Rotate(float deg, float cx, float cy)
+        {
+            var r = deg * MathF.PI / 180;
+            var (c, s) = (MathF.Cos(r), MathF.Sin(r));
+            return new Affine(1, 0, 0, 1, -cx, -cy).Then(new Affine(c, s, -s, c, 0, 0)).Then(new Affine(1, 0, 0, 1, cx, cy));
+        }
+    }
+
+    private static float N(XElement e, string name) => Length(e.Attribute(name)?.Value) ?? 0;
+
+    private static float? Length(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return null;
+        var m = Regex.Match(text.Trim(), @"^[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?");
+        return m.Success && float.TryParse(m.Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var v) ? v : null;
+    }
+
+    private static List<float> Numbers(string? text) => text is null ? [] :
+        Regex.Matches(text, @"[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?").Select(m => float.Parse(m.Value, NumberStyles.Float, CultureInfo.InvariantCulture)).ToList();
+
+    /// <summary>Points along an elliptical arc from <paramref name="from"/> to <paramref name="to"/> degrees.</summary>
+    private static void Arc(List<(float, float)> pts, float cx, float cy, float rx, float ry, float from, float to, int segments = 8)
+    {
+        for (var i = 0; i <= segments; i++)
+        {
+            var a = (from + (to - from) * i / segments) * MathF.PI / 180;
+            pts.Add((cx + rx * MathF.Cos(a), cy + ry * MathF.Sin(a)));
+        }
+    }
+
+    /// <summary>A path's subpaths as points: lines kept, curves and arcs flattened.</summary>
+    private static List<(List<(float X, float Y)> Points, bool Closed)> PathPoints(string d, TextSpan span)
+    {
+        var result = new List<(List<(float, float)>, bool)>();
+        var tokens = Regex.Matches(d, @"[MmLlHhVvCcSsQqTtAaZz]|[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?").Select(m => m.Value).ToList();
+        var current = new List<(float X, float Y)>();
+        float x = 0, y = 0, sx = 0, sy = 0;
+        (float X, float Y)? lastControl = null;
+        var cmd = 'M';
+        var i = 0;
+        float Next() => i < tokens.Count && !char.IsLetter(tokens[i][0]) ? float.Parse(tokens[i++], NumberStyles.Float, CultureInfo.InvariantCulture) : float.NaN;
+        bool HasNumber() => i < tokens.Count && !char.IsLetter(tokens[i][0]);
+        void Flush(bool closed)
+        {
+            if (current.Count >= 2) result.Add((current, closed));
+            current = [];
+        }
+        void Curve((float X, float Y) p0, (float X, float Y) c1, (float X, float Y) c2, (float X, float Y) p3)
+        {
+            for (var k = 1; k <= 32; k++)
+            {
+                var t = k / 32f;
+                var u = 1 - t;
+                current.Add((u * u * u * p0.X + 3 * u * u * t * c1.X + 3 * u * t * t * c2.X + t * t * t * p3.X,
+                             u * u * u * p0.Y + 3 * u * u * t * c1.Y + 3 * u * t * t * c2.Y + t * t * t * p3.Y));
+            }
+        }
+
+        while (i < tokens.Count)
+        {
+            if (char.IsLetter(tokens[i][0])) cmd = tokens[i++][0];
+            var rel = char.IsLower(cmd);
+            float ox = rel ? x : 0, oy = rel ? y : 0;
+            switch (char.ToUpperInvariant(cmd))
+            {
+                case 'M':
+                    Flush(false);
+                    (x, y) = (ox + Next(), oy + Next());
+                    (sx, sy) = (x, y);
+                    current.Add((x, y));
+                    cmd = rel ? 'l' : 'L';   // further pairs are lines
+                    lastControl = null;
+                    break;
+                case 'L':
+                    (x, y) = (ox + Next(), oy + Next());
+                    current.Add((x, y));
+                    lastControl = null;
+                    break;
+                case 'H':
+                    x = ox + Next();
+                    current.Add((x, y));
+                    lastControl = null;
+                    break;
+                case 'V':
+                    y = (rel ? y : 0) + Next();
+                    current.Add((x, y));
+                    lastControl = null;
+                    break;
+                case 'C':
+                {
+                    var c1 = (ox + Next(), oy + Next());
+                    var c2 = (ox + Next(), oy + Next());
+                    var p = (ox + Next(), oy + Next());
+                    if (current.Count == 0) current.Add((x, y));
+                    Curve((x, y), c1, c2, p);
+                    lastControl = c2;
+                    (x, y) = p;
+                    break;
+                }
+                case 'S':
+                {
+                    var c1 = lastControl is { } lc ? (2 * x - lc.X, 2 * y - lc.Y) : (x, y);
+                    var c2 = (ox + Next(), oy + Next());
+                    var p = (ox + Next(), oy + Next());
+                    if (current.Count == 0) current.Add((x, y));
+                    Curve((x, y), c1, c2, p);
+                    lastControl = c2;
+                    (x, y) = p;
+                    break;
+                }
+                case 'Q' or 'T':
+                {
+                    var q = char.ToUpperInvariant(cmd) == 'Q' ? (ox + Next(), oy + Next())
+                        : lastControl is { } lc ? (2 * x - lc.X, 2 * y - lc.Y) : (x, y);
+                    var p = (ox + Next(), oy + Next());
+                    if (current.Count == 0) current.Add((x, y));
+                    Curve((x, y), (x + 2f / 3 * (q.Item1 - x), y + 2f / 3 * (q.Item2 - y)), (p.Item1 + 2f / 3 * (q.Item1 - p.Item1), p.Item2 + 2f / 3 * (q.Item2 - p.Item2)), p);
+                    lastControl = q;
+                    (x, y) = p;
+                    break;
+                }
+                case 'A':
+                {
+                    float rx = MathF.Abs(Next()), ry = MathF.Abs(Next()), phi = Next(), large = Next(), sweep = Next();
+                    var p = (X: ox + Next(), Y: oy + Next());
+                    if (current.Count == 0) current.Add((x, y));
+                    ArcTo(current, x, y, rx, ry, phi, large != 0, sweep != 0, p.X, p.Y);
+                    (x, y) = p;
+                    lastControl = null;
+                    break;
+                }
+                case 'Z':
+                    Flush(true);
+                    (x, y) = (sx, sy);
+                    lastControl = null;
+                    break;
+                default:
+                    i++;
+                    break;
+            }
+            if (float.IsNaN(x) || float.IsNaN(y)) break;   // numbers ran out: the rest of the path is not drawn
+            if (char.ToUpperInvariant(cmd) == 'Z' && HasNumber()) cmd = 'L';
+        }
+        Flush(false);
+        return result;
+    }
+
+    /// <summary>An SVG arc (endpoint form) flattened into points, after the conversion in the SVG spec, F.6.5.</summary>
+    private static void ArcTo(List<(float X, float Y)> pts, float x1, float y1, float rx, float ry, float phiDeg, bool large, bool sweep, float x2, float y2)
+    {
+        if (rx == 0 || ry == 0) { pts.Add((x2, y2)); return; }
+        var phi = phiDeg * MathF.PI / 180;
+        var (cos, sin) = (MathF.Cos(phi), MathF.Sin(phi));
+        var dx = (x1 - x2) / 2;
+        var dy = (y1 - y2) / 2;
+        var x1p = cos * dx + sin * dy;
+        var y1p = -sin * dx + cos * dy;
+        var lambda = x1p * x1p / (rx * rx) + y1p * y1p / (ry * ry);
+        if (lambda > 1) { rx *= MathF.Sqrt(lambda); ry *= MathF.Sqrt(lambda); }
+        var num = rx * rx * ry * ry - rx * rx * y1p * y1p - ry * ry * x1p * x1p;
+        var den = rx * rx * y1p * y1p + ry * ry * x1p * x1p;
+        var coef = (large == sweep ? -1 : 1) * MathF.Sqrt(MathF.Max(0, num / den));
+        var cxp = coef * rx * y1p / ry;
+        var cyp = -coef * ry * x1p / rx;
+        var cx = cos * cxp - sin * cyp + (x1 + x2) / 2;
+        var cy = sin * cxp + cos * cyp + (y1 + y2) / 2;
+        static float Angle(float ux, float uy, float vx, float vy)
+        {
+            var a = MathF.Atan2(ux * vy - uy * vx, ux * vx + uy * vy);
+            return a;
+        }
+        var t1 = Angle(1, 0, (x1p - cxp) / rx, (y1p - cyp) / ry);
+        var dt = Angle((x1p - cxp) / rx, (y1p - cyp) / ry, (-x1p - cxp) / rx, (-y1p - cyp) / ry);
+        if (!sweep && dt > 0) dt -= 2 * MathF.PI;
+        else if (sweep && dt < 0) dt += 2 * MathF.PI;
+        var segments = Math.Max(8, (int)MathF.Ceiling(MathF.Abs(dt) / (MathF.PI / 120)));   // 1.5° each: no facets on a wide arc
+        for (var k = 1; k <= segments; k++)
+        {
+            var t = t1 + dt * k / segments;
+            var (ex, ey) = (rx * MathF.Cos(t), ry * MathF.Sin(t));
+            pts.Add((cos * ex - sin * ey + cx, sin * ex + cos * ey + cy));
+        }
+    }
+}

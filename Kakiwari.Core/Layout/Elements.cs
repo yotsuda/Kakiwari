@@ -16,6 +16,7 @@ public abstract record Element
         GradientElement g => (g.X, g.Y, g.W, g.H),
         LineElement l => (MathF.Min(l.X1, l.X2), MathF.Min(l.Y1, l.Y2), MathF.Abs(l.X2 - l.X1), MathF.Abs(l.Y2 - l.Y1)),
         PolygonElement p => (p.Points.Min(q => q.X), p.Points.Min(q => q.Y), p.Points.Max(q => q.X) - p.Points.Min(q => q.X), p.Points.Max(q => q.Y) - p.Points.Min(q => q.Y)),
+        ShapeElement s => (s.Points.Min(q => q.X), s.Points.Min(q => q.Y), s.Points.Max(q => q.X) - s.Points.Min(q => q.X), s.Points.Max(q => q.Y) - s.Points.Min(q => q.Y)),
         EllipseElement c => (c.Cx - c.R, c.Cy - c.R, 2 * c.R, 2 * c.R),
         TextElement t => (t.X, t.Baseline - t.Size, t.Text.Length * t.Size * 0.6f, t.Size * 1.2f),
         TextBox b => (b.X, b.Y, b.W, b.Lines.Count * b.LineHeight),
@@ -30,6 +31,7 @@ public abstract record Element
         GradientElement g => g with { Y = g.Y + dy },
         LineElement l => l with { Y1 = l.Y1 + dy, Y2 = l.Y2 + dy },
         PolygonElement p => p with { Points = p.Points.Select(q => (q.X, q.Y + dy)).ToList() },
+        ShapeElement s => s with { Points = s.Points.Select(q => (q.X, q.Y + dy)).ToList() },
         EllipseElement c => c with { Cy = c.Cy + dy },
         TextElement t => t with { Baseline = t.Baseline + dy },
         TextBox b => b with { Y = b.Y + dy },
@@ -58,6 +60,39 @@ public sealed record LineElement(float X1, float Y1, float X2, float Y2, Rgb Str
         var (bx, by) = (X2 - ux * length, Y2 - uy * length);
         var half = length * 0.55f;
         return ([(X2, Y2), (bx - uy * half, by + ux * half), (bx + uy * half, by - ux * half)], bx + ux * 2, by + uy * 2);
+    }
+}
+
+/// <summary>
+/// A drawn outline, the stuff of a <c>picture/drawing</c>: points joined in order (closed or open), filled,
+/// stroked or both, with arrowheads at its ends if asked. Curves arrive already flattened into points.
+/// </summary>
+public sealed record ShapeElement(IReadOnlyList<(float X, float Y)> Points, bool Closed, Rgb? Fill, Rgb? Stroke, float StrokeWidth) : Element
+{
+    public float Opacity { get; init; } = 1;
+    public bool Dashed { get; init; }
+    public bool ArrowStart { get; init; }
+    public bool ArrowEnd { get; init; }
+
+    /// <summary>The outline with its ends pulled back under the arrowheads, and the heads' triangles.</summary>
+    public (IReadOnlyList<(float X, float Y)> Points, IReadOnlyList<(float X, float Y)[]> Heads) WithArrows()
+    {
+        var points = Points.ToList();
+        var heads = new List<(float X, float Y)[]>();
+        if (Stroke is not { } stroke || points.Count < 2) return (points, heads);
+        if (ArrowEnd)
+        {
+            var (head, sx, sy) = new LineElement(points[^2].X, points[^2].Y, points[^1].X, points[^1].Y, stroke, StrokeWidth).ArrowGeometry();
+            heads.Add(head);
+            points[^1] = (sx, sy);
+        }
+        if (ArrowStart)
+        {
+            var (head, sx, sy) = new LineElement(points[1].X, points[1].Y, points[0].X, points[0].Y, stroke, StrokeWidth).ArrowGeometry();
+            heads.Add(head);
+            points[0] = (sx, sy);
+        }
+        return (points, heads);
     }
 }
 

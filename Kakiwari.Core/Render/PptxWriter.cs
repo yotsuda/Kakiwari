@@ -154,6 +154,10 @@ public static class PptxWriter
                     Polygon(p);
                     break;
 
+                case ShapeElement s:
+                    Freeform(s);
+                    break;
+
                 case LineElement l:
                     Line(l);
                     break;
@@ -198,6 +202,31 @@ public static class PptxWriter
                 "<a:custGeom><a:avLst/><a:gdLst/><a:ahLst/><a:cxnLst/><a:rect l=\"0\" t=\"0\" r=\"r\" b=\"b\"/>"
                 + $"<a:pathLst><a:path w=\"{cw}\" h=\"{ch}\">{path}<a:close/></a:path></a:pathLst></a:custGeom>"
                 + Solid(p.Fill) + "<a:ln><a:noFill/></a:ln>");
+        }
+
+        /// <summary>A drawing's shape as a freeform PowerPoint can edit: its outline, fill, line, dashes and arrowheads.</summary>
+        private void Freeform(ShapeElement s)
+        {
+            var (minX, minY) = (s.Points.Min(q => q.X), s.Points.Min(q => q.Y));
+            var (w, h) = (MathF.Max(0.01f, s.Points.Max(q => q.X) - minX), MathF.Max(0.01f, s.Points.Max(q => q.Y) - minY));
+            var path = new StringBuilder();
+            for (var k = 0; k < s.Points.Count; k++)
+            {
+                var pt = $"<a:pt x=\"{E(s.Points[k].X - minX)}\" y=\"{E(s.Points[k].Y - minY)}\"/>";
+                path.Append(k == 0 ? $"<a:moveTo>{pt}</a:moveTo>" : $"<a:lnTo>{pt}</a:lnTo>");
+            }
+            if (s.Closed) path.Append("<a:close/>");
+            string Fill(Rgb c) => s.Opacity < 1 ? $"<a:solidFill>{Color(c, s.Opacity)}</a:solidFill>" : Solid(c);
+            var fill = s.Fill is { } f ? Fill(f) : "<a:noFill/>";
+            var line = s.Stroke is { } stroke && s.StrokeWidth > 0
+                ? $"<a:ln w=\"{E(s.StrokeWidth)}\">{Fill(stroke)}{(s.Dashed ? "<a:prstDash val=\"dash\"/>" : "")}<a:round/>"
+                  + (s.ArrowStart ? "<a:headEnd type=\"triangle\" w=\"med\" len=\"med\"/>" : "")
+                  + (s.ArrowEnd ? "<a:tailEnd type=\"triangle\" w=\"med\" len=\"med\"/>" : "") + "</a:ln>"
+                : "<a:ln><a:noFill/></a:ln>";
+            Shape("Freeform", minX, minY, w, h,
+                "<a:custGeom><a:avLst/><a:gdLst/><a:ahLst/><a:cxnLst/><a:rect l=\"0\" t=\"0\" r=\"r\" b=\"b\"/>"
+                + $"<a:pathLst><a:path w=\"{Math.Max(1, E(w))}\" h=\"{Math.Max(1, E(h))}\"{(s.Closed && s.Fill is not null ? "" : " fill=\"none\"")}>{path}</a:path></a:pathLst></a:custGeom>"
+                + fill + line);
         }
 
         private void Line(LineElement l)

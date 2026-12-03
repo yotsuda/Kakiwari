@@ -83,7 +83,7 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
         "bar" or "line" or "table" or "steps" or "chevron" or "timeline" or "gantt" or "flow" => Entrance.WipeRight,
         "funnel" => Entrance.WipeDown,
         "pie" => Entrance.Sweep,
-        "venn" or "radial" or "matrix" or "cycle" or "tree" or "sequence" => Entrance.Fade,
+        "venn" or "radial" or "matrix" or "cycle" or "tree" or "sequence" or "drawing" => Entrance.Fade,
         _ => Entrance.Rise,
     };
 
@@ -149,6 +149,8 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
         // A sequence steps through its messages, in the order written.
         if (slide.Kind.Name == "sequence")
             return slide.Edges.Select((e, i) => (e.Span, i + 1, false, e.Label?.Plain ?? $"{e.From} → {e.To}")).ToList();
+        if (slide.Kind.Name == "drawing")
+            return DrawingUnits(slide);
         if (slide.Kind.Name == "split")
             return slide.Panels.Select((p, i) => (p.Node.Span, StepOf(p.Marks) ?? i + 1, false, p.Field("point")?.Plain ?? p.Kind.Id)).ToList();
         if (slide.Kind.Name == "table" && slide.Rows.Count > 0)
@@ -270,6 +272,7 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
             case "code": Code(); break;
             case "image": Image(); break;
             case "figure": Figure(); break;
+            case "drawing": Drawing(); break;
             case "timeline": Timeline(); break;
             case "gantt": Gantt(); break;
             case "tree": Tree(); break;

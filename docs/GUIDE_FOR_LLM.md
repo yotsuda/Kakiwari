@@ -50,6 +50,32 @@ theme ACME
 Every color pair is checked for contrast (KW205); a font that is not installed is
 reported (KW210), because line breaks depend on it.
 
+### Colors: a palette, and `@color` where a color means something
+
+`palette` in the brief (or a theme) chooses the set of colors beyond the background:
+`classic` (the default: clear, balanced), `vivid` (saturated), `calm` (dusty), `warm` (reds and
+oranges first), `cool` (blues and teals first) or `mono` (the accent and its tints only). A
+chosen palette's first color becomes the accent, unless `accent` is written. Series, pie
+slices, cards, steps, chevrons and venn circles take the palette's colors in order, so a slide
+of parallel things is not one tone; `@key` still overrides that: the key in the accent, the
+rest quiet.
+
+When the color itself means something (blue light and red light, the red team, the green
+path), say it: `@color(blue)` on an item, a data point, a series or a table row, and
+`**words**{blue}` for strong words in a line. The names are the palette's (`blue`, `red`,
+`green`, `orange`, `purple`, `teal`, `yellow`, `pink`, `brown`, `gray`, each in the palette's
+shade), the theme's roles (`accent`, `fg`, `muted`), or any `#RRGGBB` when the palette has no
+such color (a brand color, a wavelength).
+
+```kakiwari
+slide list/cards
+  point **Blue**{blue} scatters, **red**{red} goes on
+  - Blue light @color(blue)
+    Short waves, scattered all over the sky
+  - Red light @color(red)
+    Long waves, straight through the air
+```
+
 ## 2. The story: sections, then one point per slide
 
 Write the skeleton before any content: each `section` with its `story` sentence, each slide
@@ -85,10 +111,55 @@ changing one word.
 | how things stand to each other                  | `relation/venn`, `relation/radial`, `relation/matrix`, `relation/compare` |
 | what rests on or comes under what               | `hierarchy/tree`, `hierarchy/pyramid`                    |
 | numbers                                         | `chart/column`, `chart/bar`, `chart/line`, `chart/stacked`, `chart/waterfall`, `chart/pie`, `chart/table` |
-| a picture                                       | `picture/image`, `picture/figure`, `picture/photo`       |
+| a picture, or a drawing no kind makes           | `picture/image`, `picture/figure`, `picture/photo`, `picture/drawing` |
 | a diagram and the words about it                | `layout/split`                                           |
 
 `text/plain` is the last resort: parallel, ordered or related items are a diagram.
+
+When no kind draws what the point needs (light through the air, the parts of a machine, a fan
+of many arrows of one kind), draw it: `picture/drawing` takes SVG in a ```` ```svg ```` fence.
+Do not give up on the picture for a bar chart or a statement standing in for it; that loses
+the audience where a teacher would draw on the board.
+
+````kakiwari
+slide picture/drawing @build
+  point Air scatters **blue light**{blue} the most
+  ```svg
+  <svg viewBox="0 0 1000 420">
+    <g>
+      <circle cx="110" cy="210" r="70" fill="orange"/>
+      <text x="110" y="330" text-anchor="middle" font-size="30">Sun</text>
+      <line x1="200" y1="210" x2="470" y2="210" stroke="muted" stroke-width="10" marker-end="url(#a)"/>
+    </g>
+    <g>
+      <path d="M 540 190 Q 620 100 700 60" fill="none" stroke="blue" stroke-width="8" marker-end="url(#a)"/>
+      <text x="720" y="70" font-size="28" fill="blue">Blue: scattered</text>
+    </g>
+  </svg>
+  ```
+````
+
+- What it reads: `rect` (with `rx`), `circle`, `ellipse`, `line`, `polyline`, `polygon`,
+  `path` (every command, arcs too), `text` (with `tspan` lines), `g`; `transform`, `opacity`,
+  `stroke-dasharray`, `text-anchor`, `font-size`, `font-weight`. Any `marker-end` (or
+  `marker-start`) is an arrowhead: no `<defs>` needed. A `line` or `polyline` without a stroke
+  is drawn in the text color.
+- Colors as on slides: palette names, theme roles (`fg`, `muted`, `accent`, `bg`), `#RRGGBB`.
+  Text is set in the deck's faces; `**bold**{red}` works inside it.
+- The viewBox is fitted under the headline. Under a one-line headline the room is about
+  1660 × 660 px (wider than 5:2): a viewBox of 1000 × 420 is drawn at about 1.57×, so
+  `font-size="13"` just makes the 20 px floor, and 24 to 30 reads well. Draw at that shape;
+  a taller viewBox leaves the sides empty.
+- Kakiwari checks the drawing as it checks slides, and names the line: a label past the
+  viewBox (KW320), labels on each other or a line through a label (KW321), a label under
+  20 px on the slide (KW322), a label that does not stand out from what it sits on (KW323).
+  It does not check that shapes are where you meant: look at it once (`renderSlides`).
+- Under `@build`, each top-level `<g>` is a step, in the order written, or `data-step="n"`.
+- Every shape becomes a shape in PowerPoint, and every label a text box: the drawing stays
+  editable.
+
+A `chart/table` takes `widths 20 40 40` when the columns should not share the width by
+their text. A `process/flow` that fans out (one box to many) runs `down` on its own.
 
 ## 4. Fill in the content
 

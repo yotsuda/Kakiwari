@@ -1,0 +1,47 @@
+deck 空はなぜ青いのか
+  audience 高校 2 年生
+  goal 空の色を、光と空気の粒で説明できる
+  palette vivid
+
+slide picture/drawing @build
+  point 空気の粒は、**青い光**{blue}をよく散らす
+  note 太陽の白い光が粒に当たると、青は四方へ、赤はまっすぐ進む。
+  ```svg
+  <svg viewBox="0 0 1000 420">
+    <g>
+      <circle cx="110" cy="210" r="70" fill="orange"/>
+      <text x="110" y="330" text-anchor="middle" font-size="30">太陽</text>
+      <line x1="200" y1="210" x2="470" y2="210" stroke="muted" stroke-width="10" marker-end="url(#a)"/>
+      <text x="335" y="180" text-anchor="middle" font-size="26">白い光</text>
+    </g>
+    <g>
+      <circle cx="520" cy="210" r="22" fill="fg"/>
+      <text x="470" y="290" text-anchor="middle" font-size="26">空気の粒</text>
+    </g>
+    <g>
+      <path d="M 540 190 Q 620 100 700 60" fill="none" stroke="blue" stroke-width="8" marker-end="url(#a)"/>
+      <path d="M 540 230 Q 620 320 700 360" fill="none" stroke="blue" stroke-width="8" marker-end="url(#a)" stroke-dasharray="6 4"/>
+      <text x="720" y="70" font-size="28" fill="blue">青：四方へ散る</text>
+    </g>
+    <g>
+      <line x1="548" y1="210" x2="880" y2="210" stroke="red" stroke-width="10" marker-end="url(#a)"/>
+      <rect x="760" y="240" width="220" height="70" rx="12" fill="red" opacity="0.15"/>
+      <text x="870" y="285" text-anchor="middle" font-size="28" fill="red">赤：まっすぐ</text>
+    </g>
+  </svg>
+  ```
+
+slide picture/drawing
+  point 夕方は、光が空気の中を長く通る
+  caption 空気の層は実際より厚く描いている
+  ```svg
+  <svg viewBox="0 0 1000 440">
+    <path d="M 0 440 A 700 700 0 0 1 1000 440 Z" fill="blue" opacity="0.12"/>
+    <path d="M 120 440 A 560 560 0 0 1 880 440 Z" fill="green" opacity="0.5"/>
+    <text x="500" y="420" text-anchor="middle" font-size="28">地球</text>
+    <line x1="500" y1="20" x2="500" y2="170" stroke="orange" stroke-width="8" marker-end="url(#a)"/>
+    <text x="520" y="60" font-size="26">昼：短い道のり</text>
+    <line x1="20" y1="300" x2="290" y2="236" stroke="red" stroke-width="8" marker-end="url(#a)"/>
+    <text x="40" y="350" font-size="26">夕方：長い道のり</text>
+  </svg>
+  ```

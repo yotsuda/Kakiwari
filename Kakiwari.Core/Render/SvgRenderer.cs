@@ -70,6 +70,19 @@ public static class SvgRenderer
                 case PolygonElement p:
                     sb.Append(CultureInfo.InvariantCulture, $"<polygon points=\"{Points(p.Points)}\" fill=\"{p.Fill.Hex}\"/>");
                     break;
+                case ShapeElement s:
+                {
+                    var (pts, heads) = s.WithArrows();
+                    var d = "M" + string.Join(" L", pts.Select(q => $"{F(q.X)} {F(q.Y)}")) + (s.Closed ? " Z" : "");
+                    var stroke = s.Stroke is { } st && s.StrokeWidth > 0
+                        ? $" stroke=\"{st.Hex}\" stroke-width=\"{F(s.StrokeWidth)}\" stroke-linejoin=\"round\"{(s.Dashed ? $" stroke-dasharray=\"{F(s.StrokeWidth * 3)} {F(s.StrokeWidth * 2)}\"" : "")}"
+                        : "";
+                    var opacity = s.Opacity < 1 ? $" opacity=\"{F(s.Opacity)}\"" : "";
+                    sb.Append(CultureInfo.InvariantCulture, $"<path d=\"{d}\" fill=\"{(s.Fill is { } f ? f.Hex : "none")}\"{stroke}{opacity}/>");
+                    foreach (var head in heads)
+                        sb.Append(CultureInfo.InvariantCulture, $"<polygon points=\"{Points(head)}\" fill=\"{s.Stroke!.Value.Hex}\"{opacity}/>");
+                    break;
+                }
                 case EllipseElement c:
                     sb.Append(CultureInfo.InvariantCulture,
                         $"<circle cx=\"{F(c.Cx)}\" cy=\"{F(c.Cy)}\" r=\"{F(c.R)}\" fill=\"{c.Fill.Hex}\"{(c.Alpha < 1 ? $" fill-opacity=\"{F(c.Alpha)}\"" : "")}/>");

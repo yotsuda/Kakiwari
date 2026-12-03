@@ -479,9 +479,9 @@ public sealed class Binder
                 .Where(m => m.Name == "step").ToList();
             if (build is null && stepMarks.Count > 0)
                 _diagnostics.Add(Diagnostic.Info("KW213", "`@step` does nothing on a slide that is not built.", stepMarks[0].Span, "Add `@build` to the `slide` line, or remove the `@step`."));
-            var parts = kind.Name == "split" ? slide.Panels.Count : kind.Name == "table" && slide.Rows.Count > 0 ? slide.Rows.Count - 1 : kind.Draws(Shows.Items) ? slide.Items.Count : 0;
+            var parts = kind.Name == "drawing" ? (slide.Code?.Lines.Count(l => l.TrimStart().StartsWith("<g", StringComparison.Ordinal)) ?? 0) : kind.Name == "split" ? slide.Panels.Count : kind.Name == "table" && slide.Rows.Count > 0 ? slide.Rows.Count - 1 : kind.Draws(Shows.Items) ? slide.Items.Count : 0;
             if (build is not null && parts == 0)
-                _diagnostics.Add(Diagnostic.Info("KW213", $"A `{kind.Id}` slide has no parts to show one by one.", build.Span, "A build steps through items, table rows or panels."));
+                _diagnostics.Add(Diagnostic.Info("KW213", $"A `{kind.Id}` slide has no parts to show one by one.", build.Span, "A build steps through items, table rows or panels (in a drawing, its top-level <g> groups)."));
         }
 
         // A panel's point is optional: the split slide's own point is the headline.
@@ -504,9 +504,14 @@ public sealed class Binder
             _diagnostics.Add(Diagnostic.Warning("KW204", $"A `{kind.Id}` slide draws {kind.MaxItems} {what} at most; it has {count}, and the rest are left out.", slide.HeaderSpan,
                 "Split it into two slides, merge items that say the same thing, or choose a kind that holds more."));
         }
-        if (kind.Category == "picture" && !slide.Fields.ContainsKey("src"))
+        if (kind.Category == "picture" && kind.Name != "drawing" && !slide.Fields.ContainsKey("src"))
         {
             _diagnostics.Add(Diagnostic.Warning("KW204", $"A `{kind.Id}` slide has no picture.", slide.HeaderSpan, "Add `src <file>`."));
+        }
+        if (kind.Name == "drawing" && slide.Code is null)
+        {
+            _diagnostics.Add(Diagnostic.Warning("KW204", "A drawing slide has no ```svg block.", slide.HeaderSpan,
+                "Indent a ```svg fence under the slide with one <svg viewBox=\"0 0 1000 440\"> … </svg> in it."));
         }
         if (kind.Name == "code" && slide.Code is null)
         {
