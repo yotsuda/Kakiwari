@@ -32,7 +32,8 @@ dotnet test Kakiwari.Tests
 dotnet Kakiwari.Cli\bin\Debug\net10.0\kakiwari.dll build samples\kakiwari.kwr   # → samples\out\kakiwari\
 # 拡張を普段の VS Code に入れる（サーバーを同梱した VSIX を作ってインストール）
 pwsh tools\Package-And-Install.ps1        # 初回は先に editors\vscode で npm install
-# MCP サーバーを %LOCALAPPDATA%\Kakiwari\mcp に配置（登録コマンドを表示する）
+# MCP サーバーを %LOCALAPPDATA%\Kakiwari\mcp に配置（登録コマンドを表示する）。動いていても配置できる:
+# 使用中のファイルは *.old-<時刻> に退かす。新しい版は /mcp で再接続すると動く
 pwsh tools\Deploy-Mcp.ps1
 # 開発用ウィンドウで試すだけなら
 code --extensionDevelopmentPath=C:\MyProj\Kakiwari\editors\vscode C:\MyProj\Kakiwari
