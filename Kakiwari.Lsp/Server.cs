@@ -112,14 +112,47 @@ public sealed class Server(JsonRpc rpc)
         return SendPreview(doc, doc.Compilation, 0, 0);
     }
 
-    /// <summary>The kinds, in the language's order: all of them, the diagrams that share the outline form, and those a panel can be.</summary>
-    [JsonRpcMethod("kakiwari/kinds")]
-    public object Kinds(JsonElement _) => new
+    /// <summary>
+    /// The kind Ctrl+Shift+Up/Down steps to from the kind word on <c>line</c> (a `slide` or `panel` line):
+    /// the next one in the language's order that the slide's content can be written as. A diagram steps
+    /// through the diagrams, others through every kind, a panel through the panel kinds; a kind that would
+    /// bring the slide more errors than it has now is passed over. Answers the kind, and the word it was computed from (the client checks it is still there).
+    /// </summary>
+    [JsonRpcMethod("kakiwari/nextKind")]
+    public object NextKind(JsonElement p)
     {
-        all = Spec.Kinds.Select(k => k.Name).ToArray(),
-        outline = Spec.OutlineKinds.ToArray(),
-        panel = Spec.PanelKinds.ToArray(),
-    };
+        if (!_documents.TryGetValue(p.GetProperty("uri").GetString()!, out var doc) || doc.Compilation is not { } c)
+            return new { };
+        var source = c.Tree.Text;
+        var lineNumber = p.GetProperty("line").GetInt32();
+        var step = p.GetProperty("step").GetInt32() < 0 ? -1 : 1;
+        var lineText = LineText(source, lineNumber);
+        var m = System.Text.RegularExpressions.Regex.Match(lineText, @"^(\s*)(slide|panel)( +)(\S+)");
+        if (!m.Success) return new { };
+        var start = source.LineStart(lineNumber) + m.Groups[4].Index;
+        var current = m.Groups[4].Value;
+        var slide = c.Deck.Slides.FirstOrDefault(s => s.Node.FullSpan.Contains(start));
+        if (slide is null) return new { };
+
+        var all = m.Groups[2].Value == "panel" ? Spec.PanelKinds : Spec.Kinds.Select(k => k.Name).ToList();
+        var list = Spec.OutlineKinds.Contains(current) ? Spec.OutlineKinds.Where(all.Contains).ToList() : all.ToList();
+        int Errors(Compilation x) => x.Diagnostics.Count(d => d.Severity == Severity.Error && d.Span.Start >= slide.Node.FullSpan.Start
+            && d.Span.Start < slide.Node.FullSpan.Start + (x.Tree.Text.Length - source.Length) + slide.Node.FullSpan.Length);
+        var now = Errors(c);
+        var text = source.Text;
+        var at = list.IndexOf(current);
+        // From the current kind on, round the list; from a word that is no kind, from the start (or the end).
+        var candidates = at < 0
+            ? (step > 0 ? list : Enumerable.Reverse(list))
+            : Enumerable.Range(1, list.Count - 1).Select(n => list[((at + step * n) % list.Count + list.Count) % list.Count]);
+        foreach (var kind in candidates)
+        {
+            var changed = Compilation.Create(text[..start] + kind + text[(start + current.Length)..], doc.Path, c);
+            if (Errors(changed) <= now)
+                return new { kind, from = current };
+        }
+        return new { };
+    }
 
     [JsonRpcMethod("kakiwari/story")]
     public string Story(JsonElement p) =>

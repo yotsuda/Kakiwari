@@ -54,12 +54,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     );
 
     await client.start();
-    kinds = await client.sendRequest<KindLists>('kakiwari/kinds', {});
 }
 
-/** The kinds as the language server lists them: the order Ctrl+Shift+Up/Down steps through. */
-interface KindLists { all: string[]; outline: string[]; panel: string[] }
-let kinds: KindLists | undefined;
 let onKind = false;
 
 /** The kind word of a `slide` or `panel` line, when the cursor is on it (or just after it). */
@@ -76,7 +72,7 @@ function kindAt(editor: vscode.TextEditor): { keyword: string; kind: string; ran
 
 /** Sets `kakiwari.onKind`, which lets Ctrl+Shift+Up/Down change the kind there and keeps their usual meaning elsewhere. */
 function updateOnKind(editor: vscode.TextEditor | undefined): void {
-    const now = !!editor && !!kinds && !!kindAt(editor);
+    const now = !!editor && !!kindAt(editor);
     if (now !== onKind) {
         onKind = now;
         void vscode.commands.executeCommand('setContext', 'kakiwari.onKind', now);
@@ -84,18 +80,24 @@ function updateOnKind(editor: vscode.TextEditor | undefined): void {
 }
 
 /**
- * The next or previous kind, in place. A diagram steps through the diagrams only: they share the outline
- * form, so every step is the same content drawn another way. Other kinds step through every kind; a
- * panel through those a panel can be. An ordinary edit, so Ctrl+Z takes it back.
+ * The next or previous kind, in place. The server picks it: the next kind in the language's order that
+ * the slide's content can be written as without new errors (a diagram steps through the diagrams). An
+ * ordinary edit, so Ctrl+Z takes it back.
  */
 async function cycleKind(step: number): Promise<void> {
     const editor = vscode.window.activeTextEditor;
-    const at = editor && kinds ? kindAt(editor) : undefined;
-    if (!editor || !kinds || !at) return;
-    const base = at.keyword === 'panel' ? kinds.panel : kinds.all;
-    const list = kinds.outline.includes(at.kind) ? kinds.outline.filter(k => base.includes(k)) : base;
-    const i = list.indexOf(at.kind);
-    const next = i < 0 ? list[step > 0 ? 0 : list.length - 1] : list[(i + step + list.length) % list.length];
+    const at = editor ? kindAt(editor) : undefined;
+    if (!editor || !client || !at) return;
+    const version = editor.document.version;
+    const answer = await client.sendRequest<{ kind?: string; from?: string }>('kakiwari/nextKind',
+        { uri: editor.document.uri.toString(), line: at.range.start.line, step });
+    const next = answer.kind;
+    // Pressed again before the server saw the last change: the answer is for a word no longer there.
+    if (next && answer.from !== at.kind) return;
+    if (!next || editor.document.version !== version) {
+        if (!next) vscode.window.setStatusBarMessage('Kakiwari: no other kind fits this content', 2000);
+        return;
+    }
     const offset = Math.min(editor.selection.active.character - at.range.start.character, next.length);
     const ok = await editor.edit(b => b.replace(at.range, next), { undoStopBefore: true, undoStopAfter: true });
     if (ok) {

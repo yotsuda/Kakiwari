@@ -93,11 +93,33 @@ public class LspTests
             new { textDocument = new { uri = SplitUri }, position = new { line = 4, character = 5 } });
         Assert.Contains("center", vennWords.EnumerateArray().Select(i => i.GetProperty("label").GetString()));
 
-        // The kind lists Ctrl+Shift+Up/Down steps through.
-        var kindLists = await rpc.InvokeWithParameterObjectAsync<JsonElement>("kakiwari/kinds", new { });
-        Assert.Equal(Kakiwari.Language.Spec.Kinds.Count, kindLists.GetProperty("all").GetArrayLength());
-        Assert.Contains("venn", kindLists.GetProperty("outline").EnumerateArray().Select(k => k.GetString()));
-        Assert.DoesNotContain("cover", kindLists.GetProperty("panel").EnumerateArray().Select(k => k.GetString()));
+        // Ctrl+Shift+Up/Down: every step is a kind the content can be written as without errors, round to the start.
+        const string cyclingUri = "file:///c:/decks/cycle.kwr";
+        var deckText = "slide cards\n  point p\n  - A\n  - B\n";
+        await rpc.NotifyWithParameterObjectAsync("textDocument/didOpen",
+            new { textDocument = new { uri = cyclingUri, languageId = "kakiwari", version = 1, text = deckText } });
+        Take(client.Diagnostics);
+        Take(client.Previews);
+        var seen = new List<string> { "cards" };
+        for (var version = 2; version < 40; version++)
+        {
+            var next = await rpc.InvokeWithParameterObjectAsync<JsonElement>("kakiwari/nextKind", new { uri = cyclingUri, line = 0, step = 1 });
+            Assert.Equal(seen[^1], next.GetProperty("from").GetString());
+            var kind = next.GetProperty("kind").GetString()!;
+            if (kind == "cards") break;
+            Assert.DoesNotContain(kind, seen);
+            Assert.Contains(kind, Kakiwari.Language.Spec.OutlineKinds);
+            seen.Add(kind);
+            deckText = $"slide {kind}" + deckText[deckText.IndexOf('\n')..];
+            Assert.Equal(0, Kakiwari.Compilation.Create(deckText).Diagnostics.Count(d => d.Severity == Kakiwari.Severity.Error));
+            await rpc.NotifyWithParameterObjectAsync("textDocument/didChange",
+                new { textDocument = new { uri = cyclingUri, version }, contentChanges = new[] { new { text = deckText } } });
+            Take(client.Diagnostics);
+            Take(client.Previews);
+        }
+        Assert.True(seen.Count > 3, string.Join(",", seen));
+        var back = await rpc.InvokeWithParameterObjectAsync<JsonElement>("kakiwari/nextKind", new { uri = cyclingUri, line = 0, step = -1 });
+        Assert.Equal(seen[^2], back.GetProperty("kind").GetString());
 
         var symbols = await rpc.InvokeWithParameterObjectAsync<JsonElement>("textDocument/documentSymbol",
             new { textDocument = new { uri = Uri } });
