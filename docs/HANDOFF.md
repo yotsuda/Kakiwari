@@ -12,9 +12,9 @@
 試作 0.2。動くもの:
 
 - 構文（red-green、完全に戻せる、ブロック単位の再利用）、binder、組版、SVG/PNG/PDF/一覧画像
-- 型 26 種（chevron・venn・radial を追加）。図の型は共通の箇条書きで書け、1 語で型を変えられる（プレビューの「⇄ 型」ギャラリー）
-- 旧: 型 23 種: cover, divider, statement, number, chart, cards, steps, compare, list, table, quote, code,
-  image, figure, photo, timeline, tree, flow, cycle, matrix, pyramid, funnel, closing
+- 型 26 種: cover, divider, statement, number, chart, cards, steps, chevron, compare, list, table, quote, code,
+  image, figure, photo, timeline, tree, flow, cycle, radial, venn, matrix, pyramid, funnel, closing
+- 図の型は共通の箇条書きで書け、1 語で型を変えられる（プレビューの「⇄ 型」ギャラリー）
 - スライド単位の編集（DeckEditor、MCP の proposeDeck の `slides`）
 - 編集できる PPTX の書き出し（CLI の build、VS Code の「Export to PowerPoint」）
 - テーマ: `theme` ブロック / `.kwt` テンプレート。色、書体、ロゴ（反転版も）、フッター、章名
