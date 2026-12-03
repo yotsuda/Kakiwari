@@ -74,6 +74,28 @@ public class HtmlTests
     }
 
     [Fact]
+    public void A_waterfall_steps_from_where_the_last_part_ended_and_adds_the_total()
+    {
+        var c = Compilation.Create("deck d\n  lang en\n\nslide chart/waterfall\n  point p\n  - Start 30\n  - New 9.5\n  - Lost -4.0\n");
+        Assert.DoesNotContain(c.Diagnostics, d => d.Severity is Severity.Error or Severity.Warning);
+        var texts = c.Slides[0].Elements.OfType<Kakiwari.Layout.TextElement>().Select(t => t.Text).ToList();
+        Assert.Contains("Total", texts);
+        Assert.Contains("35.5", texts);
+        Assert.Contains("+9.5", texts);
+        Assert.Contains("-4.0", texts);
+    }
+
+    [Fact]
+    public void A_stacked_chart_writes_each_total_over_its_column()
+    {
+        var c = Compilation.Create("slide chart/stacked @build\n  point p\n  - A\n    - FY25 12\n    - FY26 13\n  - B @key\n    - FY25 6\n    - FY26 8\n");
+        var texts = c.Slides[0].Elements.OfType<Kakiwari.Layout.TextElement>().Select(t => t.Text).ToList();
+        Assert.Contains("18", texts);
+        Assert.Contains("21", texts);
+        Assert.Contains("steps (reveal): 1 headline · 2 A · 3 B (key)", Report.Story(c));   // a part per series
+    }
+
+    [Fact]
     public void The_story_marks_a_skipped_slide()
     {
         var c = Compilation.Create("slide text/statement\n  point A\n\nslide text/statement @skip\n  point B\n");

@@ -79,7 +79,7 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
     /// </summary>
     private static Entrance EntranceOf(string kind) => kind switch
     {
-        "column" or "pyramid" => Entrance.WipeUp,
+        "column" or "stacked" or "waterfall" or "pyramid" => Entrance.WipeUp,
         "bar" or "line" or "table" or "steps" or "chevron" or "timeline" or "gantt" or "flow" => Entrance.WipeRight,
         "funnel" => Entrance.WipeDown,
         "pie" => Entrance.Sweep,
@@ -257,6 +257,8 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
             case "flow": Flow(); break;
             case "column" or "bar" or "line": Chart(kind); break;
             case "pie": Pie(); break;
+            case "stacked": Stacked(); break;
+            case "waterfall": Waterfall(); break;
             case "matrix": Matrix(); break;
             case "pyramid": Stack(narrowTop: true); break;
             case "funnel": Stack(narrowTop: false); break;

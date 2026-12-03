@@ -122,6 +122,162 @@ public sealed partial class SlideLayouter
         }
     }
 
+    /// <summary>
+    /// Columns cut into parts: a series per part, stacked from the axis in the order written, the total
+    /// written over each column. The series marked `@key` keeps the accent and the others fade; a value is
+    /// written inside its part when the part is tall enough to hold it.
+    /// </summary>
+    private void Stacked()
+    {
+        var top = Headline();
+        var series = _slide.Series.Where(s => s.Points.Count > 0).ToList();
+        if (series.Count == 0) return;
+        var unit = _slide.Field("unit")?.Plain.Trim();
+        var categories = series.SelectMany(s => s.Points.Select(p => p.Label)).Distinct().ToList();
+        foreach (var p in series.SelectMany(s => s.Points).Where(p => p.Value < 0))
+            _out.Diagnostics.Add(Diagnostic.Warning("KW202", "A stacked part is a value above zero; this one is left out.", p.Span));
+        double Total(string c) => series.Sum(s => Math.Max(0, s.Points.FirstOrDefault(p => p.Label == c)?.Value ?? 0));
+        var (low, high, step) = NiceScale(0, categories.Max(Total));
+        var decimals = Decimals(step);
+
+        // A series is a part; which one the point is about is marked on the series itself.
+        var keyed = _slide.Items.Select((it, i) => (it, i)).Where(t => t.it.Emphasis == Emphasis.Key && t.i < series.Count).Select(t => t.i).ToHashSet();
+        Rgb Color(int s) => keyed.Count == 0 ? _p.Accent.Mix(_p.Bg, Math.Min(0.75f, 0.28f * s))
+            : keyed.Contains(s) ? _p.Accent : _p.Muted.Mix(_p.Bg, Math.Min(0.7f, 0.2f + 0.15f * s));
+        // A column (a point) can be the key too, as on `chart/column`: the others then go quiet.
+        var keyedColumns = series.SelectMany(s => s.Points).Where(p => E(p) == Emphasis.Key).Select(p => p.Label).ToHashSet();
+        Rgb PartColor(int s, DataPoint point) => keyedColumns.Count == 0 ? Color(s)
+            : keyedColumns.Contains(point.Label) ? Color(s) : Color(s).Mix(_p.Bg, 0.6f);
+
+        var y = Legend(series, Color, top) + 16;
+        var area = (X: AreaLeft, Y: y, W: AreaWidth, H: AreaBottom - y);
+        var labelStyle = Small with { Leading = 1.3f };
+        var valueStyle = Small with { Bold = true };
+        var tickW = Ticks(low, high, step, decimals).Max(t => TextLayout.NaturalWidth(PlainPara(t.Text), Small, fonts));
+        var left = area.X + tickW + 20;
+        var slot = (area.X + area.W - left) / categories.Count;
+        var labels = categories.Select(c => TextLayout.Typeset(PlainPara(c), labelStyle, slot - 12, Wrap.Balance, fonts)).ToList();
+        ReportCrowdedLabels(labels, series);
+        var labelH = labels.Max(l => l.Height);
+        var unitH = unit is null ? 0 : Small.LineHeight + 8;
+        var plot = (X: left, Y: area.Y + unitH + valueStyle.LineHeight, W: area.X + area.W - left, H: area.H - unitH - valueStyle.LineHeight - labelH - 16);
+        if (plot.H < 120) { Overflow(120 - plot.H, _slide.HeaderSpan); return; }
+        float Y(double v) => plot.Y + plot.H - (float)((v - low) / (high - low)) * plot.H;
+        GridAndUnit(low, high, step, decimals, unit, area, plot, horizontal: true, Y);
+
+        var barW = slot * 0.56f;
+        var places = series.SelectMany(s => s.Points).Select(p => p.Decimals).DefaultIfEmpty(0).Max();
+        var bases = new double[categories.Count];
+        for (var s = 0; s < series.Count; s++)
+        {
+            using var part = Part(series[s].Span);
+            for (var c = 0; c < categories.Count; c++)
+            {
+                if (series[s].Points.FirstOrDefault(p => p.Label == categories[c]) is not { Value: > 0 } point) continue;
+                var x = plot.X + c * slot + (slot - barW) / 2;
+                var (y1, y2) = (Y(bases[c] + point.Value), Y(bases[c]));
+                // A hairline of the background between parts, so that two tints never run together.
+                _out.Elements.Add(new RectElement(x, y1, barW, MathF.Max(1, y2 - y1 - 2), PartColor(s, point)));
+                var value = TextLayout.Typeset(PlainPara(ValueText(point)), valueStyle, barW, Wrap.None, fonts);
+                if (y2 - y1 > value.Height + 8)
+                    Draw(value, x + barW / 2 - value.Width / 2, (y1 + y2) / 2 - value.Height / 2, (Rgb.Contrast(PartColor(s, point), _p.Fg) >= Rgb.Contrast(PartColor(s, point), _p.Bg) ? _p.Fg : _p.Bg), point.Span);
+                Region(point.Span, x, y1, barW, y2 - y1);
+                bases[c] += point.Value;
+                // The total over the column comes in with its last part.
+                if (series.Skip(s + 1).All(n => n.Points.FirstOrDefault(p => p.Label == categories[c]) is not { Value: > 0 }))
+                {
+                    var total = TextLayout.Typeset(PlainPara(bases[c].ToString(places > 0 ? "#,0." + new string('0', places) : "#,0", CultureInfo.InvariantCulture)), valueStyle, slot, Wrap.None, fonts);
+                    Draw(total, x + barW / 2 - total.Width / 2, y1 - total.Height - 4, _p.Fg, null);
+                }
+            }
+        }
+        for (var c = 0; c < categories.Count; c++)
+            Draw(labels[c], plot.X + c * slot + 6, plot.Y + plot.H + 12, _p.Muted, null, centerIn: slot - 12);
+        _out.Elements.Add(new LineElement(plot.X, Y(0), plot.X + plot.W, Y(0), _p.Fg, 2));
+        Check(plot.Y + plot.H + 12 + labelH, _slide.Series[0].Span);
+    }
+
+    /// <summary>
+    /// A total built step by step: each part a column floating from where the one before ended (up for a
+    /// value above zero, down for one below), joined by a thin rule at that level, then the total from the
+    /// axis. Parts are in the accent's tint, the one marked `@key` and the total in the accent.
+    /// </summary>
+    private void Waterfall()
+    {
+        var top = Headline();
+        var points = _slide.Series.FirstOrDefault()?.Points.ToList() ?? [];
+        if (points.Count == 0) return;
+        if (_slide.Series.Count > 1)
+            _out.Diagnostics.Add(Diagnostic.Info("KW211", "A waterfall shows one series; the others are not shown.", _slide.Series[1].Span,
+                "Choose `chart/stacked` to show several."));
+        var unit = _slide.Field("unit")?.Plain.Trim();
+        var totalField = _slide.Field("total")?.Plain.Trim();
+        var totalLabel = totalField is "none" ? null : totalField is { Length: > 0 } t ? t : deck.Lang == "ja" ? "合計" : "Total";
+
+        var running = new List<(double From, double To)>();
+        double sum = 0;
+        foreach (var p in points) { running.Add((sum, sum + p.Value)); sum += p.Value; }
+        var levels = running.SelectMany(r => new[] { r.From, r.To }).Append(0).ToList();
+        var (low, high, step) = NiceScale(levels.Min(), levels.Max());
+        var decimals = Decimals(step);
+
+        var categories = points.Select(p => p.Label).ToList();
+        if (totalLabel is not null) categories.Add(totalLabel);
+        var anyKey = points.Any(p => E(p) == Emphasis.Key);
+        Rgb Color(DataPoint p) => E(p) == Emphasis.Key ? _p.Accent
+            : E(p) == Emphasis.Muted || anyKey || p.Value < 0 ? _p.Muted.Mix(_p.Bg, 0.45f)
+            : _p.Accent.Mix(_p.Bg, 0.45f);
+
+        var area = (X: AreaLeft, Y: top, W: AreaWidth, H: AreaBottom - top);
+        var labelStyle = Small with { Leading = 1.3f };
+        var valueStyle = Small with { Bold = true };
+        var tickW = Ticks(low, high, step, decimals).Max(tk => TextLayout.NaturalWidth(PlainPara(tk.Text), Small, fonts));
+        var left = area.X + tickW + 20;
+        var slot = (area.X + area.W - left) / categories.Count;
+        var labels = categories.Select(c => TextLayout.Typeset(PlainPara(c), labelStyle, slot - 12, Wrap.Balance, fonts)).ToList();
+        ReportCrowdedLabels(labels, _slide.Series);
+        var labelH = labels.Max(l => l.Height);
+        var unitH = unit is null ? 0 : Small.LineHeight + 8;
+        var calloutW = MathF.Min(MathF.Max(slot * 1.6f, 260), 440);
+        var calloutH = CalloutRoom(_slide.Series.Take(1).ToList(), calloutW);
+        var plot = (X: left, Y: area.Y + unitH + valueStyle.LineHeight + calloutH, W: area.X + area.W - left, H: area.H - unitH - valueStyle.LineHeight - calloutH - labelH - 16);
+        if (plot.H < 120) { Overflow(120 - plot.H, _slide.HeaderSpan); return; }
+        float Y(double v) => plot.Y + plot.H - (float)((v - low) / (high - low)) * plot.H;
+        GridAndUnit(low, high, step, decimals, unit, area, plot, horizontal: true, Y);
+
+        var barW = slot * 0.62f;
+        float X(int c) => plot.X + c * slot + (slot - barW) / 2;
+        for (var i = 0; i < points.Count; i++)
+        {
+            var p = points[i];
+            using var part = Part(p.Span);
+            var (y1, y2) = (Y(Math.Max(running[i].From, running[i].To)), Y(Math.Min(running[i].From, running[i].To)));
+            _out.Elements.Add(new RectElement(X(i), y1, barW, MathF.Max(1, y2 - y1), Color(p)));
+            var value = TextLayout.Typeset(PlainPara((p.Value > 0 && i > 0 ? "+" : "") + ValueText(p)), valueStyle, slot, Wrap.None, fonts);
+            Draw(value, X(i) + barW / 2 - value.Width / 2, y1 - value.Height - 4, _p.Fg, p.Span);
+            if (p.Callout is not null) DrawCallout(p, calloutW, X(i) + barW / 2, y1 - valueStyle.LineHeight - 12);
+            Region(p.Span, X(i), y1, barW, y2 - y1);
+            // The rule to the next column, at the level this one ends.
+            var next = i + 1 < categories.Count ? X(i + 1) : -1;
+            if (next >= 0) _out.Elements.Add(new LineElement(X(i) + barW, Y(running[i].To), next, Y(running[i].To), _p.Muted, 2));
+
+            // The total comes in with the last part.
+            if (i == points.Count - 1 && totalLabel is not null)
+            {
+                var c = categories.Count - 1;
+                var (t1, t2) = (Y(Math.Max(0, sum)), Y(Math.Min(0, sum)));
+                _out.Elements.Add(new RectElement(X(c), t1, barW, MathF.Max(1, t2 - t1), anyKey ? _p.Fg.Mix(_p.Bg, 0.4f) : _p.Accent));
+                var places = points.Max(q => q.Decimals);
+                var total = TextLayout.Typeset(PlainPara(sum.ToString(places > 0 ? "#,0." + new string('0', places) : "#,0", CultureInfo.InvariantCulture)), valueStyle, slot, Wrap.None, fonts);
+                Draw(total, X(c) + barW / 2 - total.Width / 2, t1 - total.Height - 4, _p.Fg, _slide.Field("total")?.Span);
+            }
+        }
+        for (var c = 0; c < categories.Count; c++)
+            Draw(labels[c], plot.X + c * slot + 6, plot.Y + plot.H + 12, _p.Muted, null, centerIn: slot - 12);
+        _out.Elements.Add(new LineElement(plot.X, Y(0), plot.X + plot.W, Y(0), _p.Fg, 2));
+        Check(plot.Y + plot.H + 12 + labelH, _slide.Series[0].Span);
+    }
+
     private float Legend(List<Series> series, Func<int, Rgb> color, float y)
     {
         var x = AreaLeft;
