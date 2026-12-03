@@ -619,9 +619,14 @@ public sealed class Server(JsonRpc rpc)
         };
     }
 
-    private static string PathOf(string uri)
+    /// <summary>
+    /// The file a URI names. VS Code escapes the drive's colon (<c>file:///c%3A/decks/a.kwr</c>), which .NET
+    /// reads as the path <c>/c:/decks/a.kwr</c>; the colon is unescaped first so the drive is a drive.
+    /// </summary>
+    internal static string PathOf(string uri)
     {
-        try { return new Uri(uri).LocalPath; }
+        var drive = System.Text.RegularExpressions.Regex.Replace(uri, "^(file:///[A-Za-z])%3[Aa]", "$1:");
+        try { return new Uri(drive).LocalPath; }
         catch (UriFormatException) { return uri; }
     }
 }

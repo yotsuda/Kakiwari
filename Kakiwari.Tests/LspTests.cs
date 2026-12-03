@@ -76,7 +76,11 @@ public class LspTests
         {
             var (rpc, client) = Start();
             await rpc.InvokeWithParameterObjectAsync<JsonElement>("initialize", new { capabilities = new { } });
-            var uri = new System.Uri(Path.Combine(dir.FullName, "deck.kwr")).AbsoluteUri;
+            // As VS Code sends it: the drive in lower case and its colon escaped (file:///c%3A/...).
+            var full = Path.Combine(dir.FullName, "deck.kwr");
+            var uri = OperatingSystem.IsWindows()
+                ? "file:///" + char.ToLowerInvariant(full[0]) + "%3A" + new System.Uri(full).AbsolutePath[2..]
+                : new System.Uri(full).AbsoluteUri;
             await rpc.NotifyWithParameterObjectAsync("textDocument/didOpen", new
             {
                 textDocument = new { uri, languageId = "kakiwari", version = 1, text = "slide text/statement\n  point a\n\nslide text/statement @skip\n  point b\n" },
@@ -84,7 +88,7 @@ public class LspTests
             Take(client.Diagnostics);
             var result = await rpc.InvokeWithParameterObjectAsync<JsonElement>("kakiwari/export", new { uri, format });
             Assert.True(File.Exists(result.GetProperty("path").GetString()));
-            Assert.EndsWith("deck." + format, result.GetProperty("path").GetString());
+            Assert.Equal(Path.ChangeExtension(full, format), result.GetProperty("path").GetString(), ignoreCase: true);
             Assert.Equal(slides, result.GetProperty("slides").GetInt32());
         }
         finally
