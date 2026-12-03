@@ -18,6 +18,9 @@ public class HtmlTests
         Assert.Contains("崩れの原因は、", html);        // the words stay, for search and screen readers
         Assert.DoesNotContain("src=\"http", html);      // nothing fetched from elsewhere
         Assert.Contains("<title>Kakiwari：AI が組むスライド</title>", html);
+        // The words are an aria-label, not an SVG <title>, which a browser floats as a tooltip over the slides.
+        Assert.Single(html.Split("<title>")[1..]);
+        Assert.Contains("aria-label=\"", html);
     }
 
     [Fact]

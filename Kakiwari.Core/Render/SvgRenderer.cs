@@ -13,7 +13,7 @@ public static class SvgRenderer
 {
     /// <param name="outlineText">
     /// Text as the outlines of its glyphs instead of <c>&lt;text&gt;</c>: for a file read on machines that may
-    /// not have the faces (the HTML export). The words are kept in the SVG's title for screen readers and search.
+    /// not have the faces (the HTML export). The words are kept in the SVG's aria-label for screen readers and search.
     /// </param>
     /// <param name="step">A step of a built slide (<see cref="SlideLayout.Steps"/>): its elements are drawn instead of the last picture.</param>
     /// <param name="wrap">Elements to put each in a group with these attributes (the HTML marks what comes in on a click, to move it).</param>
@@ -21,13 +21,16 @@ public static class SvgRenderer
         IReadOnlyDictionary<Element, string>? wrap = null)
     {
         var sb = new StringBuilder();
-        sb.Append(CultureInfo.InvariantCulture,
-            $"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 {SlideLayout.Width} {SlideLayout.Height}\" width=\"{SlideLayout.Width}\" height=\"{SlideLayout.Height}\" style=\"font-kerning:none;font-feature-settings:normal\"{(outlineText ? " role=\"img\"" : "")}>");
+        // The words go in aria-label, not a <title>: a browser shows an SVG's title as a tooltip wherever the
+        // pointer rests, which would float over the slides while presenting.
+        var label = "";
         if (outlineText)
         {
             var words = slide.Elements.OfType<TextBox>().Select(b => string.Join(" ", b.Lines.Select(l => string.Concat(l.Select(r => r.Text)))));
-            sb.Append("<title>").Append(Escape(string.Join(" / ", words))).Append("</title>");
+            label = $" role=\"img\" aria-label=\"{Escape(string.Join(" / ", words))}\"";
         }
+        sb.Append(CultureInfo.InvariantCulture,
+            $"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 {SlideLayout.Width} {SlideLayout.Height}\" width=\"{SlideLayout.Width}\" height=\"{SlideLayout.Height}\" style=\"font-kerning:none;font-feature-settings:normal\"{label}>");
         sb.Append(CultureInfo.InvariantCulture, $"<rect width=\"{SlideLayout.Width}\" height=\"{SlideLayout.Height}\" fill=\"{slide.Background.Hex}\"/>");
 
         var gradients = 0;
