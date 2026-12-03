@@ -8,14 +8,14 @@ public class DiagramTests
     private static Compilation Compile(string text) => Compilation.Create(text);
 
     private const string Tree = """
-        slide tree
+        slide hierarchy/tree
           point p
-          node Root
+          - Root
             weekly
-            node Left
-              node A
-              node B
-            node Right
+            - Left
+              - A
+              - B
+            - Right
         """;
 
     [Fact]
@@ -31,7 +31,7 @@ public class DiagramTests
     {
         var root = Assert.Single(Compile(Tree).Deck.Slides[0].Items);
         Assert.Equal("Root", root.Head.Plain);
-        Assert.Equal("weekly", Assert.Single(root.Body).Plain);
+        Assert.Equal("weekly", Assert.Single(root.Text).Plain);
         Assert.Equal(["Left", "Right"], root.Children.Select(c => c.Head.Plain));
         Assert.Equal(["A", "B"], root.Children[0].Children.Select(c => c.Head.Plain));
         Assert.Equal("A", Tree.Substring(root.Children[0].Children[0].Head.Span.Start, 1));
@@ -56,23 +56,23 @@ public class DiagramTests
     [Fact]
     public void A_crowded_tree_is_reported()
     {
-        var leaves = string.Join("\n", Enumerable.Range(1, 12).Select(i => $"    node Leaf {i}"));
-        var c = Compile($"slide tree\n  point p\n  node Root\n{leaves}");
+        var leaves = string.Join("\n", Enumerable.Range(1, 12).Select(i => $"    - Leaf {i}"));
+        var c = Compile($"slide hierarchy/tree\n  point p\n  - Root\n{leaves}");
         Assert.Contains(c.Diagnostics, d => d.Code == "KW307");
     }
 
     [Fact]
     public void A_tall_tree_overflows_like_anything_else()
     {
-        var text = string.Join("\n", Enumerable.Range(0, 6).Select(i => new string(' ', 2 + 2 * i) + $"node Level {i}\n" + new string(' ', 4 + 2 * i) + "a line of text under the label"));
-        var c = Compile("slide tree\n  point p\n" + text);
+        var text = string.Join("\n", Enumerable.Range(0, 6).Select(i => new string(' ', 2 + 2 * i) + $"- Level {i}\n" + new string(' ', 4 + 2 * i) + "a line of text under the label"));
+        var c = Compile("slide hierarchy/tree\n  point p\n" + text);
         Assert.Contains(c.Diagnostics, d => d.Code == "KW301");
     }
 
     [Fact]
     public void Timeline_events_sit_in_order_on_one_line()
     {
-        var c = Compile("slide timeline\n  point p\n  event 2026\n    Start\n  event 2027\n    Middle\n    more\n  event 2028\n    End");
+        var c = Compile("slide process/timeline\n  point p\n  - 2026\n    Start\n  - 2027\n    Middle\n    more\n  - 2028\n    End");
         Assert.DoesNotContain(c.Diagnostics, d => d.Code.StartsWith("KW3", StringComparison.Ordinal));
         var dots = c.Slides[0].Elements.OfType<EllipseElement>().ToList();
         Assert.Equal(3, dots.Count);
@@ -83,7 +83,7 @@ public class DiagramTests
     [Fact]
     public void Cycle_joins_each_stage_to_the_next_with_an_arrow()
     {
-        var c = Compile("slide cycle\n  point p\n  stage One\n  stage Two\n  stage Three\n  stage Four");
+        var c = Compile("slide process/cycle\n  point p\n  - One\n  - Two\n  - Three\n  - Four");
         var arrows = c.Slides[0].Elements.OfType<LineElement>().Where(l => l.Arrow).ToList();
         Assert.Equal(4, arrows.Count);
         Assert.DoesNotContain(c.Diagnostics, d => d.Code.StartsWith("KW3", StringComparison.Ordinal));
@@ -92,12 +92,12 @@ public class DiagramTests
     [Fact]
     public void Matrix_quadrants_overflow_at_their_own_edge()
     {
-        var fits = Compile("slide matrix\n  point p\n  quadrant A\n  quadrant B\n  quadrant C\n  quadrant D");
+        var fits = Compile("slide relation/matrix\n  point p\n  - A\n  - B\n  - C\n  - D");
         Assert.DoesNotContain(fits.Diagnostics, d => d.Code.StartsWith("KW3", StringComparison.Ordinal));
         var lines = string.Join("\n", Enumerable.Range(1, 8).Select(i => $"    line {i} of a quadrant that says far too much"));
-        var full = Compile($"slide matrix\n  point p\n  quadrant A\n{lines}\n  quadrant B\n  quadrant C\n  quadrant D");
+        var full = Compile($"slide relation/matrix\n  point p\n  - A\n{lines}\n  - B\n  - C\n  - D");
         Assert.Contains(full.Diagnostics, d => d.Code == "KW301");
-        Assert.Equal(1, Compile("slide matrix\n  point p\n  quadrant A\n  quadrant B\n  quadrant C").Diagnostics.Count(d => d.Code == "KW204"));
+        Assert.Equal(1, Compile("slide relation/matrix\n  point p\n  - A\n  - B\n  - C").Diagnostics.Count(d => d.Code == "KW204"));
     }
 
     [Fact]
@@ -108,11 +108,11 @@ public class DiagramTests
             var p = c.Slides[0].Elements.OfType<PolygonElement>().ElementAt(band).Points;
             return p[1].X - p[0].X;
         }
-        var pyramid = Compile("slide pyramid\n  point p\n  level A\n  level B\n  level C");
-        var funnel = Compile("slide funnel\n  point p\n  level A\n  level B\n  level C");
+        var pyramid = Compile("slide hierarchy/pyramid\n  point p\n  - A\n  - B\n  - C");
+        var funnel = Compile("slide process/funnel\n  point p\n  - A\n  - B\n  - C");
         Assert.True(TopWidth(pyramid, 0) < TopWidth(pyramid, 2));
         Assert.True(TopWidth(funnel, 0) > TopWidth(funnel, 2));
-        var crowded = Compile("slide pyramid\n  point p\n  level A label far too long to sit inside the narrow top band\n  level B");
+        var crowded = Compile("slide hierarchy/pyramid\n  point p\n  - A label far too long to sit inside the narrow top band\n  - B");
         Assert.Contains(crowded.Diagnostics, d => d.Code == "KW307");
     }
 
@@ -127,7 +127,7 @@ public class DiagramTests
     [Fact]
     public void Flow_draws_forward_edges_left_to_right_and_back_edges_round_the_outside()
     {
-        var c = Compile("slide flow\n  point p\n  node a A\n  node b B\n  node c C\n  edge a -> b\n  edge b -> c\n  edge c -> a again");
+        var c = Compile("slide process/flow\n  point p\n  - A #a\n  - B #b\n  - C #c\n  edge a -> b\n  edge b -> c\n  edge c -> a again");
         Assert.DoesNotContain(c.Diagnostics, d => d.Severity != Severity.Info && d.Code != "KW401");
         var boxes = c.Slides[0].Elements.OfType<RectElement>().Where(r => r.Radius >= 10).ToList();   // the nodes, not the label backgrounds
         Assert.True(boxes[0].X < boxes[1].X && boxes[1].X < boxes[2].X);
@@ -141,26 +141,34 @@ public class DiagramTests
     [Fact]
     public void Flow_edges_must_name_nodes_that_exist()
     {
-        var c = Compile("slide flow\n  point p\n  node api API\n  node db DB\n  edge api -> dbb\n  edge api db");
+        var c = Compile("slide process/flow\n  point p\n  - API #api\n  - DB #db\n  edge api -> dbb\n  edge api db");
         var unknown = Assert.Single(c.Diagnostics, d => d.Code == "KW201");
         Assert.Equal("Did you mean `db`?", unknown.Hint);
         Assert.Contains(c.Diagnostics, d => d.Code == "KW202" && d.Message.Contains("edge"));
-        Assert.Contains(Compile("slide flow\n  point p\n  node a A\n  node a B").Diagnostics, d => d.Code == "KW207");
+        Assert.Contains(Compile("slide process/flow\n  point p\n  - A #a\n  - B #a\n  edge a -> a").Diagnostics, d => d.Code == "KW207");
+    }
+
+    [Fact]
+    public void A_flow_without_edges_joins_its_items_in_order()
+    {
+        var c = Compile("slide process/flow\n  point p\n  - Write the point\n  - Measure\n  - Fix");
+        Assert.DoesNotContain(c.Diagnostics, d => d.Severity != Severity.Info && d.Code != "KW401");
+        Assert.Equal(2, c.Slides[0].Elements.OfType<LineElement>().Count(l => l.Arrow));
     }
 
     [Fact]
     public void A_word_too_wide_for_its_box_is_reported()
     {
-        var nodes = string.Join("\n", Enumerable.Range(1, 7).Select(i => $"  node n{i} Supercalifragilistic{i}"));
+        var nodes = string.Join("\n", Enumerable.Range(1, 7).Select(i => $"  - Supercalifragilistic{i} #n{i}"));
         var edges = string.Join("\n", Enumerable.Range(1, 6).Select(i => $"  edge n{i} -> n{i + 1}"));
-        var c = Compile($"slide flow\n  point p\n{nodes}\n{edges}");
+        var c = Compile($"slide process/flow\n  point p\n{nodes}\n{edges}");
         Assert.Contains(c.Diagnostics, d => d.Code == "KW315");
     }
 
     [Fact]
     public void Timeline_needs_two_events()
     {
-        var c = Compile("slide timeline\n  point p\n  event 2026\n    Only");
+        var c = Compile("slide process/timeline\n  point p\n  - 2026\n    Only");
         Assert.Contains(c.Diagnostics, d => d.Code == "KW204");
     }
 }

@@ -3,25 +3,53 @@ namespace Kakiwari.Language;
 /// <summary>A field: <c>keyword value</c> on one line, more lines indented under it.</summary>
 public sealed record FieldSpec(string Name, string Doc, bool Required = false);
 
+/// <summary>The parts of a slide's content a kind draws. What a kind does not draw is kept, and reported as not shown.</summary>
+[Flags]
+public enum Shows
+{
+    None = 0,
+    /// <summary><c>sub</c>: a smaller line under the point.</summary>
+    Sub = 1,
+    /// <summary><c>body</c>: paragraphs.</summary>
+    Body = 2,
+    /// <summary>The <c>- item</c> bullets.</summary>
+    Items = 4,
+    /// <summary>Table rows, <c>| a | b |</c>.</summary>
+    Rows = 8,
+    /// <summary>A ``` block.</summary>
+    Code = 16,
+    /// <summary><c>edge a -> b</c> lines.</summary>
+    Edges = 32,
+}
+
 /// <summary>
-/// A kind of slide: its layout, the fields it takes, and the items it holds. The kinds are the layout
-/// idioms a presentation designer reaches for (a statement, big numbers, a row of cards, steps, a
-/// comparison, a table, a quote...), so choosing the kind IS choosing how the point is made.
+/// A kind of slide: one way of drawing a slide's content. Every kind reads the same content (a point,
+/// a sub line, a body, the <c>- item</c> outline, rows, code), so changing the kind is changing one word;
+/// a kind draws the parts it can (<see cref="Shows"/>) and its own fields. The kinds are named
+/// <c>category/name</c>, the category being what the slide says (a process, a relation, a hierarchy,
+/// data...): within a category every kind says the same thing another way.
 /// </summary>
 public sealed record KindSpec(
+    string Category,
     string Name,
     string Doc,
-    IReadOnlyList<FieldSpec> Fields,
-    string? Item = null,
-    string? ItemDoc = null,
+    Shows Shows,
+    IReadOnlyList<FieldSpec>? Own = null,
     int MinItems = 0,
     int MaxItems = 0,
-    bool Bullets = false,
-    bool Table = false,
-    bool Code = false,
-    bool HasPoint = true,
-    string Example = "",
-    bool Edges = false);
+    string? ItemDoc = null,
+    bool Panel = true,
+    bool NeedsPoint = true,
+    string Example = "")
+{
+    /// <summary>The name written after <c>slide</c>: <c>category/name</c>.</summary>
+    public string Id => Category + "/" + Name;
+
+    /// <summary>The fields of this kind only (not the shared ones).</summary>
+    public IReadOnlyList<FieldSpec> Fields => Own ?? [];
+
+    public bool Draws(Shows part) => (Shows & part) == part;
+}
 
 /// <summary>
 /// The language in one place. The binder, completion, hover and the guide for an AI all read it, so
@@ -33,16 +61,13 @@ public static class Spec
         "The one thing this slide says, as a sentence: it is the slide's headline. Read in order, the points tell the whole story (`kakiwari story`).",
         Required: true);
 
-    private static readonly FieldSpec Src = new("src", "The image file (PNG, JPEG, WebP), relative to the deck. Reported if it would be enlarged enough to blur (KW306).", Required: true);
-    private static readonly FieldSpec Caption = new("caption", "A small line under the picture: what it is, or where it is from.");
-    private static readonly FieldSpec Fit = new("fit", "`contain` shows all of the picture (the default); `cover` fills the space and crops what overflows.");
-    private static readonly FieldSpec Focus = new("focus", "What to keep when the picture is cropped: `center` (the default), `top`, `bottom`, `left` or `right`.");
-
-    public static readonly IReadOnlyList<string> Fits = ["contain", "cover"];
-    public static readonly IReadOnlyList<string> Focuses = ["center", "top", "bottom", "left", "right"];
-
-    /// <summary>The item text may hold a picture: a line written <c>![alt](path)</c>.</summary>
-    public const string ItemImageDoc = " A line `![alt](path)` puts a picture there.";
+    /// <summary>The content every kind reads; each kind draws what it can of it.</summary>
+    public static readonly IReadOnlyList<FieldSpec> ContentFields =
+    [
+        Point,
+        new("sub", "A smaller line under the point (statement, closing, cover, photo)."),
+        new("body", "Paragraphs, a line each (more lines indented under it): beside a picture, over a list."),
+    ];
 
     public static readonly IReadOnlyList<FieldSpec> CommonFields =
     [
@@ -50,6 +75,27 @@ public static class Spec
         new("source", "Where a figure or a quote comes from: one small line at the bottom left."),
         new("tone", "The slide's background: `base`, `alt` (the second tone) or `accent` (a statement in the accent color)."),
     ];
+
+    private static readonly FieldSpec Src = new("src", "The image file (PNG, JPEG, WebP), relative to the deck. Reported if it would be enlarged enough to blur (KW306).");
+    private static readonly FieldSpec Caption = new("caption", "A small line under the picture: what it is, or where it is from.");
+    private static readonly FieldSpec Fit = new("fit", "`contain` shows all of the picture (the default); `cover` fills the space and crops what overflows.");
+    private static readonly FieldSpec Focus = new("focus", "What to keep when the picture is cropped: `center` (the default), `top`, `bottom`, `left` or `right`.");
+    private static readonly FieldSpec Center = new("center", "What the items share, or turn around: written at the middle.");
+    private static readonly FieldSpec Unit = new("unit", "The unit of the values, shown over the axis: `億円`, `%`, `users`.");
+    private static readonly FieldSpec Highlight = new("highlight", "The category to show in the accent color, the others muted: the one the point is about.");
+    private static readonly FieldSpec By = new("by", "Who said it, or who presents it.");
+
+    public static readonly IReadOnlyList<string> Fits = ["contain", "cover"];
+    public static readonly IReadOnlyList<string> Focuses = ["center", "top", "bottom", "left", "right"];
+
+    /// <summary>What every outline kind says about its items.</summary>
+    private const string Outline = "`- <label>`, its text indented under it." + ItemImageDoc;
+
+    /// <summary>The item text may hold a picture: a line written <c>![alt](path)</c>.</summary>
+    public const string ItemImageDoc = " A line `![alt](path)` puts a picture there.";
+
+    /// <summary>How data is written, for every chart.</summary>
+    private const string Data = "`- <label> <value>`, one per point; for several series, `- <series>` with its points as bullets under it.";
 
     public static readonly IReadOnlyList<FieldSpec> DeckFields =
     [
@@ -77,161 +123,178 @@ public static class Spec
 
     public static readonly IReadOnlyList<FieldSpec> SectionFields =
     [
-        new("story", "This part of the story in one sentence. Shown on a `divider` slide."),
+        new("story", "This part of the story in one sentence. Shown on a `deck/divider` slide."),
     ];
+
+    /// <summary>The categories, in the order the kinds are listed, each with what it is for.</summary>
+    public static readonly IReadOnlyDictionary<string, string> Categories = new Dictionary<string, string>
+    {
+        ["deck"] = "The frame of the talk: its cover, its section openers, its last slide.",
+        ["text"] = "Words: one claim, a quotation, a few paragraphs, code.",
+        ["list"] = "Parallel things side by side: ideas, figures.",
+        ["process"] = "Things in order: steps, stages that repeat, dates, a flow of boxes, a narrowing.",
+        ["relation"] = "How things stand to each other: overlap, a hub, two axes, two sides.",
+        ["hierarchy"] = "What rests on or comes under what.",
+        ["chart"] = "Numbers: columns, bars, a line, a pie, a table.",
+        ["picture"] = "A picture: large, beside text, or behind it.",
+        ["layout"] = "Several kinds on one slide.",
+    };
 
     public static readonly IReadOnlyList<KindSpec> Kinds =
     [
-        new("cover", "The title slide.",
-            [new("title", "The deck's title.", Required: true), new("sub", "A line under the title."),
-             new("by", "Who presents it."), new("date", "When.")],
-            HasPoint: false,
-            Example: "slide cover\n  title Kakiwari\n  sub Slides an AI can typeset\n  by Platform team\n  date 2026-12-03"),
+        // ---- deck
+        new("deck", "cover", "The title slide: the point is the title (the deck's title if left out), `sub` a line under it.",
+            Shows.Sub, [By, new("date", "When.")], Panel: false, NeedsPoint: false,
+            Example: "slide deck/cover\n  point Kakiwari\n  sub Slides an AI can typeset\n  by Platform team\n  date 2026-12-03"),
+        new("deck", "divider", "Opens a section: its number, its title and its story sentence. Takes no content of its own.",
+            Shows.None, Panel: false, NeedsPoint: false,
+            Example: "section The problem\n  story Slides break, and their author cannot tell\n\nslide deck/divider"),
+        new("deck", "closing", "The last slide: the ask, on the accent color.",
+            Shows.Sub, Panel: false,
+            Example: "slide deck/closing\n  point Let's keep building it\n  sub Next: editable PPTX"),
 
-        new("divider", "Opens a section: its number, its title and its story sentence. Takes no content of its own.",
-            [], HasPoint: false,
-            Example: "section The problem\n  story Slides break, and their author cannot tell\n\nslide divider"),
+        // ---- text
+        new("text", "statement", "One sentence, large. For the claim the audience must remember.",
+            Shows.Sub,
+            Example: "slide text/statement\n  point Overflow comes from **guessing**, not measuring\n  sub Text width, line count: all estimated"),
+        new("text", "plain", "Paragraphs and bullets. Prefer a diagram when the items are parallel, ordered or related: plain text is the last resort.",
+            Shows.Body | Shows.Items, MaxItems: 8, ItemDoc: "`- <text>`, a bullet; lines indented under it continue it.",
+            Example: "slide text/plain\n  point Why it matters\n  body One sentence of context.\n  - First reason\n  - Second reason"),
+        new("text", "quote", "A quotation, large, with who said it. The point is the quotation.",
+            Shows.None, [By],
+            Example: "slide text/quote\n  point Typography exists to honor content\n  by Robert Bringhurst"),
+        new("text", "code", "A code listing. Lines do not wrap: a line too wide is reported (KW302).",
+            Shows.Code,
+            Example: "slide text/code\n  point A slide is a few lines\n  ```kakiwari\n  slide text/statement\n    point Measure, don't guess\n  ```"),
 
-        new("statement", "One sentence, large. For the claim the audience must remember.",
-            [Point, new("sub", "A smaller line under it.")],
-            Example: "slide statement\n  point Overflow comes from **guessing**, not measuring\n  sub Text width, line count: all estimated"),
+        // ---- list
+        new("list", "cards", "Two to four parallel ideas, as cards in a row. The way to turn a list into something to look at.",
+            Shows.Items, MinItems: 2, MaxItems: 4, ItemDoc: "`- <heading>`, its text indented under it (lines, or `- ` bullets)." + ItemImageDoc,
+            Example: "slide list/cards\n  point Three things set it apart\n  - Measures\n    Real fonts, real widths\n  - Explains\n    Every finding says what to do\n  - Remembers\n    One slide relaid per edit"),
+        new("list", "stats", "Big figures with a label each, side by side.",
+            Shows.Items, MinItems: 1, MaxItems: 4, ItemDoc: "`- <figure>`, its label indented under it.",
+            Example: "slide list/stats\n  point Measured, not estimated\n  - 0 px\n    of overflow ships\n  - 1 slide\n    laid out per keystroke"),
 
-        new("number", "Big figures with a label each, side by side.",
-            [Point], Item: "stat", ItemDoc: "`stat <figure>`, the label indented under it.", MinItems: 1, MaxItems: 4,
-            Example: "slide number\n  point Measured, not estimated\n  stat 0 px\n    of overflow ships\n  stat 1 slide\n    laid out per keystroke"),
+        // ---- process
+        new("process", "steps", "A sequence: numbered steps joined by a line.",
+            Shows.Items, MinItems: 2, MaxItems: 5, ItemDoc: Outline,
+            Example: "slide process/steps\n  point How a deck gets written\n  - Brief\n    Audience, goal, time\n  - Story\n    One point per slide\n  - Check\n    Fix what it measures"),
+        new("process", "chevron", "A process as arrows pointing on: few steps with short labels, the text under each.",
+            Shows.Items, MinItems: 2, MaxItems: 6, ItemDoc: Outline,
+            Example: "slide process/chevron\n  point Three moves, in order\n  - Write\n    the point first\n  - Measure\n  - Fix"),
+        new("process", "cycle", "Stages that repeat: each leads to the next, the last back to the first.",
+            Shows.Items, MinItems: 3, MaxItems: 6, ItemDoc: Outline,
+            Example: "slide process/cycle\n  point Every edit goes round the same loop\n  - Write\n  - Measure\n  - Fix"),
+        new("process", "timeline", "Dated events along a line: a history, a plan, a roadmap.",
+            Shows.Items, MinItems: 2, MaxItems: 6, ItemDoc: "`- <when>`; under it, the first line is what happened (bold), more lines say more.",
+            Example: "slide process/timeline\n  point A year from idea to release\n  - 2026-04\n    The idea\n  - 2026-09\n    First prototype\n  - 2027-03\n    Release"),
+        new("process", "flow", "Boxes joined by arrows: a system, a pipeline, a process with branches. Without `edge` lines the items are joined in order; with them, Kakiwari places the boxes in layers along the arrows.",
+            Shows.Items | Shows.Edges, [new("direction", "Which way the arrows run: `right` (the default) or `down`.")],
+            MinItems: 2, MaxItems: 12, ItemDoc: "`- <label> #name`: the name is what `edge` lines refer to (a one-word label is its own name); a line or two under it.",
+            Example: "slide process/flow\n  point A request passes three services\n  - Browser #web\n  - API server #api\n    checks the token\n  - Database #db\n  edge web -> api\n  edge api -> db writes"),
+        new("process", "funnel", "Stages that narrow: many in, few out, the widest on top.",
+            Shows.Items, MinItems: 2, MaxItems: 5, ItemDoc: "`- <label>`, top first; its text indented under it goes beside the funnel.",
+            Example: "slide process/funnel\n  point Most visitors leave before trying it\n  - Visit\n    10,000\n  - Try\n    800\n  - Buy\n    90"),
 
-        new("cards", "Two to four parallel ideas, as cards in a row. The way to turn a list into something to look at.",
-            [Point], Item: "card", ItemDoc: "`card <heading>`, its text indented under it (lines, or `- ` bullets)." + ItemImageDoc, MinItems: 2, MaxItems: 4,
-            Example: "slide cards\n  point Three things set it apart\n  card Measures\n    Real fonts, real widths\n  card Explains\n    Every finding says what to do\n  card Remembers\n    One slide relaid per edit"),
+        // ---- relation
+        new("relation", "venn", "Two or three sets that overlap: what they share is the point, written at the center.",
+            Shows.Items, [Center], MinItems: 2, MaxItems: 3, ItemDoc: "`- <label>`, a line or two under it.",
+            Example: "slide relation/venn\n  point A good slide is all three at once\n  center Kakiwari\n  - Clear\n  - Measured\n  - Editable"),
+        new("relation", "radial", "One idea at the center and what surrounds it: parts, stakeholders, consequences.",
+            Shows.Items, [Center], MinItems: 2, MaxItems: 8, ItemDoc: "`- <label>`, a line under it. Without `center`, the first item is the hub.",
+            Example: "slide relation/radial\n  point Everything turns on the measured layout\n  center Measured layout\n  - Preview\n  - PDF\n  - PPTX\n  - Viewer"),
+        new("relation", "matrix", "Four quadrants on two axes: where things stand on two questions at once.",
+            Shows.Items, [new("x-axis", "What the horizontal axis measures, low to high (shown under the grid)."),
+                          new("y-axis", "What the vertical axis measures, low to high (shown above the grid).")],
+            MinItems: 4, MaxItems: 4, ItemDoc: "`- <label>`, in reading order: top left, top right, bottom left, bottom right.",
+            Example: "slide relation/matrix\n  point Do first what matters and is urgent\n  x-axis Urgency\n  y-axis Importance\n  - Plan\n  - Do now\n  - Drop\n  - Delegate"),
+        new("relation", "compare", "Two sides: before and after, theirs and ours. The second side is the one to favor.",
+            Shows.Items, MinItems: 2, MaxItems: 2, ItemDoc: "`- <label>`, its text indented under it (lines, or `- ` bullets)." + ItemImageDoc,
+            Example: "slide relation/compare\n  point Measuring beats guessing\n  - Today\n    - Width guessed per character\n  - Kakiwari\n    - Width from the font itself"),
 
-        new("steps", "A sequence: numbered steps joined by a line.",
-            [Point], Item: "step", ItemDoc: "`step <heading>`, its text indented under it." + ItemImageDoc, MinItems: 2, MaxItems: 5,
-            Example: "slide steps\n  point How a deck gets written\n  step Brief\n    Audience, goal, time\n  step Story\n    One point per slide\n  step Check\n    Fix what it measures"),
+        // ---- hierarchy
+        new("hierarchy", "tree", "A hierarchy drawn top-down: an organization, a breakdown, a decision. The bullets under an item are its children.",
+            Shows.Items, MinItems: 1, MaxItems: 3, ItemDoc: "`- <label>`; bullets indented under it are its children, other lines its text.",
+            Example: "slide hierarchy/tree\n  point Decisions flow down three levels\n  - Board\n    - Engineering\n      - Team A\n      - Team B\n    - Sales"),
+        new("hierarchy", "pyramid", "Levels that build on each other, the narrowest on top.",
+            Shows.Items, MinItems: 2, MaxItems: 5, ItemDoc: "`- <label>`, top first; its text indented under it goes beside the pyramid.",
+            Example: "slide hierarchy/pyramid\n  point Each layer rests on the one below\n  - Insight\n  - Knowledge\n  - Data"),
 
-        new("compare", "Two sides: before and after, theirs and ours. The second side is the one to favor.",
-            [Point], Item: "side", ItemDoc: "`side <label>`, its text indented under it (lines, or `- ` bullets)." + ItemImageDoc, MinItems: 2, MaxItems: 2,
-            Example: "slide compare\n  point Measuring beats guessing\n  side Today\n    - Width guessed per character\n  side Kakiwari\n    - Width from the font itself"),
+        // ---- chart
+        new("chart", "column", "Vertical bars: values side by side. One series speaks through `highlight`; several get a legend.",
+            Shows.Items, [Unit, Highlight], MinItems: 1, MaxItems: 12, ItemDoc: Data,
+            Example: "slide chart/column\n  point Sales doubled in three years\n  unit $M\n  highlight 2026\n  - 2024 6.1\n  - 2025 8.4\n  - 2026 12.4"),
+        new("chart", "bar", "Horizontal bars: long labels, a ranking.",
+            Shows.Items, [Unit, Highlight], MinItems: 1, MaxItems: 12, ItemDoc: Data,
+            Example: "slide chart/bar\n  point Most time goes to fixing layout\n  unit %\n  highlight Layout\n  - Layout 46\n  - Writing 31\n  - Review 23"),
+        new("chart", "line", "A trend over time.",
+            Shows.Items, [Unit, Highlight], MinItems: 1, MaxItems: 24, ItemDoc: Data,
+            Example: "slide chart/line\n  point Users grew every quarter\n  unit k\n  - Q1 12\n  - Q2 19\n  - Q3 31\n  - Q4 44"),
+        new("chart", "pie", "Shares of a whole: few slices, the largest first. The highlighted slice is in the accent color.",
+            Shows.Items, [Highlight], MinItems: 2, MaxItems: 6, ItemDoc: Data,
+            Example: "slide chart/pie\n  point Most time goes to fixing layout\n  highlight Layout\n  - Layout 46\n  - Writing 31\n  - Review 23"),
+        new("chart", "table", "Rows and columns. Written as `| a | b |` rows (the first is the header); without rows, the data or the items become the table.",
+            Shows.Rows | Shows.Items, [Unit, Highlight], MaxItems: 12, ItemDoc: "Rows, or " + Data + " Items that are not data become two columns: the label, and its text.",
+            Example: "slide chart/table\n  point Only one of them measures\n  | Tool | Measures | Editable PPTX |\n  | Marp | no | no |\n  | Kakiwari | yes | yes |"),
 
-        new("timeline", "Dated events along a line: a history, a plan, a roadmap.",
-            [Point], Item: "event", ItemDoc: "`event <when>`; under it, the first line is what happened (bold), more lines say more.", MinItems: 2, MaxItems: 6,
-            Example: "slide timeline\n  point A year from idea to release\n  event 2026-04\n    The idea\n  event 2026-09\n    First prototype\n  event 2027-03\n    Release"),
+        // ---- picture
+        new("picture", "image", "A picture as large as the slide allows, under the headline, with a caption.",
+            Shows.None, [Src, Caption, Fit, Focus],
+            Example: "slide picture/image\n  point The preview follows the cursor\n  src images/preview.png\n  caption VS Code, live preview"),
+        new("picture", "figure", "A picture beside text: the picture makes the point, the text says what to see in it.",
+            Shows.Body | Shows.Items, [Src, Caption, Fit, Focus, new("side", "Where the picture goes: `left` (the default) or `right`.")],
+            MaxItems: 5, ItemDoc: "`- <text>`, a bullet beside the picture.",
+            Example: "slide picture/figure\n  point The preview shows what was measured\n  src images/preview.png\n  - A red frame marks an overflow\n  - Click a slide to reach its text"),
+        new("picture", "photo", "A photograph over the whole slide, the point written on it. The scrim under the text is made as dark as the photo needs for the text to read (4.5:1).",
+            Shows.Sub, [Src, Focus, Caption], Panel: false,
+            Example: "slide picture/photo\n  point Every slide, measured\n  src images/hall.jpg\n  focus top"),
 
-        new("tree", "A hierarchy drawn top-down: an organization, a breakdown, a decision. Nodes nest by indentation.",
-            [Point], Item: "node", ItemDoc: "`node <label>`; indented under it, more `node` lines are its children, other lines its text.", MinItems: 1, MaxItems: 3,
-            Example: "slide tree\n  point Decisions flow down three levels\n  node Board\n    node Engineering\n      node Team A\n      node Team B\n    node Sales"),
-
-        new("chart", "Numbers as a chart: columns, bars or a line. One series speaks through `highlight`; several get a legend.",
-            [Point,
-             new("type", "`column` (vertical bars, the default), `bar` (horizontal, for long labels or a ranking) or `line` (a trend over time)."),
-             new("unit", "The unit of the values, shown over the axis: `億円`, `%`, `users`."),
-             new("highlight", "The category to show in the accent color, the others muted: the one the point is about.")],
-            Item: "series", ItemDoc: "`series <name>`, a line per point under it: `<label> <value>`.", MinItems: 1, MaxItems: 6,
-            Example: "slide chart\n  point Sales doubled in three years\n  unit $M\n  highlight 2026\n  series Sales\n    2024 6.1\n    2025 8.4\n    2026 12.4"),
-
-        new("split", "Two or three panels side by side, each any kind: a diagram on one side and text on the other, a chart beside a table.",
-            [Point, new("widths", "How the width is shared, one number per panel, as `60 40`. Equal if left out.")],
-            Item: "panel", ItemDoc: "`panel <kind>`, then that kind's lines indented under it, as on a slide of that kind. A `point` in a panel is its heading.", MinItems: 2, MaxItems: 3,
-            Example: "slide split\n  point A good slide is all three at once\n  widths 55 45\n  panel venn\n    center Kakiwari\n    - Clear\n    - Measured\n    - Editable\n  panel text\n    body Miss one and the slide fails.\n    - Unclear: not read\n    - Broken: not trusted"),
-
-        new("text", "Paragraphs and bullets: the words beside a diagram in a split, or a slide of plain text.",
-            [Point, new("body", "Paragraphs, a line each (more lines indented under it).")],
-            Bullets: true, MaxItems: 8,
-            Example: "slide text\n  point Why it matters\n  body One sentence of context.\n  - First reason\n  - Second reason"),
-
-        new("flow", "Boxes joined by arrows: a system, a pipeline, a process with branches. Write the nodes and the edges; Kakiwari places them in layers along the arrows.",
-            [Point, new("direction", "Which way the arrows run: `right` (the default) or `down`.")],
-            Item: "node", ItemDoc: "`node <name> <label>`: the name is for `edge` lines, the label is shown; a line or two under it.", MinItems: 2, MaxItems: 12,
-            Edges: true,
-            Example: "slide flow\n  point A request passes three services\n  node web Browser\n  node api API server\n    checks the token\n  node db Database\n  edge web -> api\n  edge api -> db writes"),
-
-        new("chevron", "A process as arrows pointing on: few steps with short labels, the text under each.",
-            [Point], Item: "step", ItemDoc: "`step <label>` (or `- <label>`), a line or two under it.", MinItems: 2, MaxItems: 6,
-            Example: "slide chevron\n  point Three moves, in order\n  - Write\n    the point first\n  - Measure\n  - Fix"),
-
-        new("venn", "Two or three sets that overlap: what they share is the point, written at the center.",
-            [Point, new("center", "What the sets share, written where they overlap.")],
-            Item: "set", ItemDoc: "`set <label>` (or `- <label>`), a line or two under it.", MinItems: 2, MaxItems: 3,
-            Example: "slide venn\n  point A good slide is all three at once\n  center Kakiwari\n  - Clear\n  - Measured\n  - Editable"),
-
-        new("radial", "One idea at the center and what surrounds it: parts, stakeholders, consequences.",
-            [Point, new("center", "The hub. Without it, the first item is the hub.")],
-            Item: "spoke", ItemDoc: "`spoke <label>` (or `- <label>`), a line under it.", MinItems: 2, MaxItems: 8,
-            Example: "slide radial\n  point Everything turns on the measured layout\n  center Measured layout\n  - Preview\n  - PDF\n  - PPTX\n  - Viewer"),
-
-        new("cycle", "Stages that repeat: each leads to the next, the last back to the first.",
-            [Point], Item: "stage", ItemDoc: "`stage <label>`, a line or two under it.", MinItems: 3, MaxItems: 6,
-            Example: "slide cycle\n  point Every edit goes round the same loop\n  stage Write\n  stage Measure\n  stage Fix"),
-
-        new("matrix", "Four quadrants on two axes: where things stand on two questions at once.",
-            [Point, new("x-axis", "What the horizontal axis measures, low to high (shown under the grid)."),
-             new("y-axis", "What the vertical axis measures, low to high (shown above the grid).")],
-            Item: "quadrant", ItemDoc: "`quadrant <label>`, in reading order: top left, top right, bottom left, bottom right.", MinItems: 4, MaxItems: 4,
-            Example: "slide matrix\n  point Do first what matters and is urgent\n  x-axis Urgency\n  y-axis Importance\n  quadrant Plan\n  quadrant Do now\n  quadrant Drop\n  quadrant Delegate"),
-
-        new("pyramid", "Levels that build on each other, the narrowest on top.",
-            [Point], Item: "level", ItemDoc: "`level <label>`, top first; its text indented under it goes beside the pyramid.", MinItems: 2, MaxItems: 5,
-            Example: "slide pyramid\n  point Each layer rests on the one below\n  level Insight\n  level Knowledge\n  level Data"),
-
-        new("funnel", "Stages that narrow: many in, few out, the widest on top.",
-            [Point], Item: "level", ItemDoc: "`level <label>`, top first; its text indented under it goes beside the funnel.", MinItems: 2, MaxItems: 5,
-            Example: "slide funnel\n  point Most visitors leave before trying it\n  level Visit\n    10,000\n  level Try\n    800\n  level Buy\n    90"),
-
-        new("list", "A short list. Prefer `cards`, `table` or `steps`: a list is the last resort.",
-            [Point], Bullets: true, MinItems: 2, MaxItems: 6,
-            Example: "slide list\n  point What the prototype does\n  - Parses losslessly\n  - Measures every line\n  - Previews as you type"),
-
-        new("table", "Rows and columns. The first row is the header.",
-            [Point], Table: true,
-            Example: "slide table\n  point Only one of them measures\n  | Tool | Measures | Editable PPTX |\n  | Marp | no | no |\n  | Kakiwari | yes | planned |"),
-
-        new("quote", "A quotation, large, with who said it. `point` is the quotation.",
-            [Point, new("by", "Who said it.")],
-            Example: "slide quote\n  point Typography exists to honor content\n  by Robert Bringhurst"),
-
-        new("code", "A code listing. Lines do not wrap: a line too wide is reported (KW302).",
-            [Point], Code: true,
-            Example: "slide code\n  point A slide is a few lines\n  ```kakiwari\n  slide statement\n    point Measure, don't guess\n  ```"),
-
-        new("image", "A picture as large as the slide allows, under the headline, with a caption.",
-            [Point, Src, Caption, Fit, Focus],
-            Example: "slide image\n  point The preview follows the cursor\n  src images/preview.png\n  caption VS Code, live preview"),
-
-        new("figure", "A picture beside text: the picture makes the point, the text says what to see in it.",
-            [Point, Src, Caption, Fit, Focus,
-             new("side", "Where the picture goes: `left` (the default) or `right`."),
-             new("body", "Text beside the picture, a line per paragraph (more lines indented under it).")],
-            Bullets: true, MaxItems: 5,
-            Example: "slide figure\n  point The preview shows what was measured\n  src images/preview.png\n  - A red frame marks an overflow\n  - Click a slide to reach its text"),
-
-        new("photo", "A photograph over the whole slide, the point written on it. The scrim under the text is made as dark as the photo needs for the text to read (4.5:1).",
-            [Point, Src, Focus, new("sub", "A smaller line under the point."), Caption],
-            Example: "slide photo\n  point Every slide, measured\n  src images/hall.jpg\n  focus top"),
-
-        new("closing", "The last slide: the ask, on the accent color.",
-            [Point, new("sub", "A smaller line under it.")],
-            Example: "slide closing\n  point Let's keep building it\n  sub Next: editable PPTX"),
+        // ---- layout
+        new("layout", "split", "Two or three panels side by side, each any kind: a diagram on one side and text on the other, a chart beside a table.",
+            Shows.None, [new("widths", "How the width is shared, one number per panel, as `60 40`. Equal if left out.")],
+            MinItems: 2, MaxItems: 3, ItemDoc: "`panel <kind>`, then that kind's content indented under it, as on a slide of that kind. A `point` in a panel is its heading.",
+            Panel: false,
+            Example: "slide layout/split\n  point A good slide is all three at once\n  widths 55 45\n  panel relation/venn\n    center Kakiwari\n    - Clear\n    - Measured\n    - Editable\n  panel text/plain\n    body Miss one and the slide fails.\n    - Unclear: not read\n    - Broken: not trusted"),
     ];
 
-    public static KindSpec? Kind(string name) => Kinds.FirstOrDefault(k => k.Name == name);
+    /// <summary>A kind by its full name, <c>category/name</c>.</summary>
+    public static KindSpec? Kind(string id) => Kinds.FirstOrDefault(k => k.Id == id);
+
+    /// <summary>The full names of all kinds.</summary>
+    public static IReadOnlyList<string> KindIds { get; } = Kinds.Select(k => k.Id).ToList();
 
     /// <summary>
-    /// The kinds that take the outline form (<c>- item</c>, text indented under it): every diagram whose items
-    /// are a label and some text. Between these the kind can be changed by one word, the content kept;
-    /// the VS Code preview offers them side by side. Charts (data) and flows (named edges) do not.
+    /// What to suggest for a kind written wrong: a bare name (<c>pie</c>) is the kind of that name, which
+    /// names are unique across the categories for; otherwise the nearest full name.
     /// </summary>
-    public static readonly IReadOnlyList<string> OutlineKinds =
-        ["cards", "steps", "chevron", "cycle", "radial", "venn", "pyramid", "funnel", "tree", "matrix", "timeline", "compare", "number"];
+    public static string? SuggestKind(string written, IEnumerable<string>? among = null)
+    {
+        var ids = (among ?? KindIds).ToList();
+        string? ByName(string name) => ids.FirstOrDefault(i => i.EndsWith("/" + name, StringComparison.Ordinal));
+        if (written.Contains('/'))
+        {
+            // The right name in the wrong category (`process/venn`) is the kind of that name.
+            return ByName(written[(written.IndexOf('/') + 1)..]) ?? Suggest(written, ids);
+        }
+        return ByName(written) ?? (Suggest(written, ids.Select(i => i[(i.IndexOf('/') + 1)..])) is { } near ? ByName(near) : null);
+    }
 
-    public static bool TakesOutline(KindSpec kind) => OutlineKinds.Contains(kind.Name);
+    /// <summary>The kinds of a category, in order.</summary>
+    public static IReadOnlyList<KindSpec> InCategory(string category) => Kinds.Where(k => k.Category == category).ToList();
 
     /// <summary>The kinds a panel of a split slide can be: all but those that need the whole slide.</summary>
-    public static IReadOnlyList<string> PanelKinds =>
-        Kinds.Select(k => k.Name).Where(n => n is not ("cover" or "divider" or "photo" or "closing" or "split")).ToList();
+    public static IReadOnlyList<string> PanelKinds { get; } = Kinds.Where(k => k.Panel).Select(k => k.Id).ToList();
 
-    /// <summary>The item words of the diagram kinds; any of them is an item on any diagram.</summary>
-    public static IReadOnlyList<string> OutlineItemWords => Kinds.Where(TakesOutline).Select(k => k.Item!).Distinct().ToList();
+    /// <summary>The kinds offered side by side in the preview's gallery: every kind that draws the outline.</summary>
+    public static IReadOnlyList<string> GalleryKinds { get; } = Kinds.Where(k => k.Draws(Shows.Items) && k.Panel).Select(k => k.Id).ToList();
 
-    public static IEnumerable<FieldSpec> FieldsOf(KindSpec kind) => kind.Fields.Concat(CommonFields);
+    /// <summary>The fields a slide of this kind can hold: the content, its own, and the common ones.</summary>
+    public static IEnumerable<FieldSpec> FieldsOf(KindSpec kind) =>
+        (kind.NeedsPoint || kind.Name == "cover" ? ContentFields : ContentFields.Skip(1)).Concat(kind.Fields).Concat(CommonFields);
+
+    /// <summary>Every field any kind takes: a field of another kind is kept, not refused (it shows again when the kind changes back).</summary>
+    public static IReadOnlyList<FieldSpec> AllSlideFields { get; } =
+        ContentFields.Concat(CommonFields).Concat(Kinds.SelectMany(k => k.Fields)).DistinctBy(f => f.Name).ToList();
 
     public static readonly IReadOnlyList<string> Looks = ["paper", "ink", "field"];
 
@@ -242,8 +305,8 @@ public static class Spec
         ["deck"] = "The deck: its title, then the brief indented under it (audience, goal, time, look).",
         ["section"] = "A part of the story: its title, then `story` with one sentence. Slides below it belong to it.",
         ["theme"] = "The look of every page: `base`, `colors`, `fonts`, `logo`, `footer`, `section-label` indented under it. In the deck, or in a `.kwt` file the deck names with `template`.",
-        ["slide"] = "A slide: `slide <kind>`, then its fields and items indented under it. Kinds: "
-                    + string.Join(", ", Kinds.Select(k => k.Name)) + ".",
+        ["slide"] = "A slide: `slide <category>/<kind>`, then its content indented under it: `point`, `- items`, fields. Categories: "
+                    + string.Join(", ", Categories.Keys) + ".",
     };
 
     /// <summary>The nearest name, for "did you mean".</summary>

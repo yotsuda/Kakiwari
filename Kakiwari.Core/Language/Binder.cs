@@ -278,11 +278,11 @@ public sealed class Binder
         var kind = Spec.Kind(kindName);
         if (kind is null)
         {
-            var suggestion = Spec.Suggest(kindName, Spec.Kinds.Select(k => k.Name));
+            var suggestion = Spec.SuggestKind(kindName);
             _diagnostics.Add(Diagnostic.Error("KW201",
-                kindName.Length == 0 ? "A slide needs a kind." : $"There is no slide kind `{kindName}`.",
+                kindName.Length == 0 ? "A slide needs a kind: `slide <category>/<kind>`." : $"There is no slide kind `{kindName}`.",
                 value?.Span ?? keyword.Span,
-                suggestion is not null ? $"Did you mean `{suggestion}`?" : "Kinds: " + string.Join(", ", Spec.Kinds.Select(k => k.Name)) + "."));
+                suggestion is not null ? $"Did you mean `{suggestion}`?" : "Categories: " + string.Join(", ", Spec.Categories.Keys) + "."));
             return;
         }
 
@@ -292,17 +292,22 @@ public sealed class Binder
 
         if (kind.Name == "divider" && section is null)
         {
-            _diagnostics.Add(Diagnostic.Error("KW202", "A divider shows its section, and there is none above it.", slide.HeaderSpan,
+            _diagnostics.Add(Diagnostic.Warning("KW202", "A divider shows its section, and there is none above it.", slide.HeaderSpan,
                 "Put a `section` line before it."));
         }
 
         BindContent(slide, line, kind, panel: false);
     }
 
-    /// <summary>A slide's fields, items, bullets, rows and code; and the same for a panel of a `split` slide.</summary>
+    /// <summary>
+    /// A slide's content, the same for every kind: fields, the <c>- item</c> outline, rows, code, edges.
+    /// Nothing is refused because the kind does not draw it: it is kept, and reported as not shown
+    /// (KW211), so changing the kind is one word and changing it back loses nothing. The same for a
+    /// panel of a split slide.
+    /// </summary>
     private void BindContent(Slide slide, SyntaxNode line, KindSpec kind, bool panel)
     {
-        var fields = Spec.FieldsOf(kind).ToList();
+        var where = $"on a `{kind.Id}` slide";
         foreach (var child in line.ChildNodes())
         {
             switch (child.Kind)
@@ -312,26 +317,12 @@ public sealed class Binder
                     if (kind.Name == "split" && name == "panel")
                     {
                         BindPanel(slide, child, nameToken!);
-                        break;
                     }
-                    // On a diagram the item word of any diagram is an item (a `card` stays a card under
-                    // `slide cycle`): changing the kind never needs the items rewritten.
-                    if (name == kind.Item || (Spec.TakesOutline(kind) && Spec.OutlineItemWords.Contains(name!) && fields.All(f => f.Name != name)))
-                    {
-                        var head = child.TokenOf(SyntaxKind.ValueToken) is { } h ? ParsePara(h.Text, h.Span) : new Para([], nameToken!.Span);
-                        slide.Items.Add(kind.Name switch
-                        {
-                            "tree" => ReadNode(child, head),
-                            "flow" => FlowNode(child, nameToken!),
-                            "chart" => ChartSeries(child, head, slide),
-                            _ => new Item(name!, head, ReadBody(child), child.Span),
-                        });
-                    }
-                    else if (kind.Edges && name == "edge")
+                    else if (name == "edge")
                     {
                         if (ReadEdge(child) is { } edge) slide.Edges.Add(edge);
                     }
-                    else if (fields.Any(f => f.Name == name))
+                    else if (Spec.AllSlideFields.Any(f => f.Name == name))
                     {
                         if (slide.Fields.ContainsKey(name!))
                             _diagnostics.Add(Diagnostic.Warning("KW208", $"`{name}` is given twice; the last one counts.", nameToken!.Span));
@@ -339,68 +330,60 @@ public sealed class Binder
                     }
                     else
                     {
-                        var allowed = fields.Select(f => f.Name).Concat(kind.Item is null ? [] : [kind.Item]);
-                        ReportUnknown(child, allowed, $"on a `{kind.Name}` slide");
+                        var allowed = Spec.FieldsOf(kind).Select(f => f.Name);
+                        ReportUnknown(child, allowed, where, "An item is written `- <label>`, its text indented under it. Fields here: ");
                     }
                     break;
 
                 case SyntaxKind.BulletLine:
-                    if (kind.Bullets) slide.Bullets.Add(BulletPara(child));
-                    else if (Spec.TakesOutline(kind))
-                    {
-                        // The outline form, the same for every diagram: a bullet is an item, the lines
-                        // under it its text (in a tree, the bullets under it its children). So the kind
-                        // can be changed by one word and the content stays as it is.
-                        var head = BulletPara(child) with { Bullet = false };
-                        slide.Items.Add(kind.Name == "tree" ? ReadNode(child, head) : new Item(kind.Item!, head, ReadBody(child), child.Span));
-                    }
-                    else _diagnostics.Add(Diagnostic.Error("KW203", $"A `{kind.Name}` slide takes no bullets of its own.", child.Span,
-                        kind.Item is not null ? $"Put the bullets under a `{kind.Item}`." : "Use `slide list`, or better `cards`."));
+                    slide.Items.Add(ReadItem(child));
                     break;
 
                 case SyntaxKind.TableRow:
-                    if (kind.Table) slide.Rows.Add(SplitRow(child.ChildTokens().First()));
-                    else _diagnostics.Add(Diagnostic.Error("KW203", $"A `{kind.Name}` slide takes no table rows.", child.Span, "Use `slide table`."));
+                    slide.Rows.Add(SplitRow(child.ChildTokens().First()));
                     break;
 
                 case SyntaxKind.CodeBlock:
-                    if (!kind.Code)
-                    {
-                        _diagnostics.Add(Diagnostic.Error("KW203", $"A `{kind.Name}` slide takes no code block.", child.Span, "Use `slide code`."));
-                        break;
-                    }
                     slide.Code = ReadCode(child);
                     break;
             }
         }
 
-        if (kind.Edges) CheckEdges(slide);
+        if (slide.Edges.Count > 0) CheckEdges(slide);
+        ReadData(slide, report: kind.Category == "chart" && kind.Name != "table");
+        ReportNotShown(slide, kind);
 
         // A panel's point is optional: the split slide's own point is the headline.
-        foreach (var f in kind.Fields.Where(f => f.Required && !(panel && f.Name == "point") && !slide.Fields.ContainsKey(f.Name)))
+        if (kind.NeedsPoint && !panel && !slide.Fields.ContainsKey("point"))
         {
-            _diagnostics.Add(Diagnostic.Error("KW202", $"A `{kind.Name}` slide needs `{f.Name}`.", slide.HeaderSpan,
-                f.Name == "point" ? "Write the one sentence this slide says: `point …`." : $"Add `{f.Name} …`."));
+            _diagnostics.Add(Diagnostic.Warning("KW202", $"A `{kind.Id}` slide has no `point`.", slide.HeaderSpan,
+                "Write the one sentence this slide says: `point …`."));
         }
 
-        var count = kind.Name == "split" ? slide.Panels.Count : kind.Item is not null ? slide.Items.Count : kind.Bullets ? slide.Bullets.Count : -1;
-        var what = kind.Item ?? "bullet";
-        if (count >= 0 && count < kind.MinItems)
+        // Counts are advice: a kind draws what it is given, up to what it holds.
+        var count = kind.Name == "split" ? slide.Panels.Count : kind.Draws(Shows.Items) ? slide.Items.Count : -1;
+        var what = kind.Name == "split" ? "panels" : "items";
+        if (count >= 0 && count < kind.MinItems && !(kind.Name == "table" && slide.Rows.Count > 0))
         {
-            _diagnostics.Add(Diagnostic.Error("KW204", $"A `{kind.Name}` slide needs at least {kind.MinItems} `{what}`; it has {count}.", slide.HeaderSpan));
+            _diagnostics.Add(Diagnostic.Warning("KW204", $"A `{kind.Id}` slide draws {kind.MinItems} {what} or more; it has {count}.", slide.HeaderSpan,
+                kind.Name == "split" ? "Add a `panel <kind>`." : "Add `- ` items, or choose a kind that holds fewer."));
         }
         else if (count > kind.MaxItems && kind.MaxItems > 0)
         {
-            _diagnostics.Add(Diagnostic.Warning("KW204", $"A `{kind.Name}` slide holds {kind.MaxItems} `{what}` at most; it has {count}.", slide.HeaderSpan,
-                "Split it into two slides, or merge items that say the same thing."));
+            _diagnostics.Add(Diagnostic.Warning("KW204", $"A `{kind.Id}` slide draws {kind.MaxItems} {what} at most; it has {count}, and the rest are left out.", slide.HeaderSpan,
+                "Split it into two slides, merge items that say the same thing, or choose a kind that holds more."));
         }
-        if (kind.Table && slide.Rows.Count < 2)
+        if (kind.Category == "picture" && !slide.Fields.ContainsKey("src"))
         {
-            _diagnostics.Add(Diagnostic.Error("KW204", "A table needs a header row and at least one row under it.", slide.HeaderSpan));
+            _diagnostics.Add(Diagnostic.Warning("KW204", $"A `{kind.Id}` slide has no picture.", slide.HeaderSpan, "Add `src <file>`."));
         }
-        if (kind.Code && slide.Code is null)
+        if (kind.Name == "code" && slide.Code is null)
         {
-            _diagnostics.Add(Diagnostic.Error("KW204", "A code slide needs a ``` block.", slide.HeaderSpan));
+            _diagnostics.Add(Diagnostic.Warning("KW204", "A code slide has no ``` block.", slide.HeaderSpan));
+        }
+        if (kind.Name == "table" && slide.Rows.Count == 1)
+        {
+            _diagnostics.Add(Diagnostic.Warning("KW204", "A table has a header row and nothing under it.", slide.HeaderSpan));
         }
         if (kind.Name == "split" && slide.Field("widths") is { } widths)
         {
@@ -410,13 +393,37 @@ public sealed class Binder
                 _diagnostics.Add(Diagnostic.Error("KW206", $"`widths` takes one positive number per panel ({slide.Panels.Count}), as `60 40`.", widths.Span));
             }
         }
-        foreach (var (field, allowed) in new[] { ("tone", Spec.Tones), ("fit", Spec.Fits), ("focus", Spec.Focuses), ("side", (IReadOnlyList<string>)["left", "right"]), ("direction", ["right", "down"]), ("type", ["column", "bar", "line"]) })
+        foreach (var (field, allowed) in new[] { ("tone", Spec.Tones), ("fit", Spec.Fits), ("focus", Spec.Focuses), ("side", (IReadOnlyList<string>)["left", "right"]), ("direction", ["right", "down"]) })
         {
             if (slide.Fields.TryGetValue(field, out var v) && !allowed.Contains(v.Plain.Trim()))
             {
                 _diagnostics.Add(Diagnostic.Error("KW206", $"`{field}` cannot be `{v.Plain.Trim()}`.", v.Span,
                     $"`{field}` is one of: " + string.Join(", ", allowed) + "."));
             }
+        }
+    }
+
+    /// <summary>KW211: what the slide holds and its kind does not draw. Kept for the kind it was written for.</summary>
+    private void ReportNotShown(Slide slide, KindSpec kind)
+    {
+        const string hint = "It shows again under a kind that draws it; delete it if it is not needed.";
+        void Report(string what, TextSpan span) =>
+            _diagnostics.Add(Diagnostic.Info("KW211", $"{what} not shown on a `{kind.Id}` slide.", span, hint));
+
+        var own = Spec.FieldsOf(kind).Select(f => f.Name).ToHashSet();
+        foreach (var (name, value) in slide.Fields.Where(f => !own.Contains(f.Key)))
+            Report($"`{name}` is", value.Span);
+        foreach (var (part, what, span) in new (Shows, string, TextSpan?)[]
+        {
+            (Shows.Sub, "`sub` is", slide.Field("sub")?.Span),
+            (Shows.Body, "`body` is", slide.Field("body")?.Span),
+            (Shows.Items, slide.Items.Count == 1 ? "The item is" : $"The {slide.Items.Count} items are", slide.Items.Count > 0 ? slide.Items[0].Span : null),
+            (Shows.Rows, "The table rows are", slide.Rows.Count > 0 ? slide.Rows[0][0].Span : null),
+            (Shows.Code, "The code is", slide.Code?.Span),
+            (Shows.Edges, "The edges are", slide.Edges.Count > 0 ? slide.Edges[0].Span : null),
+        })
+        {
+            if (span is { } s && !kind.Draws(part)) Report(what, s);
         }
     }
 
@@ -461,12 +468,12 @@ public sealed class Binder
     {
         var slides = _deck.Slides;
         // A split slide is as varied as its panels: it repeats only another split with the same panels.
-        static string Look(Slide s) => s.Kind.Name == "split" ? "split(" + string.Join(",", s.Panels.Select(p => p.Kind.Name)) + ")" : s.Kind.Name;
+        static string Look(Slide s) => s.Kind.Name == "split" ? s.Kind.Id + "(" + string.Join(",", s.Panels.Select(p => p.Kind.Id)) + ")" : s.Kind.Id;
         for (var i = 2; i < slides.Count; i++)
         {
-            var kind = slides[i].Kind.Name;
+            var kind = slides[i].Kind.Id;
             var look = Look(slides[i]);
-            if (kind is "divider" or "cover" || Look(slides[i - 1]) != look || Look(slides[i - 2]) != look) continue;
+            if (slides[i].Kind.Name is "divider" or "cover" || Look(slides[i - 1]) != look || Look(slides[i - 2]) != look) continue;
             if (i >= 3 && Look(slides[i - 3]) == look) continue; // reported once per run
             _diagnostics.Add(Diagnostic.Warning("KW405", $"Three `{kind}` slides in a row ({i - 1}–{i + 1}).", slides[i].HeaderSpan,
                 "Vary the idiom: make one of them a statement, a chart, a diagram or a picture, or merge two."));
@@ -492,7 +499,7 @@ public sealed class Binder
         return (k?.Text, k);
     }
 
-    private void ReportUnknown(SyntaxNode child, IEnumerable<string> allowed, string where)
+    private void ReportUnknown(SyntaxNode child, IEnumerable<string> allowed, string where, string listPrefix = "Here: ")
     {
         var list = allowed.ToList();
         if (child.Kind != SyntaxKind.KeywordLine)
@@ -503,7 +510,7 @@ public sealed class Binder
         var token = child.TokenOf(SyntaxKind.KeywordToken)!;
         var suggestion = Spec.Suggest(token.Text, list);
         _diagnostics.Add(Diagnostic.Error("KW201", $"`{token.Text}` does not belong {where}.", token.Span,
-            suggestion is not null ? $"Did you mean `{suggestion}`?" : "Here: " + string.Join(", ", list.Select(n => $"`{n}`")) + "."));
+            suggestion is not null ? $"Did you mean `{suggestion}`?" : listPrefix + string.Join(", ", list.Select(n => $"`{n}`")) + "."));
     }
 
     /// <summary>The value after the keyword, then each indented line as one more line.</summary>
@@ -541,72 +548,72 @@ public sealed class Binder
     }
 
     /// <summary>
-    /// A tree node: the lines under it that start with <c>node</c> are its children (nested to any
-    /// depth by indentation), the other lines its text.
+    /// <c>- head</c> and what is under it. The head may end in <c>#name</c>, what <c>edge</c> lines refer
+    /// to (a one-word head is its own name). The body is everything under it, flattened (what a card
+    /// draws); the text is the lines directly under it, the children the bullets directly under it
+    /// (what a tree draws, and a chart's data points).
     /// </summary>
-    private static Item ReadNode(SyntaxNode line, Para head)
+    private static Item ReadItem(SyntaxNode bullet)
     {
-        var body = new List<Para>();
-        var children = new List<Item>();
-        foreach (var child in line.ChildNodes())
+        var head = BulletPara(bullet) with { Bullet = false };
+        string? id = null;
+        if (bullet.TokenOf(SyntaxKind.ValueToken) is { } v && ItemName.Match(v.Text) is { Success: true } m)
         {
-            var token = child.ChildTokens().FirstOrDefault();
-            if (token is null) continue;
-            if (child.Kind == SyntaxKind.TextLine && (token.Text == "node" || token.Text.StartsWith("node ", StringComparison.Ordinal)))
-            {
-                var label = token.Text.Length > 5 ? token.Text[5..].TrimStart() : "";
-                var start = token.Span.End - label.Length;
-                children.Add(ReadNode(child, ParsePara(label, new TextSpan(start, label.Length))));
-            }
-            else if (child.Kind == SyntaxKind.BulletLine) children.Add(ReadNode(child, BulletPara(child) with { Bullet = false }));
-            else body.Add(ParsePara(token.Text, token.Span));
+            id = m.Groups["name"].Value;
+            var label = v.Text[..m.Index].TrimEnd();
+            head = ParsePara(label, new TextSpan(v.Span.Start, label.Length));
         }
-        return new Item("node", head, body, line.Span) { Children = children };
+        else if (head.Plain.Length > 0 && !head.Plain.Contains(' ')) id = head.Plain;
+
+        var text = new List<Para>();
+        var children = new List<Item>();
+        foreach (var child in bullet.ChildNodes())
+        {
+            if (child.Kind == SyntaxKind.BulletLine) children.Add(ReadItem(child));
+            else if (child.Kind == SyntaxKind.CodeBlock) text.Add(new Para([], child.Span) { Code = ReadCode(child) });
+            else if (child.ChildTokens().FirstOrDefault() is { } t)
+            {
+                text.Add(ParsePara(t.Text, t.Span));
+                text.AddRange(ReadBody(child));
+            }
+        }
+        return new Item(head, ReadBody(bullet), bullet.Span) { Id = id, Text = text, Children = children };
     }
+
+    private static readonly System.Text.RegularExpressions.Regex ItemName = new(@"\s#(?<name>[\w-]+)$");
 
     /// <summary>
-    /// <c>series name</c> with a line per point under it: <c>label value</c>, the value the last word
-    /// (a number, commas and a trailing % allowed). The series is kept on the slide for the layout.
+    /// The items read as data: <c>- label value</c>, the value the last word (a number, commas and a
+    /// trailing % allowed); or, when items have bullets under them, a series per item with its points
+    /// under it. What does not read as data is left out, and reported when the kind is a chart.
     /// </summary>
-    private Item ChartSeries(SyntaxNode line, Para name, Slide slide)
+    private void ReadData(Slide slide, bool report)
     {
-        var points = new List<DataPoint>();
-        foreach (var child in line.ChildNodes())
+        if (slide.Items.Count == 0) return;
+        var nested = slide.Items.Any(i => i.Children.Count > 0);
+        var groups = nested
+            ? slide.Items.Select(i => (Name: i.Head, Points: i.Children, i.Span))
+            : [(Name: new Para([], slide.Items[0].Span), Points: (IReadOnlyList<Item>)slide.Items, slide.Items[0].Span)];
+        foreach (var (name, points, span) in groups)
         {
-            var token = child.ChildTokens().FirstOrDefault();
-            if (token is null) continue;
-            var text = token.Text.Trim();
-            var cut = text.LastIndexOf(' ');
-            var label = cut < 0 ? "" : text[..cut].Trim();
-            var raw = (cut < 0 ? text : text[(cut + 1)..]).Replace(",", "").TrimEnd('%');
-            if (cut < 0 || !double.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out var value))
+            var data = new List<DataPoint>();
+            foreach (var item in points)
             {
-                _diagnostics.Add(Diagnostic.Error("KW202", "A data point is written `label value`, the value a number.", token.Span,
-                    "One point per line under the series: `2026 12.4`."));
-                continue;
+                var text = item.Head.Plain.Trim();
+                var cut = text.LastIndexOf(' ');
+                var raw = (cut < 0 ? text : text[(cut + 1)..]).Replace(",", "").TrimEnd('%');
+                if (cut < 0 || !double.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out var value))
+                {
+                    if (report)
+                        _diagnostics.Add(Diagnostic.Warning("KW202", "This item is not a data point, so the chart leaves it out.", item.Head.Span,
+                            nested ? "Under a series, one point per bullet: `- 2026 12.4`." : "A point is written `- <label> <value>`: `- 2026 12.4`."));
+                    continue;
+                }
+                data.Add(new DataPoint(text[..cut].Trim(), value, item.Head.Span));
             }
-            points.Add(new DataPoint(label, value, token.Span));
+            if (data.Count > 0) slide.Series.Add(new Series(name, data, span));
         }
-        slide.Series.Add(new Series(name, points, line.Span));
-        return new Item("series", name, [], line.Span);
     }
-
-    /// <summary><c>node id label</c>: the first word names the node for <c>edge</c> lines, the rest is what it shows.</summary>
-    private static Item FlowNode(SyntaxNode line, SyntaxToken keyword)
-    {
-        var value = line.TokenOf(SyntaxKind.ValueToken);
-        if (value is null) return new Item("node", new Para([], keyword.Span), ReadBody(line), line.Span) { Id = "" };
-        var text = value.Text;
-        var space = text.IndexOf(' ');
-        var id = space < 0 ? text : text[..space];
-        var labelStart = space < 0 ? 0 : space + 1;
-        while (labelStart < text.Length && labelStart > 0 && text[labelStart] == ' ') labelStart++;
-        var label = space < 0
-            ? ParsePara(id, value.Span)
-            : ParsePara(text[labelStart..], new TextSpan(value.Span.Start + labelStart, text.Length - labelStart));
-        return new Item("node", label, ReadBody(line), line.Span) { Id = id };
-    }
-
     /// <summary><c>edge a -> b label</c>.</summary>
     private Edge? ReadEdge(SyntaxNode line)
     {
@@ -615,7 +622,7 @@ public sealed class Binder
         if (value is null || match is null || !match.Success)
         {
             _diagnostics.Add(Diagnostic.Error("KW202", "An edge is written `edge a -> b`, with an optional label after it.",
-                value?.Span ?? line.Span, "Name the two nodes by the first word of their `node` lines."));
+                value?.Span ?? line.Span, "Name the two items by their names: `- API server #api`, or a one-word label."));
             return null;
         }
         TextSpan Span(System.Text.RegularExpressions.Group g) => new(value.Span.Start + g.Index, g.Length);
@@ -631,12 +638,10 @@ public sealed class Binder
     private void CheckEdges(Slide slide)
     {
         var ids = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var node in slide.Items)
+        foreach (var node in slide.Items.Where(n => n.Id is not null))
         {
-            if (string.IsNullOrEmpty(node.Id))
-                _diagnostics.Add(Diagnostic.Error("KW202", "A node needs a name: `node <name> <label>`.", node.Span));
-            else if (!ids.Add(node.Id))
-                _diagnostics.Add(Diagnostic.Error("KW207", $"Two nodes are named `{node.Id}`.", node.Head.Span, "Give each node its own first word."));
+            if (!ids.Add(node.Id!))
+                _diagnostics.Add(Diagnostic.Error("KW207", $"Two items are named `{node.Id}`.", node.Head.Span, "Give one of them its own name: `- <label> #name`."));
         }
         foreach (var edge in slide.Edges)
         {
@@ -644,8 +649,9 @@ public sealed class Binder
             {
                 if (ids.Contains(id)) continue;
                 var suggestion = Spec.Suggest(id, ids);
-                _diagnostics.Add(Diagnostic.Error("KW201", $"There is no node `{id}`.", span,
-                    suggestion is not null ? $"Did you mean `{suggestion}`?" : "Nodes: " + string.Join(", ", ids.Select(i => $"`{i}`")) + "."));
+                _diagnostics.Add(Diagnostic.Error("KW201", $"No item is named `{id}`.", span,
+                    suggestion is not null ? $"Did you mean `{suggestion}`?" :
+                    ids.Count > 0 ? "Names: " + string.Join(", ", ids.Select(i => $"`{i}`")) + "." : "Name an item: `- <label> #name`."));
             }
         }
     }
@@ -661,11 +667,11 @@ public sealed class Binder
         var value = line.TokenOf(SyntaxKind.ValueToken);
         var name = value?.Text.Split(' ', 2)[0] ?? "";
         var kind = Spec.Kind(name);
-        if (kind is null || !Spec.PanelKinds.Contains(kind.Name))
+        if (kind is null || !kind.Panel)
         {
-            var suggestion = Spec.Suggest(name, Spec.PanelKinds);
+            var suggestion = Spec.SuggestKind(name, Spec.PanelKinds);
             _diagnostics.Add(Diagnostic.Error("KW201",
-                name.Length == 0 ? "A panel needs a kind: `panel venn`, `panel text`…" :
+                name.Length == 0 ? "A panel needs a kind: `panel relation/venn`, `panel text/plain`…" :
                 kind is null ? $"There is no kind `{name}`." : $"A `{name}` cannot be a panel: it needs the whole slide.",
                 value?.Span ?? keyword.Span,
                 suggestion is not null && suggestion != name ? $"Did you mean `{suggestion}`?" : "Panels: " + string.Join(", ", Spec.PanelKinds) + "."));

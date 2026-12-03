@@ -136,11 +136,11 @@ public sealed class PresenterWindow : Window
         var s = c.Deck.Slides[i];
         var text = s.Kind.Name switch
         {
-            "cover" => s.Field("title")?.Plain,
+            "cover" => s.Field("point")?.Plain ?? c.Deck.Title,
             "divider" => s.Section?.Title,
             _ => s.Field("point")?.Plain,
         };
-        return (text ?? s.Kind.Name).Replace('\n', ' ');
+        return (text ?? s.Kind.Id).Replace('\n', ' ');
     }
 
     private static Border Framed(SlideView view) => new()

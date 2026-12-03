@@ -6,8 +6,8 @@ deck Kakiwari：AI が組むスライド
   look paper
   lang ja
 
-slide cover
-  title Kakiwari
+slide deck/cover
+  point Kakiwari
   sub AI が書き、エンジンが組むスライド言語
   by 試作 0.1
   date 2026-12-03
@@ -15,19 +15,19 @@ slide cover
 section 問題
   story AI のスライドは、崩れていても書き手が気づけない
 
-slide divider
+slide deck/divider
 
-slide statement
+slide text/statement
   point 崩れの原因は、**測らずに見積もる**こと
   sub 文字の幅も行の数も、いまの AI は式で推測している
 
-slide compare
+slide relation/compare
   point 見積もりをやめ、実際のフォントで測る
-  side いまのやり方
+  - いまのやり方
     - 1 文字を 0.6 em と見積もる
     - はみ出しは画像を見て探す
     - 和文の改行は運まかせ
-  side Kakiwari
+  - Kakiwari
     - 字形の幅をフォントから測る
     - はみ出しを px と行数で報告する
     - 禁則と行長の調整はエンジンが持つ
@@ -36,55 +36,55 @@ slide compare
 section 仕組み
   story 書き手は「何を言うか」と「どの型で言うか」だけを決める
 
-slide divider
+slide deck/divider
 
-slide steps
+slide process/steps
   point 作る順番が、そのまま文法になっている
-  step brief
+  - brief
     誰に、何のために、何分で
-  step story
+  - story
     1 枚に 1 つの point
-  step 型
+  - 型
     statement、cards、table…
-  step check
+  - check
     測った結果を直す
 
-slide cards
+slide list/cards
   point 道具は 3 つの点で書き手を助ける
-  card 測る
+  - 測る
     実際のフォントで組み、はみ出しを数える
-  card 説明する
+  - 説明する
     指摘ごとに、直し方まで書く
-  card 覚えている
+  - 覚えている
     変えたスライドだけを組み直す
 
-slide number
+slide list/stats
   point 打つたびに組み直すのは、変えた 1 枚だけ
-  stat 1 枚
+  - 1 枚
     変更のたびに組み直す数
-  stat 0 px
+  - 0 px
     気づかれずに出荷されるはみ出し
   source red-green 構文木の緑ノードを再利用
 
-slide table
+slide chart/table
   point 測ってから報告するのは Kakiwari だけ
   | 道具 | 書き方 | はみ出し | 和文の禁則 |
   | Marp | Markdown | 見えるだけ | ブラウザまかせ |
   | Slidev | Markdown＋Vue | 見えるだけ | ブラウザまかせ |
   | Kakiwari | 専用の言語 | 行番号つきで報告 | エンジンが持つ |
 
-slide code
+slide text/code
   point 1 枚のスライドは数行で書ける
   ```kakiwari
-  slide statement
+  slide text/statement
     point 崩れの原因は、**測らずに見積もる**こと
     sub 文字の幅も行の数も、式で推測している
   ```
 
-slide quote
+slide text/quote
   point タイポグラフィは、内容に敬意を払うためにある
   by ロバート・ブリングハースト
 
-slide closing
+slide deck/closing
   point 試作を続けて、次は編集できる PPTX へ
   sub 決めてほしいこと：続けるか、どこまで作るか

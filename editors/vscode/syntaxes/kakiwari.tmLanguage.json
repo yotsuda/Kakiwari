@@ -34,7 +34,7 @@
       "patterns": [{ "include": "#inline" }]
     },
     "item": {
-      "begin": "^(\\s+)(card|stat|step|side|event|node|stage|quadrant|level|edge|series|set|spoke|panel)\\b",
+      "begin": "^(\\s+)(edge|panel)\\b",
       "end": "$",
       "beginCaptures": { "2": { "name": "storage.type.item.kakiwari" } },
       "contentName": "entity.name.function.kakiwari",
@@ -50,8 +50,13 @@
       ]
     },
     "bullet": {
-      "match": "^\\s*(-)\\s",
-      "captures": { "1": { "name": "punctuation.definition.list.kakiwari" } }
+      "begin": "^\\s*(-)(?=\\s|$)",
+      "end": "$",
+      "beginCaptures": { "1": { "name": "punctuation.definition.list.kakiwari" } },
+      "patterns": [
+        { "match": "\\s#[\\w-]+$", "name": "entity.name.tag.kakiwari" },
+        { "include": "#inline" }
+      ]
     },
     "row": {
       "match": "^\\s*\\|.*$",

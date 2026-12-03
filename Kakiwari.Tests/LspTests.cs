@@ -38,7 +38,7 @@ public class LspTests
     private const string Uri = "file:///c:/decks/test.kwr";
     private const string SplitUri = "file:///c:/decks/split.kwr";
 
-    private const string Text = "deck T\n  goal g\n  audience a\n\nslide statement\n  point one\n\nslide statement\n  point two\n";
+    private const string Text = "deck T\n  goal g\n  audience a\n\nslide text/statement\n  point one\n\nslide text/statement\n  point two\n";
 
     [Fact]
     public async Task Open_edit_and_complete()
@@ -70,8 +70,8 @@ public class LspTests
         var completion = await rpc.InvokeWithParameterObjectAsync<JsonElement>("textDocument/completion",
             new { textDocument = new { uri = Uri }, position = new { line = 4, character = 6 } });
         var labels = completion.EnumerateArray().Select(i => i.GetProperty("label").GetString()).ToList();
-        Assert.Contains("cards", labels);
-        Assert.Contains("statement", labels);
+        Assert.Contains("list/cards", labels);
+        Assert.Contains("text/statement", labels);
 
         var fields = await rpc.InvokeWithParameterObjectAsync<JsonElement>("textDocument/completion",
             new { textDocument = new { uri = Uri }, position = new { line = 5, character = 3 } });
@@ -80,44 +80,43 @@ public class LspTests
         // Completion inside a split: the kinds a panel can be, and inside a panel the words of its kind.
         await rpc.NotifyWithParameterObjectAsync("textDocument/didOpen", new
         {
-            textDocument = new { uri = SplitUri, languageId = "kakiwari", version = 1, text = "slide split\n  point p\n  panel v\n  panel venn\n    c\n" },
+            textDocument = new { uri = SplitUri, languageId = "kakiwari", version = 1, text = "slide layout/split\n  point p\n  panel v\n  panel relation/venn\n    c\n" },
         });
         Take(client.Diagnostics);
         Take(client.Previews);
         var panelKinds = await rpc.InvokeWithParameterObjectAsync<JsonElement>("textDocument/completion",
             new { textDocument = new { uri = SplitUri }, position = new { line = 2, character = 9 } });
         var kindLabels = panelKinds.EnumerateArray().Select(i => i.GetProperty("label").GetString()).ToList();
-        Assert.Contains("venn", kindLabels);
-        Assert.DoesNotContain("cover", kindLabels);
+        Assert.Contains("relation/venn", kindLabels);
+        Assert.DoesNotContain("deck/cover", kindLabels);
+        // The kind is replaced whole, `category/name`, not cut at the slash.
+        Assert.Equal(8, panelKinds[0].GetProperty("textEdit").GetProperty("range").GetProperty("start").GetProperty("character").GetInt32());
         var vennWords = await rpc.InvokeWithParameterObjectAsync<JsonElement>("textDocument/completion",
             new { textDocument = new { uri = SplitUri }, position = new { line = 4, character = 5 } });
         Assert.Contains("center", vennWords.EnumerateArray().Select(i => i.GetProperty("label").GetString()));
 
-        // Ctrl+Shift+Up/Down: every step is a kind the content can be written as without errors, round to the start.
+        // Ctrl+Shift+Up/Down: round the kinds of the category, in order, back to the start.
         const string cyclingUri = "file:///c:/decks/cycle.kwr";
-        var deckText = "slide cards\n  point p\n  - A\n  - B\n";
+        var deckText = "slide process/steps\n  point p\n  - A\n  - B\n  - C\n";
         await rpc.NotifyWithParameterObjectAsync("textDocument/didOpen",
             new { textDocument = new { uri = cyclingUri, languageId = "kakiwari", version = 1, text = deckText } });
         Take(client.Diagnostics);
         Take(client.Previews);
-        var seen = new List<string> { "cards" };
-        for (var version = 2; version < 40; version++)
+        var seen = new List<string> { "process/steps" };
+        for (var version = 2; version < 20; version++)
         {
             var next = await rpc.InvokeWithParameterObjectAsync<JsonElement>("kakiwari/nextKind", new { uri = cyclingUri, line = 0, step = 1 });
             Assert.Equal(seen[^1], next.GetProperty("from").GetString());
             var kind = next.GetProperty("kind").GetString()!;
-            if (kind == "cards") break;
-            Assert.DoesNotContain(kind, seen);
-            Assert.Contains(kind, Kakiwari.Language.Spec.OutlineKinds);
+            if (kind == seen[0]) break;
             seen.Add(kind);
             deckText = $"slide {kind}" + deckText[deckText.IndexOf('\n')..];
-            Assert.Equal(0, Kakiwari.Compilation.Create(deckText).Diagnostics.Count(d => d.Severity == Kakiwari.Severity.Error));
             await rpc.NotifyWithParameterObjectAsync("textDocument/didChange",
                 new { textDocument = new { uri = cyclingUri, version }, contentChanges = new[] { new { text = deckText } } });
             Take(client.Diagnostics);
             Take(client.Previews);
         }
-        Assert.True(seen.Count > 3, string.Join(",", seen));
+        Assert.Equal(Kakiwari.Language.Spec.InCategory("process").Select(k => k.Id), seen);
         var back = await rpc.InvokeWithParameterObjectAsync<JsonElement>("kakiwari/nextKind", new { uri = cyclingUri, line = 0, step = -1 });
         Assert.Equal(seen[^2], back.GetProperty("kind").GetString());
 
@@ -133,21 +132,23 @@ public class LspTests
         var refused = await rpc.InvokeWithParameterObjectAsync<JsonElement>("kakiwari/reorder", new { uri = Uri, order = new[] { 1 } });
         Assert.Contains("missing 2", refused.GetProperty("error").GetString());
 
-        // The layout gallery: a diagram slide comes back drawn as every diagram kind; other slides offer none.
+        // The layout gallery: a slide comes back drawn as every kind that draws the outline, itself first if it does not.
         await rpc.NotifyWithParameterObjectAsync("textDocument/didChange", new
         {
             textDocument = new { uri = Uri, version = 3 },
-            contentChanges = new[] { new { text = Text + "\nslide cards\n  point three\n  - A\n  - B\n  - C\n" } },
+            contentChanges = new[] { new { text = Text + "\nslide list/cards\n  point three\n  - A\n  - B\n  - C\n" } },
         });
         Take(client.Diagnostics);
         Take(client.Previews);
         var alternatives = await rpc.InvokeWithParameterObjectAsync<JsonElement>("kakiwari/alternatives", new { uri = Uri, slide = 3 });
         var kinds = alternatives.EnumerateArray().Select(a => a.GetProperty("kind").GetString()!).ToList();
-        Assert.Equal(Kakiwari.Language.Spec.OutlineKinds, kinds);
-        Assert.Single(alternatives.EnumerateArray(), a => a.GetProperty("current").GetBoolean() && a.GetProperty("kind").GetString() == "cards");
+        Assert.Equal(Kakiwari.Language.Spec.GalleryKinds, kinds);
+        Assert.Single(alternatives.EnumerateArray(), a => a.GetProperty("current").GetBoolean() && a.GetProperty("kind").GetString() == "list/cards");
         Assert.All(alternatives.EnumerateArray(), a => Assert.StartsWith("<svg", a.GetProperty("svg").GetString()));
+        // Every kind reads the same content: none of them is an error.
+        Assert.All(alternatives.EnumerateArray(), a => Assert.Equal(0, a.GetProperty("errors").GetInt32()));
         var statement = await rpc.InvokeWithParameterObjectAsync<JsonElement>("kakiwari/alternatives", new { uri = Uri, slide = 1 });
-        Assert.Equal(0, statement.GetArrayLength());
+        Assert.Equal("text/statement", statement[0].GetProperty("kind").GetString());
 
         var target = Path.Combine(Path.GetTempPath(), $"kakiwari-{Guid.NewGuid():N}.pptx");
         try

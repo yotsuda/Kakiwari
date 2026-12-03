@@ -32,13 +32,20 @@ public sealed record TextValue(IReadOnlyList<Para> Lines, TextSpan Span)
     public string Plain => string.Join("\n", Lines.Select(l => l.Plain));
 }
 
-/// <summary>An item: <c>card</c>, <c>stat</c>, <c>step</c> or <c>side</c>, with its heading and body.</summary>
-public sealed record Item(string Keyword, Para Head, IReadOnlyList<Para> Body, TextSpan Span)
+/// <summary>
+/// An item, <c>- head</c>, and what is indented under it. Every kind reads the same item and draws what
+/// it can: <see cref="Body"/> (all of it, bullets too) in a card, <see cref="Text"/> and
+/// <see cref="Children"/> in a tree, the children as data points in a chart.
+/// </summary>
+public sealed record Item(Para Head, IReadOnlyList<Para> Body, TextSpan Span)
 {
-    /// <summary>The nodes under this one, in a <c>tree</c>.</summary>
+    /// <summary>The lines directly under the item that are not bullets.</summary>
+    public IReadOnlyList<Para> Text { get; init; } = [];
+
+    /// <summary>The bullets directly under the item, as items.</summary>
     public IReadOnlyList<Item> Children { get; init; } = [];
 
-    /// <summary>The name a <c>flow</c> node is referred to by in <c>edge</c> lines.</summary>
+    /// <summary>The name <c>edge</c> lines refer to: <c>#name</c> at the end of the head, or a one-word head itself.</summary>
     public string? Id { get; init; }
 }
 
@@ -70,13 +77,13 @@ public sealed class Slide
     public required int Index { get; init; }
     public Section? Section { get; init; }
     public Dictionary<string, TextValue> Fields { get; } = new(StringComparer.Ordinal);
+    /// <summary>The <c>- item</c> outline: what every kind but a few draws.</summary>
     public List<Item> Items { get; } = [];
-    public List<Para> Bullets { get; } = [];
     public List<List<Para>> Rows { get; } = [];
     public CodeListing? Code { get; set; }
     /// <summary>The arrows of a <c>flow</c>, between the nodes named by their ids.</summary>
     public List<Edge> Edges { get; } = [];
-    /// <summary>The data of a <c>chart</c>.</summary>
+    /// <summary>The items read as data (for the charts): one series, or a series per item with its points under it.</summary>
     public List<Series> Series { get; } = [];
     /// <summary>The parts of a <c>split</c> slide, each read as a slide of its own kind.</summary>
     public List<Slide> Panels { get; } = [];

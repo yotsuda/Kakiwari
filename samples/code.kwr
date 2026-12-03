@@ -5,7 +5,7 @@ deck コードを見せる
   time 5m
   look ink
 
-slide code
+slide text/code
   point 変わらないブロックは、前の木からそのまま受け取る
   ```csharp
   // 前回の木と同じテキストのブロックは、同じ緑ノードを使い回す
@@ -18,16 +18,16 @@ slide code
   }
   ```
 
-slide compare
+slide relation/compare
   point 測ってから報告すれば、推測は要らない
-  side 見積もる
+  - 見積もる
     ```python
     # 1 文字を 0.6 em と見積もる
     width = len(text) * size * 0.6
     if width > 1664:
         print("たぶん、はみ出す")
     ```
-  side 測る
+  - 測る
     ```python
     # 実際のフォントで測る
     width = font.measure(text, size)
@@ -35,13 +35,12 @@ slide compare
         report("KW301", width - 1664)
     ```
 
-slide code
+slide text/code
   point スライドも、数行のコードになる
   ```kakiwari
-  slide chart
+  slide chart/column
     point 売上は 3 年で 2 倍になった
     highlight 2026
-    series 売上
-      2024 6.1
-      2026 12.4
+    - 2024 6.1
+    - 2026 12.4
   ```

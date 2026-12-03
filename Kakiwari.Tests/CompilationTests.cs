@@ -21,9 +21,9 @@ public class CompilationTests
     [Fact]
     public void Unknown_words_get_a_suggestion()
     {
-        var c = Compile("deck x\n  goal g\n  audience a\n\nslide cardz\n  point p\n\nslide statement\n  piont p");
+        var c = Compile("deck x\n  goal g\n  audience a\n\nslide cardz\n  point p\n\nslide text/statement\n  piont p");
         var kind = c.Diagnostics.First(d => d.Message.Contains("cardz"));
-        Assert.Equal("Did you mean `cards`?", kind.Hint);
+        Assert.Equal("Did you mean `list/cards`?", kind.Hint);
         var field = c.Diagnostics.First(d => d.Message.Contains("piont"));
         Assert.Equal("Did you mean `point`?", field.Hint);
         Assert.Contains("KW202", Codes(c)); // the statement still has no point
@@ -32,39 +32,39 @@ public class CompilationTests
     [Fact]
     public void Item_counts_are_checked()
     {
-        var c = Compile("slide cards\n  point p\n  card only one");
-        Assert.Contains(c.Diagnostics, d => d.Code == "KW204" && d.Severity == Severity.Error);
+        var c = Compile("slide list/cards\n  point p\n  - only one");
+        Assert.Contains(c.Diagnostics, d => d.Code == "KW204" && d.Severity == Severity.Warning);
     }
 
     [Fact]
     public void Overflow_is_measured_and_points_at_the_block()
     {
         var body = string.Join("\n", Enumerable.Range(1, 14).Select(i => $"    これは {i} 行目の、かなり長い説明の文です。読み手はここまで読みません。"));
-        var text = $"slide cards\n  point あふれる\n  card 一\n{body}\n  card 二\n    短い";
+        var text = $"slide list/cards\n  point あふれる\n  - 一\n{body}\n  - 二\n    短い";
         var c = Compile(text);
         var overflow = Assert.Single(c.Diagnostics, d => d.Code == "KW301");
         Assert.Equal(Severity.Error, overflow.Severity);
-        Assert.InRange(overflow.Span.Start, text.IndexOf("card 一", StringComparison.Ordinal), text.IndexOf("card 二", StringComparison.Ordinal));
+        Assert.InRange(overflow.Span.Start, text.IndexOf("- 一", StringComparison.Ordinal), text.IndexOf("- 二", StringComparison.Ordinal));
     }
 
     [Fact]
     public void Short_text_fits()
     {
-        var c = Compile("slide cards\n  point fits\n  card a\n    one line\n  card b\n    another");
+        var c = Compile("slide list/cards\n  point fits\n  - a\n    one line\n  - b\n    another");
         Assert.DoesNotContain(c.Diagnostics, d => d.Code == "KW301");
     }
 
     [Fact]
     public void Long_headline_is_flagged()
     {
-        var c = Compile("slide list\n  point " + string.Concat(Enumerable.Repeat("とても長い見出しの文が続いていく、", 8)) + "\n  - a\n  - b");
+        var c = Compile("slide text/plain\n  point " + string.Concat(Enumerable.Repeat("とても長い見出しの文が続いていく、", 8)) + "\n  - a\n  - b");
         Assert.Contains(c.Diagnostics, d => d.Code == "KW311");
     }
 
     [Fact]
     public void Wide_code_line_is_flagged_on_its_line()
     {
-        var c = Compile("slide code\n  point p\n  ```\n  short\n  " + new string('x', 140) + "\n  ```");
+        var c = Compile("slide text/code\n  point p\n  ```\n  short\n  " + new string('x', 140) + "\n  ```");
         var d = Assert.Single(c.Diagnostics, d => d.Code == "KW302");
         Assert.Equal(4, c.Tree.Text.GetLinePosition(d.Span.Start).Line);
     }
@@ -72,24 +72,24 @@ public class CompilationTests
     [Fact]
     public void Poor_accent_contrast_is_flagged()
     {
-        var c = Compile("deck x\n  look paper\n  accent #F0E8D0\n\nslide statement\n  point p");
+        var c = Compile("deck x\n  look paper\n  accent #F0E8D0\n\nslide text/statement\n  point p");
         Assert.Contains(c.Diagnostics, d => d.Code == "KW205");
     }
 
     [Fact]
     public void Three_slides_of_one_kind_in_a_row_are_reported_once()
     {
-        var cards = "slide cards\n  point p\n  card a\n  card b\n\n";
-        var c = Compile(string.Concat(Enumerable.Repeat(cards, 4)) + "slide statement\n  point s\n");
+        var cards = "slide list/cards\n  point p\n  - a\n  - b\n\n";
+        var c = Compile(string.Concat(Enumerable.Repeat(cards, 4)) + "slide text/statement\n  point s\n");
         var d = Assert.Single(c.Diagnostics, d => d.Code == "KW405");
         Assert.Contains("1–3", d.Message);
-        Assert.DoesNotContain(Compile(cards + cards + "slide statement\n  point s\n\n" + cards).Diagnostics, d => d.Code == "KW405");
+        Assert.DoesNotContain(Compile(cards + cards + "slide text/statement\n  point s\n\n" + cards).Diagnostics, d => d.Code == "KW405");
     }
 
     [Fact]
     public void A_long_section_is_pointed_out()
     {
-        var slides = string.Concat(Enumerable.Range(1, 7).Select(i => $"slide statement\n  point p{i}\n\n"));
+        var slides = string.Concat(Enumerable.Range(1, 7).Select(i => $"slide text/statement\n  point p{i}\n\n"));
         var c = Compile("section Long\n  story s\n\n" + slides);
         Assert.Contains(c.Diagnostics, d => d.Code == "KW406");
     }
@@ -112,7 +112,7 @@ public class CompilationTests
     [Fact]
     public void Editing_one_slide_lays_out_one_slide()
     {
-        var text = "slide statement\n  point one\n\nslide statement\n  point two\n\nslide statement\n  point three\n";
+        var text = "slide text/statement\n  point one\n\nslide text/statement\n  point two\n\nslide text/statement\n  point three\n";
         var first = Compile(text);
         Assert.Equal(3, first.LaidOut);
 
@@ -120,7 +120,7 @@ public class CompilationTests
         Assert.Equal(1, second.LaidOut);
 
         // Inserting a slide above moves page numbers, not layouts.
-        var third = Compilation.Create("slide statement\n  point zero\n\n" + text, previous: first);
+        var third = Compilation.Create("slide text/statement\n  point zero\n\n" + text, previous: first);
         Assert.Equal(1, third.LaidOut);
         Assert.Equal(4, third.Slides.Count);
     }
@@ -128,9 +128,9 @@ public class CompilationTests
     [Fact]
     public void Cached_diagnostics_move_with_their_slide()
     {
-        var bad = "slide code\n  point p\n  ```\n  " + new string('x', 140) + "\n  ```\n";
+        var bad = "slide text/code\n  point p\n  ```\n  " + new string('x', 140) + "\n  ```\n";
         var first = Compile(bad);
-        var moved = Compilation.Create("slide statement\n  point new first\n\n" + bad, previous: first);
+        var moved = Compilation.Create("slide text/statement\n  point new first\n\n" + bad, previous: first);
         var d = Assert.Single(moved.Diagnostics, d => d.Code == "KW302");
         Assert.Equal(6, moved.Tree.Text.GetLinePosition(d.Span.Start).Line);
     }

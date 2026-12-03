@@ -37,12 +37,12 @@ public class ImageTests : IDisposable
     public void A_small_picture_shown_large_is_reported_as_blurry()
     {
         Picture("small.png", 320, 180, SKColors.SteelBlue);
-        var c = Compile("slide image\n  point p\n  src small.png");
+        var c = Compile("slide picture/image\n  point p\n  src small.png");
         var blur = Assert.Single(c.Diagnostics, d => d.Code == "KW306");
         Assert.Contains("320×180", blur.Message);
 
         Picture("large.png", 2400, 1350, SKColors.SteelBlue);
-        Assert.DoesNotContain(Compile("slide image\n  point p\n  src large.png").Diagnostics, d => d.Code == "KW306");
+        Assert.DoesNotContain(Compile("slide picture/image\n  point p\n  src large.png").Diagnostics, d => d.Code == "KW306");
     }
 
     [Fact]
@@ -62,7 +62,7 @@ public class ImageTests : IDisposable
         Picture("dark.png", 1920, 1080, new SKColor(20, 24, 30));
         float Scrim(string file)
         {
-            var c = Compile($"slide photo\n  point A sentence on a photo\n  src {file}");
+            var c = Compile($"slide picture/photo\n  point A sentence on a photo\n  src {file}");
             Assert.DoesNotContain(c.Diagnostics, d => d.Code == "KW305");
             return c.Slides[0].Elements.OfType<GradientElement>().Max(g => g.AlphaBottom);
         }
@@ -73,7 +73,7 @@ public class ImageTests : IDisposable
     public void A_picture_inside_a_card_takes_its_place_in_the_text()
     {
         Picture("thumb.png", 900, 600, SKColors.Orange);
-        var c = Compile("slide cards\n  point p\n  card A\n    ![a picture](thumb.png)\n    text under it\n  card B\n    text");
+        var c = Compile("slide list/cards\n  point p\n  - A\n    ![a picture](thumb.png)\n    text under it\n  - B\n    text");
         Assert.Empty(c.Diagnostics.Where(d => d.Severity == Severity.Error));
         var image = Assert.Single(c.Slides[0].Elements.OfType<ImageElement>());
         Assert.NotNull(image.Crop);
@@ -84,7 +84,7 @@ public class ImageTests : IDisposable
     [Fact]
     public void Missing_pictures_and_bad_values_are_reported()
     {
-        var c = Compile("slide figure\n  point p\n  src nowhere.png\n  fit stretch\n  side up");
+        var c = Compile("slide picture/figure\n  point p\n  src nowhere.png\n  fit stretch\n  side up");
         Assert.Contains(c.Diagnostics, d => d.Code == "KW209");
         Assert.Equal(2, c.Diagnostics.Count(d => d.Code == "KW206"));
     }
@@ -93,7 +93,7 @@ public class ImageTests : IDisposable
     public void A_changed_picture_lays_its_slide_out_again()
     {
         var path = Picture("p.png", 800, 450, SKColors.Teal);
-        var text = "slide image\n  point p\n  src p.png\n\nslide statement\n  point q\n";
+        var text = "slide picture/image\n  point p\n  src p.png\n\nslide text/statement\n  point q\n";
         var first = Compile(text);
         Assert.Equal(0, Compile(text, first).LaidOut);
 

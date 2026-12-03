@@ -10,7 +10,7 @@ public sealed partial class SlideLayouter
     private void Chevron()
     {
         var top = Headline();
-        var items = _slide.Items;
+        var items = Shown(_slide.Items);
         if (items.Count == 0) return;
         const float notch = 52, gap = 10, bandH = 150;
         var n = items.Count;
@@ -150,8 +150,6 @@ public sealed partial class SlideLayouter
                 DrawCentered(fallback, cx, gy - fallback.Sum(b => b.Height) / 2, center.Span);
             }
         }
-        if (_slide.Items.Count > 3)
-            _out.Diagnostics.Add(Diagnostic.Warning("KW204", "A Venn diagram shows three sets at most; the rest are left out.", _slide.Items[3].Span));
     }
 
     /// <summary>
@@ -220,7 +218,7 @@ public sealed partial class SlideLayouter
     private void Radial()
     {
         var top = Headline();
-        var items = _slide.Items.ToList();
+        var items = Shown(_slide.Items).ToList();
         var centerField = _slide.Field("center");
         Para hub;
         TextSpan hubSpan;

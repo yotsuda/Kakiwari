@@ -114,46 +114,24 @@ public sealed class Server(JsonRpc rpc)
 
     /// <summary>
     /// The kind Ctrl+Shift+Up/Down steps to from the kind word on <c>line</c> (a `slide` or `panel` line):
-    /// the next one in the language's order that the slide's content can be written as. A diagram steps
-    /// through the diagrams, others through every kind, a panel through the panel kinds; a kind that would
-    /// bring the slide more errors than it has now is passed over. Answers the kind, and the word it was computed from (the client checks it is still there).
+    /// the next (or previous) kind of the same category, round to the first. Every kind reads the same
+    /// content, so the step changes only how it is drawn. Answers the kind, and the word it was computed
+    /// from (the client checks it is still there).
     /// </summary>
     [JsonRpcMethod("kakiwari/nextKind")]
     public object NextKind(JsonElement p)
     {
         if (!_documents.TryGetValue(p.GetProperty("uri").GetString()!, out var doc) || doc.Compilation is not { } c)
             return new { };
-        var source = c.Tree.Text;
-        var lineNumber = p.GetProperty("line").GetInt32();
+        var lineText = LineText(c.Tree.Text, p.GetProperty("line").GetInt32());
+        var m = System.Text.RegularExpressions.Regex.Match(lineText, @"^\s*(slide|panel) +(\S+)");
+        if (!m.Success || Spec.Kind(m.Groups[2].Value) is not { } current) return new { };
+        var list = Spec.InCategory(current.Category).Where(k => m.Groups[1].Value == "slide" || k.Panel).Select(k => k.Id).ToList();
+        if (list.Count < 2) return new { };
         var step = p.GetProperty("step").GetInt32() < 0 ? -1 : 1;
-        var lineText = LineText(source, lineNumber);
-        var m = System.Text.RegularExpressions.Regex.Match(lineText, @"^(\s*)(slide|panel)( +)(\S+)");
-        if (!m.Success) return new { };
-        var start = source.LineStart(lineNumber) + m.Groups[4].Index;
-        var current = m.Groups[4].Value;
-        var slide = c.Deck.Slides.FirstOrDefault(s => s.Node.FullSpan.Contains(start));
-        if (slide is null) return new { };
-
-        var all = m.Groups[2].Value == "panel" ? Spec.PanelKinds : Spec.Kinds.Select(k => k.Name).ToList();
-        var list = Spec.OutlineKinds.Contains(current) ? Spec.OutlineKinds.Where(all.Contains).ToList() : all.ToList();
-        int Errors(Compilation x) => x.Diagnostics.Count(d => d.Severity == Severity.Error && d.Span.Start >= slide.Node.FullSpan.Start
-            && d.Span.Start < slide.Node.FullSpan.Start + (x.Tree.Text.Length - source.Length) + slide.Node.FullSpan.Length);
-        var now = Errors(c);
-        var text = source.Text;
-        var at = list.IndexOf(current);
-        // From the current kind on, round the list; from a word that is no kind, from the start (or the end).
-        var candidates = at < 0
-            ? (step > 0 ? list : Enumerable.Reverse(list))
-            : Enumerable.Range(1, list.Count - 1).Select(n => list[((at + step * n) % list.Count + list.Count) % list.Count]);
-        foreach (var kind in candidates)
-        {
-            var changed = Compilation.Create(text[..start] + kind + text[(start + current.Length)..], doc.Path, c);
-            if (Errors(changed) <= now)
-                return new { kind, from = current };
-        }
-        return new { };
+        var at = list.IndexOf(current.Id);
+        return new { kind = list[((at + step) % list.Count + list.Count) % list.Count], from = current.Id };
     }
-
     [JsonRpcMethod("kakiwari/story")]
     public string Story(JsonElement p) =>
         _documents.TryGetValue(p.GetProperty("uri").GetString()!, out var doc) && doc.Compilation is { } c ? Report.Story(c) : "";
@@ -183,23 +161,25 @@ public sealed class Server(JsonRpc rpc)
         if (!_documents.TryGetValue(p.GetProperty("uri").GetString()!, out var doc) || doc.Compilation is not { } c)
             return Array.Empty<object>();
         var index = p.GetProperty("slide").GetInt32() - 1;
-        if (index < 0 || index >= c.Deck.Slides.Count || !Spec.TakesOutline(c.Deck.Slides[index].Kind)) return Array.Empty<object>();
+        if (index < 0 || index >= c.Deck.Slides.Count || !c.Deck.Slides[index].Kind.Panel) return Array.Empty<object>();
 
         var slide = c.Deck.Slides[index];
         var kindToken = slide.Node.TokenOf(SyntaxKind.ValueToken)!;
-        var kindSpan = new TextSpan(kindToken.Span.Start, slide.Kind.Name.Length);
+        var kindSpan = new TextSpan(kindToken.Span.Start, slide.Kind.Id.Length);
         var text = c.Tree.Text.Text;
         var result = new List<object>();
-        foreach (var kind in Spec.OutlineKinds)
+        var kinds = Spec.GalleryKinds.Contains(slide.Kind.Id) ? Spec.GalleryKinds : Spec.GalleryKinds.Prepend(slide.Kind.Id);
+        foreach (var kind in kinds)
         {
-            var changed = kind == slide.Kind.Name
+            var changed = kind == slide.Kind.Id
                 ? c
                 : Compilation.Create(text[..kindSpan.Start] + kind + text[kindSpan.End..], doc.Path, c);
             var layout = changed.Slides[index];
             result.Add(new
             {
                 kind,
-                current = kind == slide.Kind.Name,
+                category = Spec.Kind(kind)!.Category,
+                current = kind == slide.Kind.Id,
                 svg = SvgRenderer.Render(layout, changed.Fonts),
                 errors = changed.Diagnostics.Count(d => d.Severity == Severity.Error && slide.Node.FullSpan.Contains(d.Span.Start)),
                 warnings = layout.Diagnostics.Count(d => d.Severity == Severity.Warning),
@@ -269,8 +249,8 @@ public sealed class Server(JsonRpc rpc)
             slides.Add(new
             {
                 index = i,
-                kind = slide.Kind.Name,
-                switchable = Spec.TakesOutline(slide.Kind),
+                kind = slide.Kind.Id,
+                switchable = slide.Kind.Panel,
                 svg = changed ? svg : null,
                 startLine = source.GetLinePosition(span.Start).Line,
                 endLine = source.GetLinePosition(span.End).Line,
@@ -305,23 +285,28 @@ public sealed class Server(JsonRpc rpc)
         var typingFirstWord = words.Length == 1;
 
         IEnumerable<(string Label, string Doc)> items = [];
+        // A kind is `category/name`: the item replaces the whole word typed so far, which VS Code would cut at the slash.
+        TextSpan? kindWord = null;
         var parentLine = ParentLine(text, lp.Line);
-        if (indent > 0 && words[0] == "panel" && words.Length == 2 && Header(text, lp.Line) is ("slide", "split", 1))
+        if (indent > 0 && words[0] == "panel" && words.Length == 2 && Header(text, lp.Line) is ("slide", "layout/split", 1))
         {
-            items = Spec.PanelKinds.Select(n => (n, Spec.Kind(n)!.Doc));
+            items = Spec.PanelKinds.Select(n => (n, KindDoc(Spec.Kind(n)!)));
+            kindWord = new TextSpan(position - words[1].Length, words[1].Length);
         }
         else if (indent > 0 && typingFirstWord && parentLine is { } pl && pl.StartsWith("panel ", StringComparison.Ordinal)
                  && Spec.Kind(pl.Split(' ', StringSplitOptions.RemoveEmptyEntries).ElementAtOrDefault(1) ?? "") is { } panelKind)
         {
             // Inside a panel: the words of the panel's kind, as on a slide of that kind.
-            items = Spec.FieldsOf(panelKind).Select(f => (f.Name, f.Doc))
-                .Concat(panelKind.Item is null ? [] : [(panelKind.Item, panelKind.ItemDoc ?? "")])
-                .Concat(panelKind.Edges ? [("edge", "`edge <name> -> <name> [label]`: an arrow between two nodes.")] : []);
+            items = SlideWords(panelKind);
         }
         else if (indent == 0)
         {
             if (typingFirstWord) items = Spec.TopLevel.Select(k => (k.Key, k.Value));
-            else if (words[0] == "slide" && words.Length == 2) items = Spec.Kinds.Select(k => (k.Name, k.Doc));
+            else if (words[0] == "slide" && words.Length == 2)
+            {
+                items = Spec.Kinds.Select(k => (k.Id, KindDoc(k)));
+                kindWord = new TextSpan(position - words[1].Length, words[1].Length);
+            }
         }
         else if (Header(text, lp.Line) is ("theme", _, 2) && typingFirstWord)
         {
@@ -341,10 +326,7 @@ public sealed class Server(JsonRpc rpc)
                     "deck" => Spec.DeckFields.Select(f => (f.Name, f.Doc)),
                     "section" => Spec.SectionFields.Select(f => (f.Name, f.Doc)),
                     "theme" => Spec.ThemeFields.Select(f => (f.Name, f.Doc)),
-                    "slide" when Spec.Kind(headerValue) is { } kind =>
-                        Spec.FieldsOf(kind).Select(f => (f.Name, f.Doc))
-                            .Concat(kind.Item is null ? [] : [(kind.Item, kind.ItemDoc ?? "")])
-                            .Concat(kind.Edges ? [("edge", "`edge <name> -> <name> [label]`: an arrow between two nodes.")] : []),
+                    "slide" when Spec.Kind(headerValue) is { } kind => SlideWords(kind),
                     _ => [],
                 };
             }
@@ -358,20 +340,29 @@ public sealed class Server(JsonRpc rpc)
                     "focus" => Spec.Focuses.Select(f => (f, "What to keep when the picture is cropped.")),
                     "side" => new[] { ("left", "The picture on the left."), ("right", "The picture on the right.") },
                     "direction" => new[] { ("right", "Arrows run left to right."), ("down", "Arrows run top to bottom.") },
-                    "type" => new[] { ("column", "Vertical bars."), ("bar", "Horizontal bars: long labels, rankings."), ("line", "A trend over time.") },
                     "tone" => Spec.Tones.Select(t => (t, "A tone.")),
                     _ => [],
                 };
             }
         }
 
-        return items.Select(i => new
+        return items.Select((i, n) => new
         {
             label = i.Label,
             kind = 14, // keyword
             documentation = new { kind = "markdown", value = i.Doc },
+            sortText = n.ToString("D3"),
+            textEdit = kindWord is { } w ? new { range = Range(text, w), newText = i.Label } : null,
         }).ToArray();
     }
+
+    /// <summary>The words a slide of this kind takes: its fields, and `edge` where it draws arrows.</summary>
+    private static IEnumerable<(string, string)> SlideWords(KindSpec kind) =>
+        Spec.FieldsOf(kind).Select(f => (f.Name, f.Doc))
+            .Concat(kind.Draws(Shows.Edges) ? [("edge", "`edge <name> -> <name> [label]`: an arrow between two named items.")] : []);
+
+    private static string KindDoc(KindSpec kind) =>
+        $"**{kind.Id}** — {kind.Doc}" + (kind.ItemDoc is null ? "" : $"\n\nItems: {kind.ItemDoc}") + $"\n\n```kakiwari\n{kind.Example}\n```";
 
     [JsonRpcMethod("textDocument/hover")]
     public object? Hover(JsonElement p)
@@ -387,13 +378,12 @@ public sealed class Server(JsonRpc rpc)
             var depth = Depth(token.Parent);
             markdown = depth == 0
                 ? Spec.TopLevel.GetValueOrDefault(token.Text)
-                : AllFields().FirstOrDefault(f => f.Name == token.Text)?.Doc
-                  ?? Spec.Kinds.FirstOrDefault(k => k.Item == token.Text)?.ItemDoc;
+                : AllFields().FirstOrDefault(f => f.Name == token.Text)?.Doc;
         }
-        else if (token.Kind == SyntaxKind.ValueToken && token.Parent.TokenOf(SyntaxKind.KeywordToken)?.Text == "slide")
+        else if (token.Kind == SyntaxKind.ValueToken && token.Parent.TokenOf(SyntaxKind.KeywordToken)?.Text is "slide" or "panel")
         {
             var kind = Spec.Kind(token.Text.Split(' ')[0]);
-            if (kind is not null) markdown = $"**{kind.Name}** — {kind.Doc}\n\n```kakiwari\n{kind.Example}\n```";
+            if (kind is not null) markdown = KindDoc(kind);
         }
 
         return markdown is null ? null : new { contents = new { kind = "markdown", value = markdown }, range = Range(tree.Text, token.Span) };
@@ -415,14 +405,14 @@ public sealed class Server(JsonRpc rpc)
         {
             var label = s.Kind.Name switch
             {
-                "cover" => s.Field("title")?.Plain,
+                "cover" => s.Field("point")?.Plain ?? c.Deck.Title,
                 "divider" => s.Section?.Title,
                 _ => s.Field("point")?.Plain,
             } ?? "";
             return new
             {
                 name = $"{s.Index + 1}. {label.Replace('\n', ' ')}",
-                detail = s.Kind.Name,
+                detail = s.Kind.Id,
                 kind = 19, // object
                 range = Range(text, s.Node.Span),
                 selectionRange = Range(text, s.HeaderSpan),
@@ -455,7 +445,7 @@ public sealed class Server(JsonRpc rpc)
     // ---- helpers --------------------------------------------------------------------------------
 
     private static IEnumerable<FieldSpec> AllFields() =>
-        Spec.DeckFields.Concat(Spec.SectionFields).Concat(Spec.CommonFields).Concat(Spec.Kinds.SelectMany(k => k.Fields));
+        Spec.DeckFields.Concat(Spec.SectionFields).Concat(Spec.AllSlideFields);
 
     private static int Depth(SyntaxNode node)
     {

@@ -60,126 +60,115 @@ all points in one grammar. A point fits in two lines (KW311).
 
 ## 3. Pick the kind that makes the point
 
-| The point is…                        | Kind        |
-|--------------------------------------|-------------|
-| one claim to remember                | `statement` |
-| a few figures                        | `number`    |
-| figures to compare, or a trend       | `chart`     |
-| two to four parallel ideas           | `cards`     |
-| a sequence                           | `steps`     |
-| dated events: a history, a plan      | `timeline`  |
-| a hierarchy: an organization, a breakdown | `tree` |
-| boxes joined by arrows: a system     | `flow`      |
-| steps as arrows pointing on          | `chevron`   |
-| sets that overlap                    | `venn`      |
-| one idea and what surrounds it       | `radial`    |
-| a diagram and the words about it     | `split`     |
-| stages that repeat                   | `cycle`     |
-| where things stand on two questions  | `matrix`    |
-| layers that build on each other      | `pyramid`   |
-| stages that narrow: many in, few out | `funnel`    |
-| before / after, theirs / ours        | `compare`   |
-| a comparison over several attributes | `table`     |
-| someone else's words                 | `quote`     |
-| code                                 | `code`      |
-| a picture, as large as it can be     | `image`     |
-| a picture, and what to see in it     | `figure`    |
-| a mood, a place, a moment            | `photo`     |
+A kind is `category/name`. First decide what the slide says (the category), then how to draw it
+(the name). Within a category every kind says the same thing another way, so trying another is
+changing one word.
 
-Plus `cover`, `divider` (opens the current section) and `closing` (the ask, on the accent).
-`list` exists, but it is the last resort: a list is usually cards, steps or a table.
+| The point is…                                   | Kinds                                                    |
+|-------------------------------------------------|----------------------------------------------------------|
+| the frame of the talk                           | `deck/cover`, `deck/divider`, `deck/closing`             |
+| one claim, a quotation, a few paragraphs, code  | `text/statement`, `text/quote`, `text/plain`, `text/code` |
+| parallel ideas, a few figures                   | `list/cards`, `list/stats`                               |
+| things in order                                 | `process/steps`, `process/chevron`, `process/cycle`, `process/timeline`, `process/flow`, `process/funnel` |
+| how things stand to each other                  | `relation/venn`, `relation/radial`, `relation/matrix`, `relation/compare` |
+| what rests on or comes under what               | `hierarchy/tree`, `hierarchy/pyramid`                    |
+| numbers                                         | `chart/column`, `chart/bar`, `chart/line`, `chart/pie`, `chart/table` |
+| a picture                                       | `picture/image`, `picture/figure`, `picture/photo`       |
+| a diagram and the words about it                | `layout/split`                                           |
+
+`text/plain` is the last resort: parallel, ordered or related items are a diagram.
 
 ## 4. Fill in the content
 
-Diagrams (cards, steps, chevron, cycle, radial, venn, pyramid, funnel, tree, matrix, timeline,
-compare, number) all take the same outline: a `- bullet` is an item, the lines indented under it
-are its text, and in a tree the bullets under it are its children. So trying another kind is
-changing one word on the `slide` line; the content stays as it is.
-
-```kakiwari
-slide chevron
-  point Three moves, in order
-  - Write
-    the point first
-  - Measure
-    with the real fonts
-  - Fix
-    what it finds
-```
-
-
-Fields are `keyword value`. Items (`card`, `stat`, `step`, `side`) carry their text on the
-lines indented under them; a line you break is a break the layout keeps, and `- ` makes a
-bullet. Inline: `**words**` in the accent color (the words the audience should catch; one or
-two per slide), `` `code` `` in monospace. Indent with two spaces. Comments are `// …` lines.
+Every kind reads the same content: `point`, `sub` (a smaller line), `body` (paragraphs), and the
+outline: a `- bullet` is an item, the lines indented under it are its text, the bullets under it
+its children. A kind draws what it can of it; what it does not draw is kept and reported as not
+shown (KW211, an info), so changing the kind never breaks the slide and changing it back loses
+nothing. Item counts are advice (KW204): a kind draws what it holds and reports the rest.
 
 ```kakiwari
 section The problem
   story Slides break, and their author cannot tell
 
-slide cards
+slide list/cards
   point Three things set it apart
-  card Measures
+  - Measures
     Real fonts, real widths
-  card Explains
+  - Explains
     Every finding says what to do
-  card Remembers
+  - Remembers
     One slide relaid per edit
   note Spend most of the time on the first card.
 ```
 
-Diagrams are written as structure, never as positions. A `tree` nests `node` lines by
-indentation (lines under a node that do not start with `node` are its text); a `timeline`
-takes `event <when>` items with what happened on the first line under each. Kakiwari places
-the boxes, draws the lines and measures every label; a tree too wide or too deep to read is
-reported (KW307): split it into one slide per branch. A `flow` names its nodes
-(`node api API server`) and joins them with `edge api -> db writes`; the nodes are placed in
-layers along the arrows, an edge that runs back goes round the outside, and a word too wide
-for its box is reported (KW315) instead of being silently broken.
+Write `process/steps`, `process/chevron` or `relation/venn` in place of `list/cards` and the same
+items are drawn as steps, arrows or overlapping sets.
+
+Fields are `keyword value`; a line you break is a break the layout keeps. Inline: `**words**` in
+the accent color (the words the audience should catch; one or two per slide), `` `code` `` in
+monospace. Indent with two spaces. Comments are `// …` lines.
+
+Diagrams are written as structure, never as positions. In a `hierarchy/tree` the bullets under an
+item are its children; in a `process/timeline` an item is a date with what happened on the first
+line under it. Kakiwari places the boxes, draws the lines and measures every label; a tree too
+wide or too deep to read is reported (KW307). A `process/flow` joins its items in order; for
+branches, name items (`- API server #api`, a one-word label is its own name) and join them with
+`edge api -> db writes`. The boxes are placed in layers along the arrows, an edge that runs back
+goes round the outside, and a word too wide for its box is reported (KW315).
 
 ```kakiwari
-slide tree
+slide hierarchy/tree
   point Decisions flow down three levels
-  node Board
-    node Engineering
-      node Platform
-      node Product
-    node Sales
+  - Board
+    - Engineering
+      - Platform
+      - Product
+    - Sales
+```
+
+Charts read the items as data: `- <label> <value>`, one per point. For several series, an item is
+a series and its points are bullets under it. `unit` names the unit; `highlight <label>` puts that
+one category in the accent color and mutes the rest, which is usually what the point is about.
+`chart/table` shows the same data as a table; it also takes `| a | b |` rows (the first is the
+header), or makes items that are not data into two columns.
+
+```kakiwari
+slide chart/column
+  point Sales doubled in three years
+  unit $M
+  highlight 2026
+  - 2024 6.1
+  - 2025 8.4
+  - 2026 12.4
 ```
 
 Code goes in a ``` fence with its language (```csharp, ```python, ```ts, ```powershell,
-```json, ```sql, ```bash, ```kakiwari): `slide code` for one listing, or a fence inside a card or a
-`side` of a compare to show before and after. Code does not wrap; a line too wide is KW302.
+```json, ```sql, ```bash, ```kakiwari): `text/code` for one listing, or a fence under an item
+of `list/cards` or `relation/compare` to show before and after. Code does not wrap; a line too
+wide is KW302.
 
 To put two things on one slide (a diagram and its explanation, a chart beside a table), use
-`slide split` with two or three `panel <kind>` items: each panel is written exactly as a slide of
+`layout/split` with two or three `panel <kind>` items: each panel is written exactly as a slide of
 that kind would be, indented under its `panel` line. `widths 60 40` shares the width (equal if
-left out); a `point` inside a panel is its heading; `panel text` holds `body` lines and bullets.
-Every panel is measured in its own column.
+left out); a `point` inside a panel is its heading. Every panel is measured in its own column.
 
 ```kakiwari
-slide split
+slide layout/split
   point A good slide is all three at once
   widths 55 45
-  panel venn
+  panel relation/venn
     center Kakiwari
     - Clear
     - Measured
     - Editable
-  panel text
+  panel text/plain
     body Miss one and the slide fails.
     - Unclear: not read
     - Broken: not trusted
 ```
-
-A `chart` takes `series <name>` items with one `<label> <value>` line per point. `type` is
-`column` (default), `bar` (long labels, rankings) or `line` (a trend); `unit` names the unit;
-`highlight <label>` puts that one category in the accent color and mutes the rest, which is
-usually what the point is about. Values are written on the marks; gridlines fall on round numbers.
-
 Pictures: `src` is relative to the deck. `fit cover` fills the space and crops (`focus top`
-keeps the top); the default shows all of it. A line `![alt](path)` in a card, step or side
-puts a picture there, filling its width. On a `photo` slide the point is written over the
+keeps the top); the default shows all of it. A line `![alt](path)` under an item
+puts a picture there, filling its width. On a `picture/photo` slide the point is written over the
 photo and the scrim under it is made just dark enough to read; you do not pick it. A picture
 enlarged enough to blur is reported (KW306) with the size it needs.
 
@@ -206,7 +195,7 @@ Every finding has a line, a code and a hint. The ones that matter most:
 - **KW311 / KW312**: a headline or a statement is too long to read at a glance.
 - **KW302**: a code line or a source line is too wide.
 - **KW313**: a last line holds only a word or two that the layout could not fix by itself.
-- **KW2xx**: unknown words, missing `point`, wrong item counts; each hint names what fits.
+- **KW2xx**: unknown words, a missing `point`, item counts; each hint names what fits.
 
 Fix errors first, then warnings. Infos (KW401, KW403, KW313) are advice.
 

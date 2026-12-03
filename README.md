@@ -10,13 +10,13 @@ deck Kakiwari: slides an AI can typeset
   goal Decide to keep building it
   time 10m
 
-slide cards
+slide list/cards
   point Three things set it apart
-  card Measures
+  - Measures
     Real fonts, real widths
-  card Explains
+  - Explains
     Every finding says what to do
-  card Remembers
+  - Remembers
     One slide relaid per edit
 ```
 

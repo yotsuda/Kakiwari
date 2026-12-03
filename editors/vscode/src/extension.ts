@@ -80,9 +80,8 @@ function updateOnKind(editor: vscode.TextEditor | undefined): void {
 }
 
 /**
- * The next or previous kind, in place. The server picks it: the next kind in the language's order that
- * the slide's content can be written as without new errors (a diagram steps through the diagrams). An
- * ordinary edit, so Ctrl+Z takes it back.
+ * The next or previous kind of the same category, in place (the server knows the order). Every kind
+ * reads the same content, so only the drawing changes. An ordinary edit, so Ctrl+Z takes it back.
  */
 async function cycleKind(step: number): Promise<void> {
     const editor = vscode.window.activeTextEditor;
@@ -95,7 +94,7 @@ async function cycleKind(step: number): Promise<void> {
     // Pressed again before the server saw the last change: the answer is for a word no longer there.
     if (next && answer.from !== at.kind) return;
     if (!next || editor.document.version !== version) {
-        if (!next) vscode.window.setStatusBarMessage('Kakiwari: no other kind fits this content', 2000);
+        if (!next) vscode.window.setStatusBarMessage('Kakiwari: no other kind in this category', 2000);
         return;
     }
     const offset = Math.min(editor.selection.active.character - at.range.start.character, next.length);

@@ -8,14 +8,14 @@ public class SplitTests
     private static Compilation Compile(string text) => Compilation.Create(text);
 
     private const string VennAndText = """
-        slide split
+        slide layout/split
           point p
           widths 60 40
-          panel venn
+          panel relation/venn
             center Both
             - A
             - B
-          panel text
+          panel text/plain
             body Words beside the diagram.
             - one
             - two
@@ -35,10 +35,10 @@ public class SplitTests
         var c = Compile(VennAndText);
         Assert.DoesNotContain(c.Diagnostics, d => d.Severity == Severity.Error);
         var panels = c.Deck.Slides[0].Panels;
-        Assert.Equal(["venn", "text"], panels.Select(p => p.Kind.Name));
+        Assert.Equal(["relation/venn", "text/plain"], panels.Select(p => p.Kind.Id));
         Assert.Equal("Both", panels[0].Field("center")!.Plain);
         Assert.Equal(["A", "B"], panels[0].Items.Select(i => i.Head.Plain));
-        Assert.Equal(2, panels[1].Bullets.Count);
+        Assert.Equal(2, panels[1].Items.Count);
     }
 
     [Fact]
@@ -56,13 +56,13 @@ public class SplitTests
     }
 
     [Theory]
-    [InlineData("  panel\n    - a\n  panel text\n    body b", "needs a kind")]
-    [InlineData("  panel cover\n    title t\n  panel text\n    body b", "cannot be a panel")]
-    [InlineData("  panel vennn\n    - a\n  panel text\n    body b", "Did you mean `venn`?")]
-    [InlineData("  widths 1 2 3\n  panel text\n    body a\n  panel text\n    body b", "one positive number per panel")]
+    [InlineData("  panel\n    - a\n  panel text/plain\n    body b", "needs a kind")]
+    [InlineData("  panel deck/cover\n    point t\n  panel text/plain\n    body b", "cannot be a panel")]
+    [InlineData("  panel vennn\n    - a\n  panel text/plain\n    body b", "Did you mean `relation/venn`?")]
+    [InlineData("  widths 1 2 3\n  panel text/plain\n    body a\n  panel text/plain\n    body b", "one positive number per panel")]
     public void Bad_panels_are_reported(string body, string expected)
     {
-        var c = Compile("slide split\n  point p\n" + body);
+        var c = Compile("slide layout/split\n  point p\n" + body);
         Assert.Contains(c.Diagnostics, d => d.Severity == Severity.Error && ((d.Message + d.Hint).Contains(expected)));
     }
 
@@ -70,17 +70,17 @@ public class SplitTests
     public void A_panel_overflows_at_its_own_foot()
     {
         var bullets = string.Concat(Enumerable.Range(1, 16).Select(i => $"    - line {i} that goes on long enough to wrap in a narrow column\n"));
-        var c = Compile($"slide split\n  point p\n  panel text\n{bullets}  panel text\n    body short\n");
+        var c = Compile($"slide layout/split\n  point p\n  panel text/plain\n{bullets}  panel text/plain\n    body short\n");
         Assert.Contains(c.Diagnostics, d => d.Code == "KW301");
     }
 
     [Fact]
     public void Splits_with_different_panels_are_not_a_monotonous_run()
     {
-        string Split(string a, string b) => $"slide split\n  point p\n  panel {a}\n    - x\n    - y\n  panel {b}\n    - x\n    - y\n\n";
-        var varied = Compile(Split("cards", "steps") + Split("venn", "cycle") + Split("pyramid", "chevron"));
+        string Split(string a, string b) => $"slide layout/split\n  point p\n  panel {a}\n    - x\n    - y\n  panel {b}\n    - x\n    - y\n\n";
+        var varied = Compile(Split("list/cards", "process/steps") + Split("relation/venn", "process/cycle") + Split("hierarchy/pyramid", "process/chevron"));
         Assert.DoesNotContain(varied.Diagnostics, d => d.Code == "KW405");
-        var same = Compile(Split("cards", "steps") + Split("cards", "steps") + Split("cards", "steps"));
+        var same = Compile(Split("list/cards", "process/steps") + Split("list/cards", "process/steps") + Split("list/cards", "process/steps"));
         Assert.Contains(same.Diagnostics, d => d.Code == "KW405");
     }
 }

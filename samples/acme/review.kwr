@@ -5,8 +5,8 @@ deck 第 3 四半期の振り返り
   time 15m
   template acme.kwt
 
-slide cover
-  title 第 3 四半期の振り返り
+slide deck/cover
+  point 第 3 四半期の振り返り
   sub 売上は計画を上回り、解約率が課題として残った
   by 事業企画部
   date 2026-10-15
@@ -14,41 +14,41 @@ slide cover
 section 結果
   story 売上は伸びたが、伸び方に偏りがある
 
-slide divider
+slide deck/divider
 
-slide number
+slide list/stats
   point 売上は計画を **8%** 上回った
-  stat 12.4 億円
+  - 12.4 億円
     四半期の売上
-  stat +8%
+  - +8%
     計画比
-  stat 3.1%
+  - 3.1%
     月次の解約率
   source 社内の売上集計（2026 年 9 月末）
 
-slide compare
+slide relation/compare
   point 伸びたのは既存顧客で、新規は横ばいだった
-  side 新規顧客
+  - 新規顧客
     - 獲得数は前期と同じ 120 社
     - 広告の単価が上がった
-  side 既存顧客
+  - 既存顧客
     - 追加購入が 1.6 倍
     - 上位 20 社が伸びを支えた
 
 section 次の四半期
   story 解約を減らすことに資源を寄せる
 
-slide divider
+slide deck/divider
 
-slide steps
+slide process/steps
   point 解約を減らす 3 つの手を順に打つ
-  step 兆しを掴む
+  - 兆しを掴む
     利用の落ち込みを週次で見る
-  step 先に動く
+  - 先に動く
     担当者が 1 週間以内に連絡
-  step 仕組みにする
+  - 仕組みにする
     うまくいった対応を標準にする
 
-slide closing
+slide deck/closing
   point 第 4 四半期は「解約を減らす」に集中したい
   sub 本日お願いしたいこと：重点の承認と、2 名の増員

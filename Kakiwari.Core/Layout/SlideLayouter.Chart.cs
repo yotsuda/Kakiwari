@@ -11,12 +11,11 @@ public sealed partial class SlideLayouter
     /// category, or the first series) and muted tones for the rest, a legend only when there is more than
     /// one series. Labels are measured like all text: a category label that does not fit its slot is reported.
     /// </summary>
-    private void Chart()
+    private void Chart(string type)
     {
         var top = Headline();
         var series = _slide.Series.Where(s => s.Points.Count > 0).ToList();
         if (series.Count == 0) return;
-        var type = _slide.Field("type")?.Plain.Trim() ?? "column";
         var unit = _slide.Field("unit")?.Plain.Trim();
         var highlight = _slide.Field("highlight")?.Plain.Trim();
 
@@ -48,6 +47,86 @@ public sealed partial class SlideLayouter
             case "line": Lines(series, categories, low, high, step, decimals, unit, area,
                 i => i == 0 ? _p.Accent : _p.Muted.Mix(_p.Bg, Math.Min(0.6f, 0.25f * (i - 1))), highlight); break;
             default: Columns(series, categories, low, high, step, decimals, unit, area, MarkColor); break;
+        }
+    }
+
+    /// <summary>
+    /// Shares of a whole: the slices clockwise from the top in the order written, the highlighted one (or,
+    /// without a highlight, the first) in the accent color and the rest in fading tints; beside the pie, a
+    /// row per slice with its share and its label, measured like any text.
+    /// </summary>
+    private void Pie()
+    {
+        var top = Headline();
+        var series = _slide.Series.FirstOrDefault(s => s.Points.Any(p => p.Value > 0));
+        if (series is null) return;
+        if (_slide.Series.Count > 1)
+            _out.Diagnostics.Add(Diagnostic.Info("KW211", "A pie shows one series; the others are not shown.", _slide.Series[1].Span,
+                "Choose `chart/column` to compare series, or keep one."));
+        foreach (var p in series.Points.Where(p => p.Value <= 0))
+            _out.Diagnostics.Add(Diagnostic.Warning("KW202", "A slice is a share above zero; this one is left out.", p.Span));
+        var points = series.Points.Where(p => p.Value > 0).ToList();
+        var total = points.Sum(p => p.Value);
+        var highlight = _slide.Field("highlight")?.Plain.Trim();
+        if (highlight is not null && points.All(p => p.Label != highlight))
+        {
+            _out.Diagnostics.Add(Diagnostic.Warning("KW206", $"There is no slice `{highlight}` to highlight.", _slide.Field("highlight")!.Span,
+                "Slices: " + string.Join(", ", points.Select(p => $"`{p.Label}`")) + "."));
+            highlight = null;
+        }
+        Rgb Color(int i) => highlight is null
+            ? _p.Accent.Mix(_p.Bg, Math.Min(0.8f, 0.22f * i))
+            : points[i].Label == highlight ? _p.Accent : _p.Muted.Mix(_p.Bg, Math.Min(0.8f, 0.25f + 0.12f * i));
+
+        var height = AreaBottom - top;
+        var d = MathF.Min(height, AreaWidth * 0.5f);
+        var r = d / 2;
+        var cx = AreaLeft + r;
+        var cy = top + height / 2;
+        var angle = -MathF.PI / 2;
+        for (var i = 0; i < points.Count; i++)
+        {
+            var sweep = (float)(points[i].Value / total) * 2 * MathF.PI;
+            var steps = Math.Max(2, (int)MathF.Ceiling(sweep / (MathF.PI / 90)));
+            var outline = new List<(float X, float Y)> { (cx, cy) };
+            for (var s = 0; s <= steps; s++)
+            {
+                var a = angle + sweep * s / steps;
+                outline.Add((cx + r * MathF.Cos(a), cy + r * MathF.Sin(a)));
+            }
+            _out.Elements.Add(new PolygonElement(outline, Color(i)));
+            angle += sweep;
+        }
+        // A thin cut of the background between the slices, so that two tints never run together.
+        if (points.Count > 1)
+        {
+            angle = -MathF.PI / 2;
+            foreach (var p in points)
+            {
+                _out.Elements.Add(new LineElement(cx, cy, cx + r * MathF.Cos(angle), cy + r * MathF.Sin(angle), _p.Bg, 3));
+                angle += (float)(p.Value / total) * 2 * MathF.PI;
+            }
+        }
+
+        var shareStyle = Sub with { Bold = true, Leading = 1.3f };
+        var labelStyle = Body;
+        var shares = points.Select(p => TextLayout.Typeset(PlainPara($"{Math.Round(p.Value / total * 100):0}%"), shareStyle, float.MaxValue, Wrap.None, fonts)).ToList();
+        var shareW = shares.Max(s => s.Width);
+        var x = cx + r + 72;
+        var labelX = x + 18 + 20 + shareW + 20;
+        var labelW = AreaRight - labelX;
+        var labels = points.Select(p => TextLayout.Typeset(PlainPara(p.Label), labelStyle, labelW, Wrap.Pretty, fonts)).ToList();
+        const float gap = 20;
+        var rows = points.Select((_, i) => MathF.Max(shares[i].Height, labels[i].Height)).ToList();
+        var y = cy - (rows.Sum() + gap * (rows.Count - 1)) / 2;
+        y = MathF.Max(top, y);
+        for (var i = 0; i < points.Count; i++)
+        {
+            _out.Elements.Add(new RectElement(x, y + (shareStyle.LineHeight - 18) / 2, 18, 18, Color(i), 3));
+            Draw(shares[i], x + 38 + shareW - shares[i].Width, y, points[i].Label == highlight ? _p.Accent : _p.Fg, points[i].Span);
+            Draw(labels[i], labelX, y + (shareStyle.LineHeight - labelStyle.LineHeight) / 2, _p.Fg, points[i].Span);
+            y += rows[i] + gap;
+            Check(y - gap, points[i].Span);
         }
     }
 

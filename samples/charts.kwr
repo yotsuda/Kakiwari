@@ -5,58 +5,78 @@ deck グラフの型
   time 5m
   look paper
 
-slide chart
+slide chart/column
   point 売上は 3 年で 2 倍になった
   unit 億円
   highlight 2026
-  series 売上
-    2023 5.8
-    2024 6.1
-    2025 8.4
-    2026 12.4
+  - 2023 5.8
+  - 2024 6.1
+  - 2025 8.4
+  - 2026 12.4
   source 社内の売上集計（架空）
 
-slide chart
+slide chart/bar
   point 解約の理由は「使い方がわからない」が最も多い
-  type bar
   unit %
   highlight 使い方がわからない
-  series 解約の理由
-    使い方がわからない 38
-    価格が高い 24
-    機能が足りない 17
-    ほかの製品に移った 12
-    その他 9
+  - 使い方がわからない 38
+  - 価格が高い 24
+  - 機能が足りない 17
+  - ほかの製品に移った 12
+  - その他 9
 
-slide statement
+slide text/statement
   point グラフ 1 枚に、言いたいことは **1 つ**
   sub 強調する項目を決めてから、種類を選ぶ
 
-slide chart
+slide chart/line
   point 既存顧客の伸びが、新規の伸びを上回った
-  type line
   unit 社
-  series 既存
-    Q1 300
-    Q2 340
-    Q3 410
-    Q4 480
-  series 新規
-    Q1 120
-    Q2 118
-    Q3 125
-    Q4 121
+  - 既存
+    - Q1 300
+    - Q2 340
+    - Q3 410
+    - Q4 480
+  - 新規
+    - Q1 120
+    - Q2 118
+    - Q3 125
+    - Q4 121
 
-slide chart
+slide chart/column
   point どの地域でも、今年は昨年を上回った
   unit 億円
-  series 今年
-    東日本 4.2
-    中部 2.8
-    西日本 3.9
-    九州 1.5
-  series 昨年
-    東日本 3.6
-    中部 2.5
-    西日本 3.1
-    九州 1.2
+  - 今年
+    - 東日本 4.2
+    - 中部 2.8
+    - 西日本 3.9
+    - 九州 1.5
+  - 昨年
+    - 東日本 3.6
+    - 中部 2.5
+    - 西日本 3.1
+    - 九州 1.2
+
+slide chart/pie
+  point 作業時間の半分近くが、レイアウトの調整に消えている
+  highlight レイアウトの調整
+  - レイアウトの調整 46
+  - 文章を書く 31
+  - レビュー 15
+  - その他 8
+  source 社内アンケート（架空）
+
+slide chart/table
+  point 地域別に見ても、すべて昨年を上回った
+  unit 億円
+  highlight 東日本
+  - 今年
+    - 東日本 4.2
+    - 中部 2.8
+    - 西日本 3.5
+    - 九州 1.6
+  - 昨年
+    - 東日本 3.6
+    - 中部 2.5
+    - 西日本 3.1
+    - 九州 1.2

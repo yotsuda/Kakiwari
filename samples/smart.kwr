@@ -5,7 +5,7 @@ deck 箇条書きから図へ
   time 5m
   look paper
 
-slide chevron
+slide process/chevron
   point 書く、測る、直すの 3 手で 1 枚ができる
   - 書く
     point と型を決める
@@ -14,7 +14,7 @@ slide chevron
   - 直す
     指摘どおりに削る
 
-slide venn
+slide relation/venn
   point よい資料は、3 つを同時に満たす
   center Kakiwari
   - 伝わる
@@ -24,7 +24,7 @@ slide venn
   - 渡せる
     PPTX と HTML
 
-slide radial
+slide relation/radial
   point すべては、測った組版から出ていく
   center 測った組版
   - プレビュー
@@ -33,7 +33,7 @@ slide radial
   - HTML
   - ビューア
 
-slide pyramid
+slide hierarchy/pyramid
   point 同じ箇条書きでも、型を変えれば違う図になる
   - 書く
     point と型を決める
@@ -42,7 +42,7 @@ slide pyramid
   - 直す
     指摘どおりに削る
 
-slide tree
+slide hierarchy/tree
   point 箇条書きの入れ子は、そのまま木になる
   - Kakiwari
     - 言語

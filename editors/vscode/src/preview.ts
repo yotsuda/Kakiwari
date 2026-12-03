@@ -13,9 +13,10 @@ export interface PreviewSlide {
     switchable?: boolean;
 }
 
-/** One kind a diagram slide could become, drawn, as the layout gallery shows it. */
+/** One kind a slide could become, drawn, as the layout gallery shows it. */
 export interface Alternative {
     kind: string;
+    category: string;
     current: boolean;
     svg: string;
     errors: number;
@@ -148,6 +149,7 @@ ${faces}
   #gallery .bar button { margin-left: auto; }
   #gallery .grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
   #gallery .choice { cursor: pointer; }
+#gallery .category { grid-column: 1 / -1; margin: 12px 0 0; font-weight: bold; opacity: 0.8; }
   #gallery .choice .frame { outline: 1px solid var(--vscode-panel-border); line-height: 0; }
   #gallery .choice:hover .frame { outline: 2px solid var(--vscode-focusBorder); }
   #gallery .choice.current .frame { outline: 3px solid var(--vscode-focusBorder); }
@@ -221,8 +223,8 @@ ${faces}
     });
   }
 
-  // The layout gallery: the same content laid out as each diagram kind; choosing one changes the
-  // slide line's kind (one word, an ordinary edit).
+  // The layout gallery: the same content laid out as each kind that draws it, under its category;
+  // choosing one changes the slide line's kind (one word, an ordinary edit).
   const gallery = document.getElementById('gallery');
   const galleryGrid = document.getElementById('galleryGrid');
   const closeGallery = () => gallery.classList.remove('open');
@@ -231,7 +233,15 @@ ${faces}
   function showGallery(slide, items) {
     document.getElementById('galleryTitle').textContent = 'スライド ' + slide + ' の型';
     galleryGrid.innerHTML = '';
+    let category = '';
     for (const item of items) {
+      if (item.category !== category) {
+        category = item.category;
+        const heading = document.createElement('div');
+        heading.className = 'category';
+        heading.textContent = category + '/';
+        galleryGrid.appendChild(heading);
+      }
       const choice = document.createElement('div');
       choice.className = 'choice' + (item.current ? ' current' : '');
       const badges = (item.errors ? '<span class="error">✗ ' + item.errors + '</span>' : '')

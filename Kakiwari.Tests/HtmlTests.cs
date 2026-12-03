@@ -23,7 +23,7 @@ public class HtmlTests
     [Fact]
     public void The_preview_svg_keeps_text_as_text()
     {
-        var c = Compilation.Create("slide statement\n  point A claim");
+        var c = Compilation.Create("slide text/statement\n  point A claim");
         Assert.Contains("<text ", SvgRenderer.Render(c.Slides[0], c.Fonts));
     }
 }

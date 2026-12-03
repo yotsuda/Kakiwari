@@ -10,38 +10,91 @@ public class SmartTests
 
     private static Compilation Compile(string text) => Compilation.Create(text);
 
+    public static TheoryData<string> Gallery => Data(Spec.GalleryKinds);
+    public static TheoryData<string> AllKinds => Data(Spec.KindIds);
+
+    private static TheoryData<string> Data(IEnumerable<string> values)
+    {
+        var data = new TheoryData<string>();
+        foreach (var v in values) data.Add(v);
+        return data;
+    }
+
     [Theory]
-    [InlineData("cards")]
-    [InlineData("steps")]
-    [InlineData("chevron")]
-    [InlineData("cycle")]
-    [InlineData("radial")]
-    [InlineData("venn")]
-    [InlineData("pyramid")]
-    [InlineData("funnel")]
-    [InlineData("tree")]
-    [InlineData("timeline")]
-    [InlineData("number")]
-    public void One_outline_lays_out_as_every_diagram(string kind)
+    [MemberData(nameof(Gallery))]
+    public void One_outline_lays_out_as_every_kind_that_draws_items(string kind)
     {
         var c = Compile($"slide {kind}\n{Outline}");
         Assert.DoesNotContain(c.Diagnostics, d => d.Severity == Severity.Error);
-        Assert.DoesNotContain(c.Diagnostics, d => d.Code is "KW301" or "KW315");
+        Assert.DoesNotContain(c.Diagnostics, d => d.Code is "KW315");
         Assert.Equal(["Write", "Measure", "Fix"], c.Deck.Slides[0].Items.Select(i => i.Head.Plain));
     }
 
-    [Fact]
-    public void Item_words_of_one_diagram_are_items_on_another()
+    /// <summary>
+    /// The promise of one content for every kind: whatever a slide holds, changing its kind brings no
+    /// error. What the kind does not draw is reported as not shown; too few or too many items, as advice.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(AllKinds))]
+    public void Any_content_under_any_kind_is_no_error(string kind)
     {
-        var c = Compile("slide cycle\n  point p\n  card One\n  card Two\n  step Three\n");
-        Assert.DoesNotContain(c.Diagnostics, d => d.Code == "KW201");
-        Assert.Equal(3, c.Deck.Slides[0].Items.Count);
+        var contents = new[]
+        {
+            "",
+            "  point p\n",
+            "  point p\n  sub s\n  body b\n  center c\n  by someone\n  unit %\n",
+            "  point p\n  - A\n",
+            "  point p\n  - A 1\n  - B 2\n  - C 3\n",
+            "  point p\n  - A\n    text\n    - A1\n      - A11\n  - B\n    - B1\n",
+            "  point p\n" + string.Concat(Enumerable.Range(1, 14).Select(i => $"  - item {i}\n")),
+            "  point p\n  | a | b |\n  | 1 | 2 |\n  - x\n  - y\n",
+            "  point p\n  ```\n  code\n  ```\n  - x #a\n  - y #b\n  edge a -> b\n",
+        };
+        foreach (var content in contents)
+        {
+            var c = Compile($"section S\n\nslide {kind}\n{content}");
+            Assert.DoesNotContain(c.Diagnostics, d => d.Severity == Severity.Error && d.Code != "KW301");
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(AllKinds))]
+    public void Every_kinds_example_is_clean(string kind)
+    {
+        var example = Spec.Kind(kind)!.Example;
+        var c = Compile(kind == "deck/divider" ? example : "section S\n\n" + example);
+        Assert.Empty(c.Diagnostics.Where(d => d.Severity != Severity.Info && d.Code is not ("KW401" or "KW209")));
     }
 
     [Fact]
+    public void Item_words_are_gone_an_item_is_a_bullet()
+    {
+        var c = Compile("slide process/cycle\n  point p\n  stage One\n  - Two\n");
+        var d = Assert.Single(c.Diagnostics, d => d.Code == "KW201");
+        Assert.Contains("- <label>", d.Hint);
+        Assert.Single(c.Deck.Slides[0].Items);
+    }
+
+    [Fact]
+    public void What_a_kind_does_not_draw_is_kept_and_reported_as_not_shown()
+    {
+        var c = Compile("slide text/statement\n  point p\n  center c\n  - A\n  - B\n");
+        Assert.Equal(2, c.Diagnostics.Count(d => d.Code == "KW211" && d.Severity == Severity.Info));
+        Assert.Equal(2, c.Deck.Slides[0].Items.Count);
+        Assert.DoesNotContain(c.Diagnostics, d => d.Code == "KW211" && Compile("slide relation/venn\n  point p\n  center c\n  - A\n  - B\n").Diagnostics.Any(x => x.Code == "KW211"));
+    }
+
+    [Fact]
+    public void A_bare_kind_name_is_suggested_with_its_category()
+    {
+        var c = Compile("slide pie\n  point p\n");
+        Assert.Equal("Did you mean `chart/pie`?", Assert.Single(c.Diagnostics, d => d.Code == "KW201").Hint);
+        Assert.Equal("Did you mean `relation/venn`?", Assert.Single(Compile("slide process/venn\n  point p\n").Diagnostics, d => d.Code == "KW201").Hint);
+    }
+    [Fact]
     public void Nested_bullets_are_a_tree()
     {
-        var root = Assert.Single(Compile("slide tree\n  point p\n  - Root\n    - A\n      - A1\n    - B\n").Deck.Slides[0].Items);
+        var root = Assert.Single(Compile("slide hierarchy/tree\n  point p\n  - Root\n    - A\n      - A1\n    - B\n").Deck.Slides[0].Items);
         Assert.Equal(["A", "B"], root.Children.Select(n => n.Head.Plain));
         Assert.Equal("A1", root.Children[0].Children.Single().Head.Plain);
     }
@@ -49,7 +102,7 @@ public class SmartTests
     [Fact]
     public void A_radial_without_a_center_turns_on_its_first_item()
     {
-        var c = Compile("slide radial\n  point p\n  - Hub\n  - One\n  - Two\n  - Three\n");
+        var c = Compile("slide relation/radial\n  point p\n  - Hub\n  - One\n  - Two\n  - Three\n");
         var hub = c.Slides[0].Elements.OfType<EllipseElement>().Single();
         Assert.Equal(SlideLayouter.W / 2, hub.Cx, 1);
         Assert.Contains(c.Slides[0].Elements, e => e is TextElement t && t.Text == "Hub" && MathF.Abs(t.X + 30 - hub.Cx) < hub.R);
@@ -59,7 +112,7 @@ public class SmartTests
     [Fact]
     public void Venn_circles_stay_inside_the_slide_and_overlap()
     {
-        var c = Compile("slide venn\n  point p\n  center Both\n  - A\n  - B\n  - C\n");
+        var c = Compile("slide relation/venn\n  point p\n  center Both\n  - A\n  - B\n  - C\n");
         var circles = c.Slides[0].Elements.OfType<EllipseElement>().ToList();
         Assert.Equal(3, circles.Count);
         Assert.All(circles, e => Assert.True(e.Alpha < 1));
@@ -75,7 +128,7 @@ public class SmartTests
     public void The_shared_words_stand_inside_every_circle(int sets, string center)
     {
         var items = string.Concat(Enumerable.Range(1, sets).Select(i => $"  - Set {i}\n"));
-        var c = Compile($"slide venn\n  point p\n  center {center}\n{items}");
+        var c = Compile($"slide relation/venn\n  point p\n  center {center}\n{items}");
         Assert.DoesNotContain(c.Diagnostics, d => d.Code == "KW307");
         var circles = c.Slides[0].Elements.OfType<EllipseElement>().ToList();
         var words = c.Slides[0].Elements.OfType<TextElement>().Where(t => center.Contains(t.Text.Trim())).ToList();
@@ -95,7 +148,7 @@ public class SmartTests
     [Fact]
     public void The_shared_words_keep_the_large_size_and_the_circles_make_room()
     {
-        var c = Compile("slide venn\n  point p\n  center Kakiwari\n  - A\n  - B\n  - C\n");
+        var c = Compile("slide relation/venn\n  point p\n  center Kakiwari\n  - A\n  - B\n  - C\n");
         var word = c.Slides[0].Elements.OfType<TextElement>().Single(t => t.Text == "Kakiwari");
         Assert.Equal(SlideLayouter.Sub.Size, word.Size);
         Assert.DoesNotContain(c.Diagnostics, d => d.Code == "KW307");
@@ -104,14 +157,14 @@ public class SmartTests
     [Fact]
     public void Shared_words_too_long_for_any_overlap_are_reported()
     {
-        var c = Compile("slide venn\n  point p\n  center Supercalifragilisticexpialidocious\n  - A\n  - B\n  - C\n");
+        var c = Compile("slide relation/venn\n  point p\n  center Supercalifragilisticexpialidocious\n  - A\n  - B\n  - C\n");
         Assert.Contains(c.Diagnostics, d => d.Code == "KW307" && d.Message.Contains("share"));
     }
 
     [Fact]
     public void Chevrons_point_on()
     {
-        var c = Compile("slide chevron\n  point p\n  - A\n  - B\n  - C\n");
+        var c = Compile("slide process/chevron\n  point p\n  - A\n  - B\n  - C\n");
         var arrows = c.Slides[0].Elements.OfType<PolygonElement>().ToList();
         Assert.Equal(3, arrows.Count);
         Assert.True(arrows[0].Points.Min(p => p.X) < arrows[1].Points.Min(p => p.X));

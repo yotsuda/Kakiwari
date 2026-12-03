@@ -41,7 +41,7 @@ public class CodeTests
     public void A_fence_inside_a_side_is_code_and_reports_a_line_too_wide()
     {
         var wide = new string('x', 90);
-        var c = Compilation.Create($"slide compare\n  point p\n  side Before\n    ```python\n    x = 1\n    {wide}\n    ```\n  side After\n    - plain\n");
+        var c = Compilation.Create($"slide relation/compare\n  point p\n  - Before\n    ```python\n    x = 1\n    {wide}\n    ```\n  - After\n    - plain\n");
         var before = c.Deck.Slides[0].Items[0];
         var code = Assert.Single(before.Body, b => b.Code is not null).Code!;
         Assert.Equal("python", code.Language);

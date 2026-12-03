@@ -9,12 +9,12 @@ public class SyntaxTests
         deck Title
           audience Someone
 
-        slide cards
+        slide list/cards
           point Three things
-          card One
+          - One
             First line
             - a bullet
-          card Two
+          - Two
             Second
           ```
           ignored
@@ -26,7 +26,7 @@ public class SyntaxTests
     [InlineData(Deck)]
     [InlineData("")]
     [InlineData("deck x")]
-    [InlineData("deck x\r\n  look ink\r\n\r\nslide statement  \r\n  point a  b\t\r\n")]
+    [InlineData("deck x\r\n  look ink\r\n\r\nslide text/statement  \r\n  point a  b\t\r\n")]
     [InlineData("  indented first\n\tslide\n```never closed")]
     public void Tree_prints_back_to_the_exact_text(string text)
     {
@@ -42,10 +42,10 @@ public class SyntaxTests
         Assert.Equal(2, blocks.Count);
         var slide = blocks[1];
         Assert.Equal("slide", slide.TokenOf(SyntaxKind.KeywordToken)!.Text);
-        Assert.Equal("cards", slide.TokenOf(SyntaxKind.ValueToken)!.Text);
+        Assert.Equal("list/cards", slide.TokenOf(SyntaxKind.ValueToken)!.Text);
 
         var kinds = slide.ChildNodes().Select(n => n.Kind).ToList();
-        Assert.Equal([SyntaxKind.KeywordLine, SyntaxKind.KeywordLine, SyntaxKind.KeywordLine, SyntaxKind.CodeBlock], kinds);
+        Assert.Equal([SyntaxKind.KeywordLine, SyntaxKind.BulletLine, SyntaxKind.BulletLine, SyntaxKind.CodeBlock], kinds);
         var card = slide.ChildNodes().ElementAt(1);
         Assert.Equal([SyntaxKind.TextLine, SyntaxKind.BulletLine], card.ChildNodes().Select(n => n.Kind));
     }
@@ -76,7 +76,7 @@ public class SyntaxTests
     [Fact]
     public void Tabs_and_open_fences_are_reported_not_thrown()
     {
-        var tree = SyntaxTree.Parse("slide code\n\tpoint x\n  ```\n  never closed");
+        var tree = SyntaxTree.Parse("slide text/code\n\tpoint x\n  ```\n  never closed");
         Assert.Contains(tree.Diagnostics, d => d.Code == "KW101");
         Assert.Contains(tree.Diagnostics, d => d.Code == "KW103");
     }

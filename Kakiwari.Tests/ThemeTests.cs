@@ -51,7 +51,7 @@ public class ThemeTests : IDisposable
               colors
                 line #445566
 
-            slide statement
+            slide text/statement
               point p
             """, "theme\n  colors\n    accent #F5B041\n    line #112233\n  footer from the template\n");
         var t = c.Deck.Theme;
@@ -60,14 +60,14 @@ public class ThemeTests : IDisposable
         Assert.Equal(Rgb.Parse("#445566"), t.Line);            // inline theme over template
         Assert.Equal("from the template", t.Footer);
 
-        var accented = Compile("deck d\n  template t.kwt\n  accent #0B5394\n\nslide statement\n  point p");
+        var accented = Compile("deck d\n  template t.kwt\n  accent #0B5394\n\nslide text/statement\n  point p");
         Assert.Equal(Rgb.Parse("#0B5394"), accented.Deck.Theme.Accent);
     }
 
     [Fact]
     public void Findings_in_a_template_point_at_the_template_line()
     {
-        var deck = "deck d\n  template t.kwt\n\nslide statement\n  point p";
+        var deck = "deck d\n  template t.kwt\n\nslide text/statement\n  point p";
         var c = Compile(deck, "theme\n  colors\n    acent #112233\n    fg #EEEEEE\n");
         var unknown = Assert.Single(c.Diagnostics, d => d.Code == "KW201");
         Assert.StartsWith("t.kwt:3:", unknown.Message);
@@ -79,10 +79,10 @@ public class ThemeTests : IDisposable
     [Fact]
     public void Missing_template_and_missing_font_are_reported()
     {
-        var c = Compile("deck d\n  template nowhere.kwt\n\nslide statement\n  point p");
+        var c = Compile("deck d\n  template nowhere.kwt\n\nslide text/statement\n  point p");
         Assert.Contains(c.Diagnostics, d => d.Code == "KW209");
 
-        var fonts = Compile("theme\n  fonts\n    head No Such Family 123\n\nslide statement\n  point p");
+        var fonts = Compile("theme\n  fonts\n    head No Such Family 123\n\nslide text/statement\n  point p");
         var missing = Assert.Single(fonts.Diagnostics, d => d.Code == "KW210");
         Assert.Contains("No Such Family 123", missing.Message);
         Assert.Equal(Theme.DefaultSans, fonts.Fonts.Family(FaceKind.Head));
@@ -98,7 +98,7 @@ public class ThemeTests : IDisposable
     [Fact]
     public void Section_label_follows_a_renamed_section_through_the_cache()
     {
-        var text = "theme\n  section-label on\n\nsection Before\n\nslide statement\n  point p\n";
+        var text = "theme\n  section-label on\n\nsection Before\n\nslide text/statement\n  point p\n";
         var first = Compile(text);
         var renamed = Compilation.Create(text.Replace("Before", "After"), Path.Combine(_dir, "deck.kwr"), first);
         Assert.Equal(1, renamed.LaidOut);

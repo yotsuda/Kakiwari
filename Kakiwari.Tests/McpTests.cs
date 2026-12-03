@@ -12,15 +12,15 @@ public class McpTests : IDisposable
 
     public void Dispose() => Directory.Delete(_dir, recursive: true);
 
-    private const string Good = "deck d\n  audience a\n  goal g\n\nslide statement\n  point A short claim\n";
+    private const string Good = "deck d\n  audience a\n  goal g\n\nslide text/statement\n  point A short claim\n";
 
     private static string Text(IEnumerable<ContentBlock> blocks) => string.Join("\n", blocks.OfType<TextContentBlock>().Select(b => b.Text));
 
     [Fact]
     public void A_deck_with_an_error_is_not_written()
     {
-        var lines = string.Join("\n", Enumerable.Range(1, 30).Select(i => $"  - item {i}"));
-        var result = DeckTools.ProposeDeck(Deck, text: $"slide list\n  point p\n{lines}\n").ToList();
+        var lines = string.Join("\n", Enumerable.Range(1, 30).Select(i => $"    line {i}"));
+        var result = DeckTools.ProposeDeck(Deck, text: $"slide text/plain\n  point p\n  body first\n{lines}\n").ToList();
         Assert.StartsWith("Nothing written", Text(result));
         Assert.Contains("KW301", Text(result));
         Assert.False(File.Exists(Deck));
@@ -39,7 +39,7 @@ public class McpTests : IDisposable
     [Fact]
     public void Edits_must_match_once_and_leave_the_file_alone_otherwise()
     {
-        DeckTools.ProposeDeck(Deck, text: Good + "\nslide statement\n  point A short claim\n", sheet: false).ToList();
+        DeckTools.ProposeDeck(Deck, text: Good + "\nslide text/statement\n  point A short claim\n", sheet: false).ToList();
         var before = File.ReadAllText(Deck);
 
         var missing = Text(DeckTools.ProposeDeck(Deck, edits: [new DeckEdit("no such text", "x")]));
@@ -56,9 +56,9 @@ public class McpTests : IDisposable
     [Fact]
     public void Slides_can_be_replaced_and_reordered_by_number()
     {
-        DeckTools.ProposeDeck(Deck, text: Good + "\nslide statement\n  point Second\n\nslide statement\n  point Third\n", sheet: false).ToList();
+        DeckTools.ProposeDeck(Deck, text: Good + "\nslide text/statement\n  point Second\n\nslide text/statement\n  point Third\n", sheet: false).ToList();
 
-        var replaced = Text(DeckTools.ProposeDeck(Deck, slides: [new DeckSlideOp("replace", 2, "slide quote\n  point A quotation\n  by Someone")], sheet: false));
+        var replaced = Text(DeckTools.ProposeDeck(Deck, slides: [new DeckSlideOp("replace", 2, "slide text/quote\n  point A quotation\n  by Someone")], sheet: false));
         Assert.StartsWith("Written", replaced);
         var reordered = Text(DeckTools.ProposeDeck(Deck, order: [3, 1, 2], sheet: false));
         Assert.StartsWith("Written", reordered);

@@ -64,13 +64,13 @@ public static class Report
             }
             var text = slide.Kind.Name switch
             {
-                "cover" => slide.Field("title")?.Plain,
+                "cover" => slide.Field("point")?.Plain ?? c.Deck.Title,
                 "divider" => "(section opener)",
                 _ => slide.Field("point")?.Plain,
             } ?? "(no point)";
             var errors = c.Slides[slide.Index].Diagnostics.Count(d => d.Severity == Severity.Error);
             var mark = errors > 0 ? $"  ✗{errors}" : "";
-            sb.AppendLine($"  {slide.Index + 1,2} {slide.Kind.Name,-9} {text.Replace("\n", " / ")}{mark}");
+            sb.AppendLine($"  {slide.Index + 1,2} {slide.Kind.Id,-18} {text.Replace("\n", " / ")}{mark}");
         }
         return sb.ToString();
     }
@@ -87,28 +87,34 @@ public static class Report
         sb.AppendLine();
         foreach (var f in Spec.SectionFields) sb.AppendLine($"- `{f.Name}` — {f.Doc}");
         sb.AppendLine();
-        sb.AppendLine("## Fields every slide takes");
+        sb.AppendLine("## The content every slide holds");
         sb.AppendLine();
-        foreach (var f in Spec.CommonFields) sb.AppendLine($"- `{f.Name}` — {f.Doc}");
+        foreach (var f in Spec.ContentFields.Concat(Spec.CommonFields)) sb.AppendLine($"- `{f.Name}` — {f.Doc}");
+        sb.AppendLine("- `- <label>` — an item; lines indented under it are its text, bullets under it its children.");
+        sb.AppendLine("- `| a | b |` — a table row; ``` — a code block; `edge a -> b [label]` — an arrow between two named items.");
         sb.AppendLine();
-        sb.AppendLine("## Slide kinds (`slide <kind>`)");
-        foreach (var k in Spec.Kinds)
+        sb.AppendLine("Every kind reads this same content and draws what it can; what it does not draw is kept and reported as not shown (KW211).");
+        foreach (var (category, doc) in Spec.Categories)
         {
             sb.AppendLine();
-            sb.AppendLine($"### `{k.Name}` — {k.Doc}");
-            sb.AppendLine();
-            foreach (var f in k.Fields) sb.AppendLine($"- `{f.Name}`{(f.Required ? " (required)" : "")} — {f.Doc}");
-            if (k.Item is not null) sb.AppendLine($"- `{k.Item}` ×{k.MinItems}–{k.MaxItems} — {k.ItemDoc}");
-            if (k.Edges) sb.AppendLine("- `edge <name> -> <name> [label]` — an arrow between two nodes.");
-            if (k.Bullets) sb.AppendLine($"- `- text` ×{k.MinItems}–{k.MaxItems} — one bullet per line.");
-            if (k.Table) sb.AppendLine("- `| a | b |` — one row per line; the first row is the header.");
-            if (k.Code) sb.AppendLine("- a ``` fenced block.");
-            if (k.Example.Length > 0)
+            sb.AppendLine($"## `{category}/` — {doc}");
+            foreach (var k in Spec.InCategory(category))
             {
                 sb.AppendLine();
-                sb.AppendLine("```kakiwari");
-                sb.AppendLine(k.Example);
-                sb.AppendLine("```");
+                sb.AppendLine($"### `{k.Id}` — {k.Doc}");
+                sb.AppendLine();
+                var draws = new[] { (Shows.Sub, "`sub`"), (Shows.Body, "`body`"), (Shows.Items, "items"), (Shows.Rows, "rows"), (Shows.Code, "code"), (Shows.Edges, "edges") }
+                    .Where(p => k.Draws(p.Item1)).Select(p => p.Item2).ToList();
+                sb.AppendLine($"- Draws: the point{string.Concat(draws.Select(d => ", " + d))}.");
+                foreach (var f in k.Fields) sb.AppendLine($"- `{f.Name}` — {f.Doc}");
+                if (k.ItemDoc is not null) sb.AppendLine($"- {(k.Name == "split" ? "Panels" : "Items")}{(k.MaxItems > 0 ? $" ×{k.MinItems}–{k.MaxItems}" : "")} — {k.ItemDoc}");
+                if (k.Example.Length > 0)
+                {
+                    sb.AppendLine();
+                    sb.AppendLine("```kakiwari");
+                    sb.AppendLine(k.Example);
+                    sb.AppendLine("```");
+                }
             }
         }
         return sb.ToString();

@@ -19,17 +19,22 @@ public sealed partial class SlideLayouter
     private void Flow()
     {
         var top = Headline();
-        var nodes = _slide.Items;
+        var nodes = Shown(_slide.Items);
         if (nodes.Count == 0) return;
         var down = _slide.Field("direction")?.Plain.Trim() == "down";
 
         var index = new Dictionary<string, int>(StringComparer.Ordinal);
         for (var i = 0; i < nodes.Count; i++)
             if (!string.IsNullOrEmpty(nodes[i].Id)) index.TryAdd(nodes[i].Id!, i);
-        var edges = _slide.Edges
-            .Where(e => index.ContainsKey(e.From) && index.ContainsKey(e.To) && e.From != e.To)
-            .Select(e => (From: index[e.From], To: index[e.To], Edge: e))
-            .ToList();
+        // Without edges the items are a sequence: each leads to the next, as in steps.
+        var edges = _slide.Edges.Count == 0
+            ? Enumerable.Range(0, nodes.Count - 1)
+                .Select(i => (From: i, To: i + 1, Edge: new Edge("", "", null, nodes[i].Span, nodes[i + 1].Span, nodes[i].Span)))
+                .ToList()
+            : _slide.Edges
+                .Where(e => index.ContainsKey(e.From) && index.ContainsKey(e.To) && e.From != e.To)
+                .Select(e => (From: index[e.From], To: index[e.To], Edge: e))
+                .ToList();
 
         var layerOf = Layers(nodes.Count, edges.Select(e => (e.From, e.To)).ToList());
         var layers = Enumerable.Range(0, layerOf.Max() + 1).Select(l => Enumerable.Range(0, nodes.Count).Where(n => layerOf[n] == l).ToList()).ToList();

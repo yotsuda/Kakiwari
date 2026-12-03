@@ -7,15 +7,15 @@ public class DeckEditorTests
           goal g
 
         // the opening
-        slide statement
+        slide text/statement
           point one
 
         section Middle
 
-        slide statement
+        slide text/statement
           point two
 
-        slide statement
+        slide text/statement
           point three
 
         """;
@@ -33,7 +33,7 @@ public class DeckEditorTests
     [Fact]
     public void Replace_a_slide_by_its_number()
     {
-        var text = Apply(Deck, new SlideOp("replace", 2, "slide quote\n  point a quotation\n  by someone"));
+        var text = Apply(Deck, new SlideOp("replace", 2, "slide text/quote\n  point a quotation\n  by someone"));
         Assert.Equal(["one", "a quotation", "three"], Points(text));
         Assert.Contains("section Middle", text);
         Assert.Contains("// the opening", text);
@@ -42,7 +42,7 @@ public class DeckEditorTests
     [Fact]
     public void Insert_after_a_slide_or_at_the_front()
     {
-        var text = Apply(Deck, new SlideOp("insert", 3, "slide statement\n  point four"), new SlideOp("insert", 0, "slide statement\n  point zero"));
+        var text = Apply(Deck, new SlideOp("insert", 3, "slide text/statement\n  point four"), new SlideOp("insert", 0, "slide text/statement\n  point zero"));
         Assert.Equal(["zero", "one", "two", "three", "four"], Points(text));
         Assert.StartsWith("deck d", text);   // inserted before the first slide, after the brief
     }
@@ -64,12 +64,12 @@ public class DeckEditorTests
     [Fact]
     public void One_slide_can_become_two()
     {
-        var text = Apply(Deck, new SlideOp("replace", 3, "slide statement\n  point three a\n\nslide statement\n  point three b"));
+        var text = Apply(Deck, new SlideOp("replace", 3, "slide text/statement\n  point three a\n\nslide text/statement\n  point three b"));
         Assert.Equal(["one", "two", "three a", "three b"], Points(text));
     }
 
     [Theory]
-    [InlineData("replace", 9, "slide statement\n  point x", "there is no slide 9")]
+    [InlineData("replace", 9, "slide text/statement\n  point x", "there is no slide 9")]
     [InlineData("replace", 1, "deck another", "must be one or more whole slides")]
     [InlineData("replace", 1, "  point indented", "must be one or more whole slides")]
     [InlineData("rename", 1, null, "the operation is")]
@@ -108,7 +108,7 @@ public class DeckEditorTests
     [Fact]
     public void The_result_still_parses_back_to_itself()
     {
-        var text = Apply(Deck, new SlideOp("move", 2, To: 1), new SlideOp("insert", 1, "slide statement\n  point new"), new SlideOp("delete", 4));
+        var text = Apply(Deck, new SlideOp("move", 2, To: 1), new SlideOp("insert", 1, "slide text/statement\n  point new"), new SlideOp("delete", 4));
         Assert.Equal(text, Syntax.SyntaxTree.Parse(text).ToFullString());
         Assert.DoesNotContain("\n\n\n", text);
         Assert.Equal(["two", "new", "one"], Points(text));

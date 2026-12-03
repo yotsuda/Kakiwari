@@ -136,7 +136,7 @@ public static class DeckTools
         foreach (var n in slides.Distinct().Take(6))
         {
             if (n < 1 || n > compilation.Slides.Count) { result.Add(Text($"There is no slide {n}; the deck has {compilation.Slides.Count}.")); continue; }
-            result.Add(Text($"Slide {n} ({compilation.Deck.Slides[n - 1].Kind.Name})"));
+            result.Add(Text($"Slide {n} ({compilation.Deck.Slides[n - 1].Kind.Id})"));
             result.Add(Image(SkiaRenderer.Png(compilation.Slides[n - 1], compilation.Fonts, 0.5f)));
         }
         return result;
