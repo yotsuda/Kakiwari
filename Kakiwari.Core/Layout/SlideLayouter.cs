@@ -1061,9 +1061,17 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
         var cellW = (AreaWidth - gap) / 2;
         var cellH = (bottom - y - gap) / 2;
         var heading = Sub with { Bold = true, Leading = 1.3f };
-        for (var i = 0; i < Math.Min(4, items.Count); i++)
+        // An item marked `@at(tr)` takes its quadrant; the others fill the rest in reading order.
+        var slots = new Item?[4];
+        var quadrants = new[] { "tl", "tr", "bl", "br" };
+        foreach (var it in items.Take(4))
+            if (it.Marks.FirstOrDefault(m => m.Name == "at")?.Arg?.Trim() is { } at && Array.IndexOf(quadrants, at) is >= 0 and var q && slots[q] is null)
+                slots[q] = it;
+        foreach (var it in items.Take(4).Where(it => !slots.Contains(it)))
+            slots[Array.IndexOf(slots, null)] = it;
+        for (var i = 0; i < 4; i++)
         {
-            var item = items[i];
+            if (slots[i] is not { } item) continue;
             using var part = Part(item.Span);
             var x = AreaLeft + (i % 2) * (cellW + gap);
             var cy = y + (i / 2) * (cellH + gap);

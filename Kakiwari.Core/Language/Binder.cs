@@ -419,6 +419,17 @@ public sealed class Binder
         ReadData(slide, report: kind.Category == "chart" && kind.Name != "table");
         ReportNotShown(slide, kind);
 
+        // One accent means one thing: keys in two panels are painted alike, and read as the same thing.
+        if (!panel && kind.Name == "split")
+        {
+            static IEnumerable<Mark> Keys(Slide s) => s.Items.SelectMany(Flatten).SelectMany(i => i.Marks).Concat(s.RowMarks.SelectMany(r => r)).Where(m => m.Name == "key");
+            static IEnumerable<Item> Flatten(Item i) => i.Children.SelectMany(Flatten).Prepend(i);
+            var keyed = slide.Panels.Select(p => Keys(p).FirstOrDefault()).Where(m => m is not null).ToList();
+            if (keyed.Count > 1)
+                _diagnostics.Add(Diagnostic.Info("KW216", "Two panels each mark a `@key`, both in the accent color: the audience reads them as the same thing.", keyed[1]!.Span,
+                    "Keep the `@key` in the panel the point is about, and let the other panel's chart or list stay quiet."));
+        }
+
         // A build steps through parts; a part's step means nothing without one, and a slide with no parts has nothing to build.
         if (!panel)
         {
@@ -512,6 +523,11 @@ public sealed class Binder
                 _diagnostics.Add(Diagnostic.Error("KW206", $"`@build({how})`: a build is `@build` or `@build(focus)`.", mark.Span));
             if (mark.Name == "step" && (mark.Arg is null || !int.TryParse(mark.Arg.Trim(), out var n) || n < 0))
                 _diagnostics.Add(Diagnostic.Error("KW206", "`@step` takes the step's number: `@step(1)`, or `@step(0)` for from the start.", mark.Span));
+            if (mark.Name == "at" && mark.Arg?.Trim() is not ("tl" or "tr" or "bl" or "br"))
+                _diagnostics.Add(Diagnostic.Error("KW206", "`@at` takes a quadrant: `@at(tl)`, `@at(tr)`, `@at(bl)` or `@at(br)`.", mark.Span,
+                    "t / b: high or low on the y-axis; l / r: low or high on the x-axis."));
+            if (mark.Name == "was" && string.IsNullOrWhiteSpace(mark.Arg))
+                _diagnostics.Add(Diagnostic.Error("KW206", "`@was` takes the value before: `@was(107%)`.", mark.Span));
         }
     }
 

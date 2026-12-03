@@ -138,6 +138,24 @@ public class CompilationTests
     }
 
     [Fact]
+    public void A_matrix_item_can_be_placed_by_its_quadrant()
+    {
+        var c = Compile("slide relation/matrix\n  point p\n  - Deep @at(tr)\n  - Trust @at(bl)\n  - Check intent\n  - Check edges\n");
+        Assert.DoesNotContain(c.Diagnostics, d => d.Severity == Severity.Error);
+        var texts = c.Slides[0].Elements.OfType<Kakiwari.Layout.TextElement>().ToDictionary(t => t.Text, t => (t.X, t.Baseline));
+        Assert.True(texts["Deep"].X > texts["Check intent"].X && Math.Abs(texts["Deep"].Baseline - texts["Check intent"].Baseline) < 1);   // top right
+        Assert.True(texts["Trust"].Baseline > texts["Deep"].Baseline && Math.Abs(texts["Trust"].X - texts["Check intent"].X) < 1);       // bottom left
+        Assert.Contains(Compile("slide relation/matrix\n  point p\n  - A @at(top)\n  - B\n  - C\n  - D\n").Diagnostics, d => d.Code == "KW206");
+    }
+
+    [Fact]
+    public void Keys_in_two_panels_are_reported()
+    {
+        var c = Compile("slide layout/split\n  point p\n  panel chart/pie\n    - A 50 @key\n    - B 50\n  panel chart/bar\n    - X 3\n    - Y 4 @key\n");
+        Assert.Single(c.Diagnostics, d => d.Code == "KW216");
+    }
+
+    [Fact]
     public void A_handout_slide_is_not_presented_but_printed_and_numbered()
     {
         // The trial: supplements for the handout vanished from the PDF under @skip.
