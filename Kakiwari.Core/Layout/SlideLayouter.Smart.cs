@@ -24,9 +24,10 @@ public sealed partial class SlideLayouter
 
         for (var k = 0; k < n; k++)
         {
+            using var part = Part(items[k].Span);
             var x = AreaLeft + k * (w - notch + gap);
             // Shades of the accent along the way; with a key, the key arrow alone in the accent.
-            var fill = items[k].Emphasis == Emphasis.Muted || (AnyKey && items[k].Emphasis != Emphasis.Key) ? _p.Muted.Mix(_p.Bg, 0.6f)
+            var fill = E(items[k]) == Emphasis.Muted || (AnyKey && E(items[k]) != Emphasis.Key) ? _p.Muted.Mix(_p.Bg, 0.6f)
                 : AnyKey ? _p.Accent
                 : _p.Accent.Mix(_p.Bg, n == 1 ? 0 : 0.55f * k / (n - 1));
             var left = k == 0
@@ -102,8 +103,9 @@ public sealed partial class SlideLayouter
 
         for (var k = 0; k < items.Count; k++)
         {
-            var tint = AnyKey || items[k].Emphasis == Emphasis.Muted
-                ? (items[k].Emphasis == Emphasis.Key ? _p.Accent : _p.Muted)
+            using var part = Part(items[k].Span);
+            var tint = AnyKey || E(items[k]) == Emphasis.Muted
+                ? (E(items[k]) == Emphasis.Key ? _p.Accent : _p.Muted)
                 : k == 0 ? _p.Accent : _p.Accent.Mix(_p.Muted, 0.35f + 0.3f * k);
             _out.Elements.Add(new EllipseElement(centers[k].X, centers[k].Y, radius, tint) { Alpha = 0.28f });
             Check(centers[k].Y + radius, items[k].Span);
@@ -113,6 +115,7 @@ public sealed partial class SlideLayouter
         var room = radius * 0.9f;
         for (var k = 0; k < items.Count; k++)
         {
+            using var part = Part(items[k].Span);
             // In the middle of the part of the circle that belongs to this set alone: along the line out from
             // the middle of the diagram, between where it leaves the other circles and this circle's edge.
             var (dx, dy) = (centers[k].X - gx, centers[k].Y - gy);
@@ -276,8 +279,9 @@ public sealed partial class SlideLayouter
         for (var k = 0; k < laid.Count; k++)
         {
             var (item, label, text, _) = laid[k];
+            using var part = Part(item.Span);
             var (x, y) = (centers[k].X - boxW / 2, centers[k].Y - boxH / 2);
-            var key = item.Emphasis == Emphasis.Key;
+            var key = E(item) == Emphasis.Key;
             _out.Elements.Add(new RectElement(x, y, boxW, boxH, key ? _p.Accent : _p.Surface, 10));
             var ly = Draw(label, x + pad, y + pad, key ? _p.OnAccent : TextOf(item, _p.Fg), item.Head.Span, centerIn: inner);
             for (var t = 0; t < text.Count; t++)

@@ -77,6 +77,9 @@ switch (args[0])
                 var n = (slide.Index + 1).ToString("00");
                 File.WriteAllText(Path.Combine(dir, $"slide-{n}.svg"), SvgRenderer.Render(slide, compilation.Fonts));
                 File.WriteAllBytes(Path.Combine(dir, $"slide-{n}.png"), SkiaRenderer.Png(slide, compilation.Fonts));
+                // A built slide: a picture per step as well, to look at how it unfolds.
+                for (var k = 0; k < slide.Steps.Count; k++)
+                    File.WriteAllBytes(Path.Combine(dir, $"slide-{n}-step-{k + 1}.png"), SkiaRenderer.Png(slide, compilation.Fonts, 0.5f, k));
             }
             using (var pdf = File.Create(Path.Combine(dir, "deck.pdf"))) SkiaRenderer.Pdf(compilation.Slides, compilation.Fonts, pdf);
             File.WriteAllBytes(Path.Combine(dir, "sheet.png"), SkiaRenderer.ContactSheet(compilation.Slides, compilation.Fonts));

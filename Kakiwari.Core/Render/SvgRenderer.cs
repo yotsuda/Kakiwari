@@ -15,7 +15,8 @@ public static class SvgRenderer
     /// Text as the outlines of its glyphs instead of <c>&lt;text&gt;</c>: for a file read on machines that may
     /// not have the faces (the HTML export). The words are kept in the SVG's title for screen readers and search.
     /// </param>
-    public static string Render(SlideLayout slide, FontSet fonts, bool outlineText = false)
+    /// <param name="step">A step of a built slide (<see cref="SlideLayout.Steps"/>): its elements are drawn instead of the last picture.</param>
+    public static string Render(SlideLayout slide, FontSet fonts, bool outlineText = false, int? step = null)
     {
         var sb = new StringBuilder();
         sb.Append(CultureInfo.InvariantCulture,
@@ -28,7 +29,8 @@ public static class SvgRenderer
         sb.Append(CultureInfo.InvariantCulture, $"<rect width=\"{SlideLayout.Width}\" height=\"{SlideLayout.Height}\" fill=\"{slide.Background.Hex}\"/>");
 
         var gradients = 0;
-        foreach (var e in slide.Elements)
+        var elements = step is { } k && k < slide.Steps.Count ? slide.Steps[k] : slide.Elements;
+        foreach (var e in elements)
         {
             switch (e)
             {

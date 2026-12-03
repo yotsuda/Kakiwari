@@ -90,14 +90,25 @@ public sealed class PresenterWindow : Window
         var c = _talk.Compilation;
         var count = c.Slides.Count;
         var i = _talk.Index;
-        _current.Show(count > 0 ? c.Slides[i] : null, c.Fonts, _talk.Blank);
-        _next.Show(i + 1 < count ? c.Slides[i + 1] : null, c.Fonts);
-        _nextLabel.Text = i + 1 < count ? $"次  {i + 2}. {Label(c, i + 1)}" : "次  (最後のスライド)";
+        _current.Show(count > 0 ? c.Slides[i] : null, c.Fonts, _talk.Blank, _talk.Step);
+        // What the next press shows: the next step of this slide, or the next slide's first.
+        var moreSteps = _talk.Step + 1 < _talk.StepCount;
+        if (moreSteps)
+        {
+            _next.Show(c.Slides[i], c.Fonts, step: _talk.Step + 1);
+            _nextLabel.Text = $"次  段 {_talk.Step + 2} / {_talk.StepCount}";
+        }
+        else
+        {
+            _next.Show(i + 1 < count ? c.Slides[i + 1] : null, c.Fonts, step: 0);
+            _nextLabel.Text = i + 1 < count ? $"次  {i + 2}. {Label(c, i + 1)}" : "次  (最後のスライド)";
+        }
 
         _point.Text = count > 0 ? Label(c, i) : "";
         _notes.Text = count > 0 && c.Deck.Slides[i].Field("note") is { } note ? note.Plain : "（ノートなし）";
         _notes.Foreground = count > 0 && c.Deck.Slides[i].Field("note") is not null ? Ink : Dim;
-        _position.Text = _talk.Typed.Length > 0 ? $"→ {_talk.Typed}" : $"{i + 1} / {count}";
+        _position.Text = _talk.Typed.Length > 0 ? $"→ {_talk.Typed}"
+            : $"{i + 1} / {count}" + (_talk.StepCount > 1 ? $"  段 {_talk.Step + 1} / {_talk.StepCount}" : "");
 
         var errors = c.Diagnostics.Count(d => d.Severity == Severity.Error);
         var blank = _talk.Blank switch { Blank.Black => "黒画面（B で戻る）  ", Blank.White => "白画面（W で戻る）  ", _ => "" };

@@ -18,12 +18,15 @@ public sealed class SlideView : SKElement
     private SlideLayout? _slide;
     private FontSet? _fonts;
     private Blank _blank;
+    private int _step;
 
-    public void Show(SlideLayout? slide, FontSet fonts, Blank blank = Blank.None)
+    /// <param name="step">The step of a built slide to draw.</param>
+    public void Show(SlideLayout? slide, FontSet fonts, Blank blank = Blank.None, int step = 0)
     {
         _slide = slide;
         _fonts = fonts;
         _blank = blank;
+        _step = step;
         InvalidateVisual();
     }
 
@@ -39,7 +42,7 @@ public sealed class SlideView : SKElement
         canvas.Translate((w - SlideLayout.Width * scale) / 2, (h - SlideLayout.Height * scale) / 2);
         canvas.Scale(scale);
         canvas.ClipRect(SKRect.Create(SlideLayout.Width, SlideLayout.Height));
-        SkiaRenderer.Paint(canvas, _slide, _fonts);
+        SkiaRenderer.Paint(canvas, _slide, _fonts, _slide.Steps.Count > 0 ? _step : null);
         canvas.Restore();
     }
 }

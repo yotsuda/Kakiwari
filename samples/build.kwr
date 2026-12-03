@@ -1,0 +1,41 @@
+// 動き: @build で部分を順に見せ、@build(focus) で注目を移す。配置は動かない（最後の状態で 1 回だけ組む）。
+deck 部分を順に見せる
+  audience Kakiwari で発表する人
+  goal @build と @build(focus) を使い分けられる
+  time 5m
+  look paper
+
+slide list/cards @build
+  point 3 つのうち、効いたのは測ること
+  - 測る
+    実際のフォントで幅を測る
+  - 説明する
+    直し方まで書く
+  - 覚えている
+    変えた 1 枚だけ組み直す
+
+slide process/steps @build(focus)
+  point 1 段ずつ、話している所に目を集める
+  - 書く
+    point を先に決める
+  - 測る
+    はみ出しを数える
+  - 直す
+    言葉を削る
+
+slide chart/column @build
+  point 売上は 3 年で 2 倍になった
+  unit 億円
+  - 2024 6.1
+  - 2025 8.4
+  - 2026 12.4 @key
+
+slide layout/split @build
+  point 結論を先に見せ、根拠をあとから出す
+  panel text/plain @step(0)
+    point 結論
+    body 測ってから報告するので、崩れたまま渡らない。
+  panel chart/table
+    | 道具 | はみ出し |
+    | Marp | 見えるだけ |
+    | Kakiwari | 行番号つきで報告 | @key

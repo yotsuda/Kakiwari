@@ -124,6 +124,11 @@ decides how it is drawn:
 - `@muted` on an item, a row or a tag: a side note, drawn quiet (what has ended, what is for reference).
 - `@todo(what is left)` on any line: unfinished. Reported (KW212) until it is removed, so a draft can
   be written and finished later.
+- `@build` on the `slide` line: when presenting, the headline comes first and then the parts one by
+  one (each item, table row or panel). `@build(focus)` shows everything at once and moves the accent
+  from part to part. `@step(n)` on a part sets its step (same number: together; `@step(0)`: from the
+  start). Nothing moves between steps; the slide is laid out once, and a PDF shows its last step.
+  Build only where the order of telling matters: a conclusion held back, a sequence walked through.
 
 ```kakiwari
 slide list/cards

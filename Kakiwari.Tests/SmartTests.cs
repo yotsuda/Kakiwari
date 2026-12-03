@@ -130,6 +130,53 @@ public class SmartTests
     }
 
     [Fact]
+    public void A_build_shows_the_parts_one_by_one_and_never_moves_them()
+    {
+        var c = Compile("slide list/cards @build\n  point p\n  - A\n  - B @step(0)\n  - C\n");
+        var layout = c.Slides[0];
+        var cards = layout.Elements.OfType<RectElement>().Where(r => r.H > 100).ToList();
+        Assert.Equal(3, layout.Steps.Count);                                                  // B from the start, then A, then C
+        Assert.Equal(layout.Elements, layout.Steps[^1]);
+        Assert.Single(layout.Steps[0].OfType<RectElement>().Where(r => r.H > 100));
+        Assert.Contains(layout.Steps[0], e => e is TextElement { Text: "p" });                // the headline is there from the start
+        Assert.Contains(layout.Steps[0], e => e is TextElement { Text: "B" });
+        Assert.DoesNotContain(layout.Steps[0], e => e is TextElement { Text: "A" });
+        Assert.Contains(layout.Steps[1], e => e is TextElement { Text: "A" });
+        Assert.DoesNotContain(layout.Steps[1], e => e is TextElement { Text: "C" });
+        // Every element of every step is an element of the last: nothing moves.
+        Assert.All(layout.Steps, s => Assert.All(s, e => Assert.Contains(e, layout.Elements)));
+    }
+
+    [Fact]
+    public void A_focus_build_moves_the_accent_and_nothing_else()
+    {
+        var c = Compile("slide list/cards @build(focus)\n  point p\n  - A\n  - B\n  - C\n");
+        var steps = c.Slides[0].Steps;
+        Assert.Equal(4, steps.Count);                                                          // all, then each in turn
+        var accent = c.Deck.Theme.Accent;
+        static List<RectElement> Cards(IReadOnlyList<Element> s) => s.OfType<RectElement>().Where(r => r.H > 100).ToList();
+        Assert.DoesNotContain(Cards(steps[0]), r => r.Fill == accent);
+        for (var k = 1; k <= 3; k++)
+        {
+            var cards = Cards(steps[k]);
+            Assert.Equal(k - 1, cards.FindIndex(r => r.Fill == accent));
+            Assert.Equal(Cards(steps[0]).Select(r => (r.X, r.Y, r.W, r.H)), cards.Select(r => (r.X, r.Y, r.W, r.H)));
+        }
+    }
+
+    [Theory]
+    [InlineData("slide chart/table @build\n  point p\n  | a | b |\n  | 1 | 2 |\n  | 3 | 4 |\n", 3)]
+    [InlineData("slide layout/split @build\n  point p\n  panel text/plain\n    body left\n  panel text/plain\n    body right\n", 3)]
+    [InlineData("slide chart/column @build\n  point p\n  - x 1\n  - y 2\n", 3)]
+    [InlineData("slide text/plain @build\n  point p\n  - one\n  - two\n", 3)]
+    public void Rows_panels_bars_and_bullets_are_parts(string text, int steps)
+    {
+        var layout = Compile(text).Slides[0];
+        Assert.Equal(steps, layout.Steps.Count);
+        Assert.True(layout.Steps[0].Count < layout.Steps[1].Count && layout.Steps[1].Count < layout.Steps[2].Count);
+    }
+
+    [Fact]
     public void A_bare_kind_name_is_suggested_with_its_category()
     {
         var c = Compile("slide pie\n  point p\n");

@@ -61,6 +61,93 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
     /// </summary>
     public SlideLayout Layout(Slide slide)
     {
+        var layout = Pass(slide, null);
+        if (slide.Marks.FirstOrDefault(m => m.Name == "build") is { } build)
+            layout.Steps.AddRange(build.Arg?.Trim() == "focus" ? FocusSteps(slide, layout) : RevealSteps(slide, layout));
+        return layout;
+    }
+
+    // ---- steps (@build) -------------------------------------------------------------------------
+
+    /// <summary>The elements each part drew, as ranges of the element list, by the part's source span.</summary>
+    private readonly List<(int Start, int End, TextSpan Span)> _parts = [];
+
+    /// <summary>The parts in focus for this pass (their spans), or none: what <c>@build(focus)</c> lays out once per step.</summary>
+    private HashSet<TextSpan>? _focus;
+
+    /// <summary>Marks the elements drawn until it is disposed as one part's: <c>using var _ = Part(item.Span);</c>.</summary>
+    private PartScope Part(TextSpan span) => new(this, span, _out.Elements.Count);
+
+    private readonly struct PartScope(SlideLayouter owner, TextSpan span, int start) : IDisposable
+    {
+        public void Dispose() => owner._parts.Add((start, owner._out.Elements.Count, span));
+    }
+
+    /// <summary>
+    /// The parts a build steps through, each with its step: a split's panels, a table's written rows, or
+    /// the items drawn. A part's step is its <c>@step(n)</c>, or its place in the order written.
+    /// </summary>
+    private List<(TextSpan Span, int Step)> Units(Slide slide)
+    {
+        static int? StepOf(IEnumerable<Mark> marks) =>
+            marks.FirstOrDefault(m => m.Name == "step") is { Arg: { } a } && int.TryParse(a.Trim(), out var n) && n >= 0 ? n : null;
+        if (slide.Kind.Name == "split")
+            return slide.Panels.Select((p, i) => (p.Node.Span, StepOf(p.Marks) ?? i + 1)).ToList();
+        if (slide.Kind.Name == "table" && slide.Rows.Count > 0)
+            return slide.Rows.Select((r, i) => (Row: r, Marks: slide.RowMarks[i], i)).Skip(1).Where(r => r.Row.Count > 0)
+                .Select(r => (TextSpan.FromBounds(r.Row[0].Span.Start, r.Row[^1].Span.End), StepOf(r.Marks) ?? r.i)).ToList();
+        var items = slide.Kind.MaxItems > 0 ? slide.Items.Take(slide.Kind.MaxItems) : slide.Items;
+        return items.Select((it, i) => (it.Span, StepOf(it.Marks) ?? i + 1)).ToList();
+    }
+
+    /// <summary>
+    /// <c>@build</c>: step by step, the parts come in. A step is the last picture with the parts of later
+    /// steps left out; what belongs to no part (the headline, the frame, the axes) is there from the start.
+    /// </summary>
+    private List<IReadOnlyList<Element>> RevealSteps(Slide slide, SlideLayout layout)
+    {
+        var units = Units(slide);
+        if (units.Count == 0) return [];
+        var stepOf = new int[layout.Elements.Count];
+        foreach (var (start, end, span) in _parts)
+        {
+            var unit = units.FindIndex(u => u.Span.Contains(span.Start) || u.Span == span);
+            if (unit < 0) continue;
+            for (var i = start; i < end; i++) stepOf[i] = Math.Max(stepOf[i], units[unit].Step);
+        }
+        return units.Select(u => u.Step).Append(0).Distinct().Order()
+            .Select(s => (IReadOnlyList<Element>)layout.Elements.Where((_, i) => stepOf[i] <= s).ToList()).ToList();
+    }
+
+    /// <summary>
+    /// <c>@build(focus)</c>: everything from the start, then the accent moves from part to part: each step
+    /// is the slide laid out again as if its parts were marked <c>@key</c>. The places do not change,
+    /// only the colors.
+    /// </summary>
+    private List<IReadOnlyList<Element>> FocusSteps(Slide slide, SlideLayout layout)
+    {
+        var units = Units(slide);
+        if (units.Count == 0) return [];
+        var steps = new List<IReadOnlyList<Element>> { layout.Elements };
+        foreach (var s in units.Select(u => u.Step).Where(s => s > 0).Distinct().Order())
+            steps.Add(Pass(slide, units.Where(u => u.Step == s).Select(u => u.Span).ToHashSet()).Elements);
+        return steps;
+    }
+
+    /// <summary>What an item's marks say in this pass: in a focus step, the parts in focus are the key and the rest are not.</summary>
+    private Emphasis E(Item item) => _focus is null ? item.Emphasis
+        : _focus.Contains(item.Span) ? Emphasis.Key
+        : item.Emphasis == Emphasis.Muted ? Emphasis.Muted : Emphasis.None;
+
+    private Emphasis E(DataPoint point) => _focus is null ? point.Emphasis
+        : _focus.Any(s => s.Contains(point.Span.Start)) ? Emphasis.Key
+        : point.Emphasis == Emphasis.Muted ? Emphasis.Muted : Emphasis.None;
+
+    /// <summary>One layout of the slide, with the parts in <paramref name="focus"/> drawn as the key.</summary>
+    private SlideLayout Pass(Slide slide, HashSet<TextSpan>? focus)
+    {
+        _focus = focus;
+        _parts.Clear();
         _slide = slide;
         _p = PaletteOf(slide);
         _out = new SlideLayout { Index = slide.Index, Background = _p.Bg };
@@ -78,6 +165,7 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
         if (slide.Kind.Name != "cover" && source is not null) Source(source);
         ReportOverflow();
         CheckDensity();
+        _focus = null;
         return _out;
     }
 
@@ -142,7 +230,7 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
             var w = room * weights[i] / total;
             (AreaLeft, AreaWidth, AreaTop, AreaBottom, _inPanel) = (x, w, top, SafeBottom, true);
             _slide = panels[i];
-            LayoutKind(panels[i].Kind.Name);
+            using (Part(panels[i].Node.Span)) LayoutKind(panels[i].Kind.Name);
             x += w + gap;
         }
         _slide = split;
@@ -164,26 +252,27 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
 
     /// <summary>The items as bullets, each followed by what is under it: how text draws the outline. A key item is set strong.</summary>
     private IEnumerable<Para> ItemParas() =>
-        Shown(_slide.Items).SelectMany(i => i.Body.Prepend(i.Emphasis == Emphasis.Key
+        Shown(_slide.Items).SelectMany(i => i.Body.Prepend(E(i) == Emphasis.Key
             ? i.Head with { Bullet = true, Inlines = i.Head.Inlines.Select(x => x with { Style = x.Style | InlineStyle.Strong }).ToList() }
             : i.Head with { Bullet = true }));
 
     /// <summary>Whether any item drawn is marked `@key`: then the accent is for it alone.</summary>
-    private bool AnyKey => Shown(_slide.Items).Any(i => i.Emphasis == Emphasis.Key);
+    private bool AnyKey => Shown(_slide.Items).Any(i => E(i) == Emphasis.Key);
 
     /// <summary>The quiet tone of what is not the point: what `@muted` draws, and the others beside a key.</summary>
     private Rgb Quiet => _p.Muted.Mix(_p.Bg, 0.45f);
 
     /// <summary>The accent of an item's mark (its dot, its bar, its number): the accent, unless another item is key or it is muted.</summary>
-    private Rgb AccentOf(Item item) => item.Emphasis switch
+    private Rgb AccentOf(Item item) => E(item) switch
     {
         Emphasis.Key => _p.Accent,
         Emphasis.Muted => Quiet,
         _ => AnyKey ? Quiet : _p.Accent,
     };
 
-    /// <summary>The ink of an item's words: muted when it is marked `@muted`.</summary>
-    private Rgb TextOf(Item item, Rgb normal) => item.Emphasis == Emphasis.Muted ? _p.Muted : normal;
+    /// <summary>The ink of an item's words: muted when it is marked `@muted`, or when another part has the focus of a build.</summary>
+    private Rgb TextOf(Item item, Rgb normal) =>
+        E(item) == Emphasis.Muted || (_focus is not null && E(item) != Emphasis.Key) ? _p.Muted : normal;
 
     /// <summary>The items a kind draws: as many as it holds (the binder reports the rest).</summary>
     private IReadOnlyList<Item> Shown(IReadOnlyList<Item> items) =>
@@ -304,6 +393,7 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
         for (var i = 0; i < columns.Count; i++)
         {
             var (item, value, label, _) = columns[i];
+            using var part = Part(item.Span);
             var x = AreaLeft + i * (colW + gap);
             var y = Draw(value, x, y0, AccentOf(item), item.Head.Span);
             y = DrawParas(item.Body, label, x, y + 12, colW, _p.Muted);
@@ -337,9 +427,10 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
         for (var i = 0; i < laid.Count; i++)
         {
             var (item, head, body, _) = laid[i];
+            using var part = Part(item.Span);
             var x = AreaLeft + i * (colW + gap);
             // The key card is filled with the accent; the others keep their accent bar only when none is key.
-            var key = item.Emphasis == Emphasis.Key;
+            var key = E(item) == Emphasis.Key;
             _out.Elements.Add(new RectElement(x, top, colW, cardH, key ? _p.Accent : _p.Surface, 6));
             if (!key) _out.Elements.Add(new RectElement(x, top, colW, bar, AccentOf(item)));
             var ink = key ? _p.OnAccent : TextOf(item, _p.Fg);
@@ -362,6 +453,7 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
 
         for (var i = 0; i < items.Count; i++)
         {
+            using var part = Part(items[i].Span);
             var x = AreaLeft + i * (colW + gap);
             var cy = top + r;
             if (i < items.Count - 1)
@@ -390,8 +482,9 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
 
         for (var i = 0; i < items.Count; i++)
         {
+            using var part = Part(items[i].Span);
             // The side to favor: the one marked `@key`, else the second.
-            var favored = AnyKey ? items[i].Emphasis == Emphasis.Key : i == items.Count - 1 && items.Count > 1;
+            var favored = AnyKey ? E(items[i]) == Emphasis.Key : i == items.Count - 1 && items.Count > 1;
             var x = AreaLeft + i * (colW + gap);
             var head = TextLayout.Typeset(items[i].Head, label, colW, Wrap.Balance, fonts);
             var y = Draw(head, x, top, favored ? _p.Accent : _p.Muted, items[i].Head.Span);
@@ -451,6 +544,8 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
                 blocks.Add(TextLayout.Typeset(rows[r][c], r == 0 && hasHeader ? header : cell, widths[c] - 2 * padX, Wrap.Pretty, fonts));
             var rowH = (blocks.Count == 0 ? cell.LineHeight : blocks.Max(b => b.Height)) + 2 * padY;
             var isHeader = r == 0 && hasHeader;
+            // A row is a part of a build; the header is there from the start.
+            using var part = Part(isHeader || rows[r].Count == 0 ? default : rows[r][^1].Span);
             if (isHeader) _out.Elements.Add(new RectElement(AreaLeft, y, AreaWidth, rowH, _p.Surface));
             // The row marked `@key` in the accent color, as a chart's bar; a muted row quiet.
             var ink = marks[r] switch { Emphasis.Key => _p.Accent, Emphasis.Muted => _p.Muted, _ => _p.Fg };
@@ -473,7 +568,9 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
     /// </summary>
     private (IReadOnlyList<List<Para>> Rows, bool Header, IReadOnlyList<Emphasis> Marks) TableRows()
     {
-        if (_slide.Rows.Count > 0) return (_slide.Rows, true, _slide.RowMarks.Select(MarkList.EmphasisOf).ToList());
+        if (_slide.Rows.Count > 0)
+            return (_slide.Rows, true, _slide.Rows.Select((row, r) => _focus is null ? MarkList.EmphasisOf(_slide.RowMarks[r])
+                : row.Count > 0 && _focus.Contains(TextSpan.FromBounds(row[0].Span.Start, row[^1].Span.End)) ? Emphasis.Key : Emphasis.None).ToList());
         var items = Shown(_slide.Items);
         if (items.Count == 0) return ([], false, []);
         var series = _slide.Series;
@@ -492,8 +589,8 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
             foreach (var category in categories)
             {
                 var points = series.SelectMany(s => s.Points).Where(p => p.Label == category).ToList();
-                marks.Add(points.Any(p => p.Emphasis == Emphasis.Key) ? Emphasis.Key
-                    : points.All(p => p.Emphasis == Emphasis.Muted) ? Emphasis.Muted : Emphasis.None);
+                marks.Add(points.Any(p => E(p) == Emphasis.Key) ? Emphasis.Key
+                    : points.All(p => E(p) == Emphasis.Muted) ? Emphasis.Muted : Emphasis.None);
                 var row = new List<Para> { Plain(category, span) };
                 foreach (var s in series)
                 {
@@ -505,7 +602,7 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
             return (rows, true, marks);
         }
         return (items.Select(i => new List<Para> { i.Head, Plain(string.Join(" ", i.Body.Select(p => p.Plain)), i.Span) }).ToList(), false,
-            items.Select(i => i.Emphasis).ToList());
+            items.Select(i => E(i)).ToList());
     }
 
     private void Code()
@@ -685,6 +782,7 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
         for (var i = 0; i < laid.Count; i++)
         {
             var (item, date, title, rest, text, _) = laid[i];
+            using var part = Part(item.Span);
             var x = AreaLeft + i * (colW + gap);
             Draw(date, x, axisY - dot - 24 - date.Height, AccentOf(item), item.Head.Span);
             _out.Elements.Add(new EllipseElement(x + dot, axisY, dot, AccentOf(item)));
@@ -778,12 +876,13 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
 
         // The filled box: the node marked `@key`, or, when none is, the root.
         static IEnumerable<Item> All(Item n) => n.Children.SelectMany(All).Prepend(n);
-        var treeKey = roots.SelectMany(All).Any(n => n.Emphasis == Emphasis.Key);
+        var treeKey = roots.SelectMany(All).Any(n => E(n) == Emphasis.Key);
         foreach (var (n, (label, text, _, level)) in boxes)
         {
+            using var part = Part(n.Span);
             var x = centers[n] - slot / 2;
             var y = levelY[level];
-            var root = treeKey ? n.Emphasis == Emphasis.Key : level == 0;
+            var root = treeKey ? E(n) == Emphasis.Key : level == 0;
             _out.Elements.Add(new RectElement(x, y, slot, levelH[level], root ? _p.Accent : _p.Surface, 8));
             var ly = Draw(label, x + pad, y + pad, root ? _p.OnAccent : TextOf(n, _p.Fg), n.Head.Span, centerIn: inner);
             var ty = ly + 6;
@@ -851,6 +950,7 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
         for (var i = 0; i < laid.Count; i++)
         {
             var (item, label, text, _) = laid[i];
+            using var part = Part(item.Span);
             var (x, y) = (centers[i].X - boxW / 2, centers[i].Y - boxH / 2);
             _out.Elements.Add(new RectElement(x, y, boxW, boxH, _p.Surface, 12));
             _out.Elements.Add(new RectElement(x, y, 8, boxH, AccentOf(item)));
@@ -890,9 +990,10 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
         for (var i = 0; i < Math.Min(4, items.Count); i++)
         {
             var item = items[i];
+            using var part = Part(item.Span);
             var x = AreaLeft + (i % 2) * (cellW + gap);
             var cy = y + (i / 2) * (cellH + gap);
-            var key = item.Emphasis == Emphasis.Key;
+            var key = E(item) == Emphasis.Key;
             _out.Elements.Add(new RectElement(x, cy, cellW, cellH, key ? _p.Accent : _p.Surface, 8));
             var head = TextLayout.Typeset(item.Head, heading, cellW - 2 * pad, Wrap.Balance, fonts);
             var body = item.Body.Select(p => TextLayout.Typeset(p, Body, cellW - 2 * pad - (p.Bullet ? BulletIndent : 0), Wrap.Pretty, fonts)).ToList();
@@ -931,10 +1032,11 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
         for (var i = 0; i < items.Count; i++)
         {
             var item = items[i];
+            using var part = Part(item.Span);
             var (a, b) = (y0 + i * (bandH + gap), y0 + i * (bandH + gap) + bandH);
             var (wa, wb) = (WidthAt(a), WidthAt(b));
             // Shades of the accent from the top; with a key, the key level alone in the accent.
-            var fill = item.Emphasis == Emphasis.Muted || (AnyKey && item.Emphasis != Emphasis.Key) ? _p.Muted.Mix(_p.Bg, 0.6f)
+            var fill = E(item) == Emphasis.Muted || (AnyKey && E(item) != Emphasis.Key) ? _p.Muted.Mix(_p.Bg, 0.6f)
                 : AnyKey ? _p.Accent
                 : _p.Accent.Mix(_p.Bg, items.Count == 1 ? 0 : 0.6f * i / (items.Count - 1));
             _out.Elements.Add(new PolygonElement([(center - wa / 2, a), (center + wa / 2, a), (center + wb / 2, b), (center - wb / 2, b)], fill));
@@ -1225,6 +1327,8 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
     {
         for (var i = 0; i < paras.Count; i++)
         {
+            // Each paragraph is part of the item it comes from (a bullet of plain text, a line of a card).
+            using var part = Part(paras[i].Span);
             if (i > 0) y += blocks[i].Style.Size * 0.35f;
             if (paras[i].Code is { } code)
             {

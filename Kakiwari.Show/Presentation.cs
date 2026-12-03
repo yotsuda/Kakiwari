@@ -56,6 +56,10 @@ public sealed class Presentation
 
     public Compilation Compilation { get; private set; }
     public int Index { get; private set; }
+    /// <summary>The step shown of a slide marked <c>@build</c> (0 for any other).</summary>
+    public int Step { get; private set; }
+    /// <summary>How many steps the slide on screen has: 1 unless it is built.</summary>
+    public int StepCount => Compilation.Slides.Count == 0 ? 1 : Math.Max(1, Compilation.Slides[Index].Steps.Count);
     public Blank Blank { get; private set; }
     public TimeSpan Elapsed => _clock.Elapsed;
     public bool Started => _clock.IsRunning || _clock.Elapsed > TimeSpan.Zero;
@@ -101,14 +105,30 @@ public sealed class Presentation
         }
     }
 
-    public void Go(int index)
+    /// <param name="step">The step to show; past the last means the last (going back onto a built slide shows it whole).</param>
+    public void Go(int index, int step = 0)
     {
         var count = Compilation.Slides.Count;
         if (count == 0) return;
         Index = Math.Clamp(index, 0, count - 1);
+        Step = Math.Clamp(step, 0, StepCount - 1);
         Blank = Blank.None;
         if (!_clock.IsRunning && Index > 0) _clock.Start();  // the clock starts when the talk leaves the cover
         Refresh();
+    }
+
+    /// <summary>On: the next step of a built slide, else the next slide.</summary>
+    public void Next()
+    {
+        if (Step + 1 < StepCount) Go(Index, Step + 1);
+        else if (Index + 1 < Compilation.Slides.Count) Go(Index + 1);
+    }
+
+    /// <summary>Back: the step before, else the previous slide whole.</summary>
+    public void Previous()
+    {
+        if (Step > 0) Go(Index, Step - 1);
+        else if (Index > 0) Go(Index - 1, int.MaxValue);
     }
 
     public void Refresh()
@@ -123,6 +143,7 @@ public sealed class Presentation
         {
             Compilation = Compilation.Create(File.ReadAllText(_path), _path, Compilation);
             Index = Math.Clamp(Index, 0, Math.Max(0, Compilation.Slides.Count - 1));
+            Step = Math.Clamp(Step, 0, StepCount - 1);
             Refresh();
         }
         catch (IOException)
@@ -151,16 +172,16 @@ public sealed class Presentation
                 _typed = "";
                 break;
             case Key.Right or Key.Down or Key.Space or Key.PageDown or Key.Enter or Key.N:
-                Go(Index + 1);
+                Next();
                 break;
             case Key.Left or Key.Up or Key.Back or Key.PageUp:
-                Go(Index - 1);
+                Previous();
                 break;
             case Key.Home:
                 Go(0);
                 break;
             case Key.End:
-                Go(Compilation.Slides.Count - 1);
+                Go(Compilation.Slides.Count - 1, int.MaxValue);
                 break;
             case Key.B or Key.OemPeriod:
                 Blank = Blank == Blank.Black ? Blank.None : Blank.Black;

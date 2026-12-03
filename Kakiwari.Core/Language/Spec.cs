@@ -14,7 +14,8 @@ public enum MarkPlace
     Row = 4,
     Tag = 8,
     Field = 16,
-    Anywhere = Slide | Item | Row | Tag | Field,
+    Panel = 32,
+    Anywhere = Slide | Item | Row | Tag | Field | Panel,
 }
 
 /// <summary>
@@ -292,6 +293,10 @@ public static class Spec
             MarkPlace.Item | MarkPlace.Row | MarkPlace.Tag, Example: "- Orchestrator Manager @muted"),
         new("todo", "Unfinished: shown in the preview and reported (KW212) until it is removed. The note in brackets says what is left.",
             MarkPlace.Anywhere, TakesArg: true, Example: "- API の限界を知る @todo(例をもう 1 つ)"),
+        new("build", "Show the slide in steps when presenting: the headline first, then its parts one by one (each item, row, or panel; the kind knows what a part is). `@build(focus)` shows everything at once and moves the accent from part to part instead. Nothing moves: the slide is laid out once, at its last step.",
+            MarkPlace.Slide, TakesArg: true, Example: "slide list/cards @build"),
+        new("step", "The step a part appears at (or takes the focus at) under `@build`: parts with the same number come together, `@step(0)` is there from the start. Without it, parts come in the order written.",
+            MarkPlace.Item | MarkPlace.Row | MarkPlace.Panel, TakesArg: true, Example: "- 結論 @step(0)"),
     ];
 
     public static MarkSpec? Mark(string name) => Marks.FirstOrDefault(m => m.Name == name);

@@ -73,8 +73,10 @@ public sealed class Compilation
             }
 
             var page = new SlideLayout { Index = slide.Index, Background = body.Background };
+            var number = layouter.PageNumber(slide, slide.Index + 1);
             page.Elements.AddRange(body.Elements);
-            page.Elements.AddRange(layouter.PageNumber(slide, slide.Index + 1));
+            page.Elements.AddRange(number);
+            page.Steps.AddRange(body.Steps.Select(s => (IReadOnlyList<Element>)s.Concat(number).ToList()));
             page.Diagnostics.AddRange(body.Diagnostics);
             page.Regions.AddRange(body.Regions);
             slides.Add(page);
@@ -112,6 +114,7 @@ public sealed class Compilation
         var delta = toZero ? -slide.Node.Position : slide.Node.Position;
         var moved = new SlideLayout { Index = slide.Index, Background = layout.Background };
         moved.Elements.AddRange(layout.Elements);
+        moved.Steps.AddRange(layout.Steps);
         moved.Diagnostics.AddRange(layout.Diagnostics.Select(d => d with { Span = new TextSpan(d.Span.Start + delta, d.Span.Length) }));
         moved.Regions.AddRange(layout.Regions.Select(r => r with { Span = new TextSpan(r.Span.Start + delta, r.Span.Length) }));
         return moved;

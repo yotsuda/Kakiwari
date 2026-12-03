@@ -368,6 +368,19 @@ public sealed class Binder
         ReadData(slide, report: kind.Category == "chart" && kind.Name != "table");
         ReportNotShown(slide, kind);
 
+        // A build steps through parts; a part's step means nothing without one, and a slide with no parts has nothing to build.
+        if (!panel)
+        {
+            var build = slide.Marks.FirstOrDefault(m => m.Name == "build");
+            var stepMarks = slide.Items.SelectMany(i => i.Marks).Concat(slide.RowMarks.SelectMany(r => r)).Concat(slide.Panels.SelectMany(p => p.Marks))
+                .Where(m => m.Name == "step").ToList();
+            if (build is null && stepMarks.Count > 0)
+                _diagnostics.Add(Diagnostic.Info("KW213", "`@step` does nothing on a slide that is not built.", stepMarks[0].Span, "Add `@build` to the `slide` line, or remove the `@step`."));
+            var parts = kind.Name == "split" ? slide.Panels.Count : kind.Name == "table" && slide.Rows.Count > 0 ? slide.Rows.Count - 1 : kind.Draws(Shows.Items) ? slide.Items.Count : 0;
+            if (build is not null && parts == 0)
+                _diagnostics.Add(Diagnostic.Info("KW213", $"A `{kind.Id}` slide has no parts to show one by one.", build.Span, "A build steps through items, table rows or panels."));
+        }
+
         // A panel's point is optional: the split slide's own point is the headline.
         if (kind.NeedsPoint && !panel && !slide.Fields.ContainsKey("point"))
         {
@@ -444,6 +457,10 @@ public sealed class Binder
             }
             if (spec is not null && spec.TakesArg is false && mark.Arg is not null)
                 _diagnostics.Add(Diagnostic.Error("KW206", $"`@{mark.Name}` takes nothing in brackets.", mark.Span, $"Write `@{mark.Name}`."));
+            if (mark.Name == "build" && mark.Arg is { } how && how.Trim() is not ("" or "focus"))
+                _diagnostics.Add(Diagnostic.Error("KW206", $"`@build({how})`: a build is `@build` or `@build(focus)`.", mark.Span));
+            if (mark.Name == "step" && (mark.Arg is null || !int.TryParse(mark.Arg.Trim(), out var n) || n < 0))
+                _diagnostics.Add(Diagnostic.Error("KW206", "`@step` takes the step's number: `@step(1)`, or `@step(0)` for from the start.", mark.Span));
         }
     }
 
@@ -759,7 +776,7 @@ public sealed class Binder
         }
         var panel = new Slide { Kind = kind, Node = line, Index = split.Index, Section = split.Section };
         panel.Marks.AddRange(marks);
-        CheckMarks(marks, MarkPlace.Slide, "a `panel` line");
+        CheckMarks(marks, MarkPlace.Panel, "a `panel` line");
         split.Panels.Add(panel);
         BindContent(panel, line, kind, panel: true);
     }

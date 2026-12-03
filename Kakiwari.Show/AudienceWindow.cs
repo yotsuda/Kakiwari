@@ -20,14 +20,14 @@ public sealed class AudienceWindow : Window
         Content = _view;
         Cursor = Cursors.None;
         KeyDown += (_, e) => _talk.OnKey(e);
-        MouseLeftButtonUp += (_, _) => _talk.Go(_talk.Index + 1);
-        MouseRightButtonUp += (_, _) => _talk.Go(_talk.Index - 1);
+        MouseLeftButtonUp += (_, _) => _talk.Next();
+        MouseRightButtonUp += (_, _) => _talk.Previous();
         Closed += (_, _) => Application.Current.Shutdown();
     }
 
     public void Render()
     {
         var c = _talk.Compilation;
-        _view.Show(c.Slides.Count > 0 ? c.Slides[_talk.Index] : null, c.Fonts, _talk.Blank);
+        _view.Show(c.Slides.Count > 0 ? c.Slides[_talk.Index] : null, c.Fonts, _talk.Blank, _talk.Step);
     }
 }

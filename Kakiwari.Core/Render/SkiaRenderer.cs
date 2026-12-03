@@ -7,13 +7,15 @@ namespace Kakiwari.Render;
 /// <summary>PNG, PDF and the contact sheet, painted from the same layout as the SVG.</summary>
 public static class SkiaRenderer
 {
-    public static void Paint(SKCanvas canvas, SlideLayout slide, FontSet fonts)
+    /// <param name="step">A step of a built slide: its elements are painted instead of the last picture.</param>
+    public static void Paint(SKCanvas canvas, SlideLayout slide, FontSet fonts, int? step = null)
     {
         using var paint = new SKPaint { IsAntialias = true };
         paint.Color = Color(slide.Background);
         canvas.DrawRect(0, 0, SlideLayout.Width, SlideLayout.Height, paint);
 
-        foreach (var e in slide.Elements)
+        var elements = step is { } n && n < slide.Steps.Count ? slide.Steps[n] : slide.Elements;
+        foreach (var e in elements)
         {
             switch (e)
             {
@@ -82,12 +84,12 @@ public static class SkiaRenderer
         }
     }
 
-    public static byte[] Png(SlideLayout slide, FontSet fonts, float scale = 1)
+    public static byte[] Png(SlideLayout slide, FontSet fonts, float scale = 1, int? step = null)
     {
         var info = new SKImageInfo((int)(SlideLayout.Width * scale), (int)(SlideLayout.Height * scale));
         using var surface = SKSurface.Create(info);
         surface.Canvas.Scale(scale);
-        Paint(surface.Canvas, slide, fonts);
+        Paint(surface.Canvas, slide, fonts, step);
         using var image = surface.Snapshot();
         using var data = image.Encode(SKEncodedImageFormat.Png, 100);
         return data.ToArray();

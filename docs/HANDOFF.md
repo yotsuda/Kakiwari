@@ -29,7 +29,8 @@
 - MCP サーバー（kakiwari-mcp）: readGuide / readDeck / proposeDeck / renderSlides / export（pptx・html・pdf）
 - 書体の同梱（fonts/、OFL）、コードの色分け、1 ファイルの HTML 書き出し
 - テスト 246 件
-- 印（`@key`, `@muted`, `@todo(…)`）: 行の終わりに意味を書く（DESIGN 5.3i）。次は `@build` / `@step` / `@skip`（動き）（PPTX は Open XML の検証器にかける）
+- 印（`@key`, `@muted`, `@todo(…)`, `@build`, `@build(focus)`, `@step(n)`）: 行の終わりに意味を書く（DESIGN 5.3i）。
+  動きはビューアと HTML で進む。次は PPTX のアニメーションと `@skip`（PPTX は Open XML の検証器にかける）
 - サンプル: `samples/kakiwari.kwr`、`samples/acme/`（テンプレート）、`samples/images/`、`samples/diagrams.kwr`、`samples/charts.kwr`
 
 ## 2. コマンド

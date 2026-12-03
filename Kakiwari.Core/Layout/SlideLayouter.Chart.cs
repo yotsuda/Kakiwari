@@ -20,8 +20,8 @@ public sealed partial class SlideLayouter
 
         var categories = series.SelectMany(s => s.Points.Select(p => p.Label)).Distinct().ToList();
         // The categories marked `@key` (the point is about them) and `@muted`.
-        var keys = series.SelectMany(s => s.Points).Where(p => p.Emphasis == Emphasis.Key).Select(p => p.Label).ToHashSet();
-        var muted = series.SelectMany(s => s.Points).Where(p => p.Emphasis == Emphasis.Muted).Select(p => p.Label).ToHashSet();
+        var keys = series.SelectMany(s => s.Points).Where(p => E(p) == Emphasis.Key).Select(p => p.Label).ToHashSet();
+        var muted = series.SelectMany(s => s.Points).Where(p => E(p) == Emphasis.Muted).Select(p => p.Label).ToHashSet();
         var values = series.SelectMany(s => s.Points.Select(p => p.Value)).ToList();
         var (low, high, step) = NiceScale(Math.Min(0, values.Min()), Math.Max(0, values.Max()));
         // The axis needs only the decimals of its step; each value is written as it was given.
@@ -63,9 +63,9 @@ public sealed partial class SlideLayouter
             _out.Diagnostics.Add(Diagnostic.Warning("KW202", "A slice is a share above zero; this one is left out.", p.Span));
         var points = series.Points.Where(p => p.Value > 0).ToList();
         var total = points.Sum(p => p.Value);
-        var anyKey = points.Any(p => p.Emphasis == Emphasis.Key);
-        Rgb Color(int i) => points[i].Emphasis == Emphasis.Key ? _p.Accent
-            : anyKey || points[i].Emphasis == Emphasis.Muted ? _p.Muted.Mix(_p.Bg, Math.Min(0.8f, 0.25f + 0.12f * i))
+        var anyKey = points.Any(p => E(p) == Emphasis.Key);
+        Rgb Color(int i) => E(points[i]) == Emphasis.Key ? _p.Accent
+            : anyKey || E(points[i]) == Emphasis.Muted ? _p.Muted.Mix(_p.Bg, Math.Min(0.8f, 0.25f + 0.12f * i))
             : _p.Accent.Mix(_p.Bg, Math.Min(0.8f, 0.22f * i));
 
         var height = AreaBottom - top;
@@ -76,6 +76,7 @@ public sealed partial class SlideLayouter
         var angle = -MathF.PI / 2;
         for (var i = 0; i < points.Count; i++)
         {
+            using var part = Part(points[i].Span);
             var sweep = (float)(points[i].Value / total) * 2 * MathF.PI;
             var steps = Math.Max(2, (int)MathF.Ceiling(sweep / (MathF.PI / 90)));
             var outline = new List<(float X, float Y)> { (cx, cy) };
@@ -112,8 +113,9 @@ public sealed partial class SlideLayouter
         y = MathF.Max(top, y);
         for (var i = 0; i < points.Count; i++)
         {
+            using var part = Part(points[i].Span);
             _out.Elements.Add(new RectElement(x, y + (shareStyle.LineHeight - 18) / 2, 18, 18, Color(i), 3));
-            Draw(shares[i], x + 38 + shareW - shares[i].Width, y, points[i].Emphasis == Emphasis.Key ? _p.Accent : _p.Fg, points[i].Span);
+            Draw(shares[i], x + 38 + shareW - shares[i].Width, y, E(points[i]) == Emphasis.Key ? _p.Accent : _p.Fg, points[i].Span);
             Draw(labels[i], labelX, y + (shareStyle.LineHeight - labelStyle.LineHeight) / 2, _p.Fg, points[i].Span);
             y += rows[i] + gap;
             Check(y - gap, points[i].Span);
@@ -161,6 +163,7 @@ public sealed partial class SlideLayouter
             for (var s = 0; s < series.Count; s++)
             {
                 if (series[s].Points.FirstOrDefault(p => p.Label == categories[c]) is not { } point) continue;
+                using var part = Part(point.Span);
                 var (y1, y2) = (Y(Math.Max(0, point.Value)), Y(Math.Min(0, point.Value)));
                 var x = x0 + s * barW;
                 _out.Elements.Add(new RectElement(x + 2, y1, barW - 4, MathF.Max(1, y2 - y1), color(s, categories[c])));
@@ -214,6 +217,7 @@ public sealed partial class SlideLayouter
             for (var s = 0; s < series.Count; s++)
             {
                 if (series[s].Points.FirstOrDefault(p => p.Label == categories[c]) is not { } point) continue;
+                using var part = Part(point.Span);
                 var (x1, x2) = (X(Math.Min(0, point.Value)), X(Math.Max(0, point.Value)));
                 var y = y0 + s * barH;
                 _out.Elements.Add(new RectElement(x1, y + 2, MathF.Max(1, x2 - x1), barH - 4, color(s, categories[c])));
@@ -255,6 +259,7 @@ public sealed partial class SlideLayouter
                 _out.Elements.Add(new LineElement(Xc(points[k].i), Y(points[k].p!.Value), Xc(points[k + 1].i), Y(points[k + 1].p!.Value), color(s), s == 0 ? 5 : 3));
             foreach (var (i, p) in points)
             {
+                using var part = Part(p.Span);
                 _out.Elements.Add(new EllipseElement(Xc(i), Y(p!.Value), s == 0 ? 8 : 6, color(s)));
                 Region(p.Span, Xc(i) - 8, Y(p.Value) - 8, 16, 16);
             }

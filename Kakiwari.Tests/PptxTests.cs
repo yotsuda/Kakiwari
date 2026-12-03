@@ -19,6 +19,7 @@ public class PptxTests
         "smart.kwr",
         "split.kwr",
         "marks.kwr",
+        "build.kwr",
     };
 
     private static MemoryStream Export(string relative, out Compilation compilation)
