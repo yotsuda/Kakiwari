@@ -22,6 +22,20 @@ public abstract record Element
         ImageElement i => (i.X, i.Y, i.W, i.H),
         _ => (0, 0, 0, 0),
     };
+
+    /// <summary>The same element, <paramref name="dy"/> lower on the slide.</summary>
+    public Element Lowered(float dy) => this switch
+    {
+        RectElement r => r with { Y = r.Y + dy },
+        GradientElement g => g with { Y = g.Y + dy },
+        LineElement l => l with { Y1 = l.Y1 + dy, Y2 = l.Y2 + dy },
+        PolygonElement p => p with { Points = p.Points.Select(q => (q.X, q.Y + dy)).ToList() },
+        EllipseElement c => c with { Cy = c.Cy + dy },
+        TextElement t => t with { Baseline = t.Baseline + dy },
+        TextBox b => b with { Y = b.Y + dy },
+        ImageElement i => i with { Y = i.Y + dy },
+        _ => this,
+    };
 }
 
 public sealed record RectElement(float X, float Y, float W, float H, Rgb Fill, float Radius = 0) : Element;

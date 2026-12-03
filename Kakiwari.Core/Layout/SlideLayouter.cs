@@ -213,7 +213,9 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
         _brokenReported.Clear();
         (AreaLeft, AreaWidth, AreaTop, AreaBottom, _inPanel) = (Margin, ContentWidth, Margin, SafeBottom, false);
 
+        _bodyStart = -1;
         LayoutKind(slide.Kind.Name);
+        if (Centered.Contains(slide.Kind.Name)) CenterBody();
 
         Frame();
         // On a photo the caption is the credit, set where a source goes.
@@ -1214,7 +1216,7 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
             return Draw(heading, AreaLeft, AreaTop, _p.Fg, point.Span) + 28;
         }
         var top = Kicker(Margin);
-        if (point is null) return Tags(top, top);
+        if (point is null) return BodyStarts(Tags(top, top));
         var blocks = Typeset(point, Head, ContentWidth, Wrap.Balance);
         var lines = blocks.Sum(b => b.Lines.Count);
         if (lines > 2)
@@ -1223,7 +1225,39 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
                 "A point is one sentence that fits two lines: cut words, or move the detail into the slide."));
         }
         var bottom = Draw(blocks, Margin, top, _p.Fg, point.Span);
-        return Tags(bottom + 24, bottom + 56);
+        return BodyStarts(Tags(bottom + 24, bottom + 56));
+    }
+
+    /// <summary>Where the body starts, under the headline: what <see cref="CenterBody"/> may move.</summary>
+    private float BodyStarts(float top)
+    {
+        (_bodyStart, _bodyRegions, _bodyTop) = (_out.Elements.Count, _out.Regions.Count, top);
+        return top;
+    }
+
+    private int _bodyStart = -1, _bodyRegions;
+    private float _bodyTop;
+
+    /// <summary>The kinds whose diagram stands in the middle of the body when it does not fill it (text keeps to the top).</summary>
+    private static readonly HashSet<string> Centered =
+        ["cards", "stats", "steps", "compare", "table", "chevron", "flow", "timeline", "cycle", "venn", "radial", "matrix", "tree", "pyramid", "funnel", "gantt"];
+
+    /// <summary>
+    /// A diagram much shorter than the body stands a little above the middle of the space under the
+    /// headline, instead of hanging under it over an empty lower half.
+    /// </summary>
+    private void CenterBody()
+    {
+        if (_bodyStart < 0 || _overflow is not null) return;
+        var boxes = _out.Elements.Skip(_bodyStart).Select(e => e.Box).Where(b => b.W > 0 || b.H > 0).ToList();
+        if (boxes.Count == 0) return;
+        // Its top where it would stand a little above the middle of the space; never higher than it was
+        // (a kind that already centers itself stays put).
+        var (top, bottom) = (boxes.Min(b => b.Y), boxes.Max(b => b.Y + b.H));
+        var dy = MathF.Round(_bodyTop + (AreaBottom - _bodyTop - (bottom - top)) * 0.45f - top);
+        if (dy < 24) return;
+        for (var i = _bodyStart; i < _out.Elements.Count; i++) _out.Elements[i] = _out.Elements[i].Lowered(dy);
+        for (var i = _bodyRegions; i < _out.Regions.Count; i++) _out.Regions[i] = _out.Regions[i] with { Y = _out.Regions[i].Y + dy };
     }
 
     /// <summary>The parts of a <c>kicker</c> or <c>tags</c> line: split at <c>|</c>, each keeping its inline styles.</summary>
