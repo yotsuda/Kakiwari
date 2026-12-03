@@ -53,19 +53,53 @@ public static class DeckTools
         return Describe(compilation, path) + "\n## Source\n\n```kakiwari\n" + text + (text.EndsWith('\n') ? "" : "\n") + "```\n";
     }
 
+    /// <summary>
+    /// The last refused proposal of each deck, until one is written: what `edits` and `slides` apply to
+    /// meanwhile. Kept in a file (the server may restart between two calls); one older than the deck, or
+    /// than a day, is forgotten.
+    /// </summary>
+    private static class Refused
+    {
+        private static string FileOf(string path) =>
+            Path.Combine(Path.GetTempPath(), "kakiwari-refused",
+                Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(Path.GetFullPath(path).ToUpperInvariant())))[..16] + ".kwr");
+
+        public static string? Get(string path)
+        {
+            var file = FileOf(path);
+            if (!File.Exists(file)) return null;
+            var at = File.GetLastWriteTimeUtc(file);
+            if (DateTime.UtcNow - at > TimeSpan.FromDays(1) || (File.Exists(path) && File.GetLastWriteTimeUtc(path) > at)) { Forget(path); return null; }
+            return File.ReadAllText(file);
+        }
+
+        public static void Keep(string path, string text)
+        {
+            var file = FileOf(path);
+            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+            File.WriteAllText(file, text);
+        }
+
+        public static void Forget(string path)
+        {
+            var file = FileOf(path);
+            if (File.Exists(file)) File.Delete(file);
+        }
+    }
+
     [McpServerTool(Name = "kakiwari_proposeDeck", Destructive = false)]
     [Description(
         "Writes or changes a deck, checked first. Give `text` (the whole deck) for a new deck or a rewrite; `slides` to replace, insert, "
         + "delete or move whole slides by their numbers (the usual way to change a deck); `order` to put all slides in a new order at once; "
         + "or `edits` for a small change inside a slide, "
         + "each `old` copied from the deck as kakiwari_readDeck shows it. The result is compiled and measured; if it has any error "
-        + "(an overflow, an unknown word, a missing point...), NOTHING is written and the errors come back with their lines and fixes: "
-        + "fix them and call again. Otherwise the deck is written and the answer gives the warnings left, the story, and a picture "
+        + "(an overflow, an unknown word, a bad value...), NOTHING is written and the errors come back with their lines and fixes: "
+        + "fix them with `edits` or `slides`, which then apply to the refused proposal, not to the file. Otherwise the deck is written and the answer gives the warnings left, the story, and a picture "
         + "of every slide (red frame: an error, amber: a warning).")]
     public static IEnumerable<ContentBlock> ProposeDeck(
         [Description("The deck's absolute path (.kwr). A new file is created if there is none.")] string path,
         [Description("The whole new text of the deck. Leave out to give `edits` instead.")] string? text = null,
-        [Description("Changes to the deck as it is on disk, applied in order.")] DeckEdit[]? edits = null,
+        [Description("Changes to the deck as it is on disk (or to the proposal refused last, until one is written), applied in order.")] DeckEdit[]? edits = null,
         [Description("Changes by whole slides, applied in order after `edits`: replace, insert, delete or move a slide by its number. The easiest way to rewrite a slide.")] DeckSlideOp[]? slides = null,
         [Description("A new order for all the slides, as the numbers kakiwari_readDeck shows, e.g. [1, 4, 2, 3]: every number exactly once. A section heading moves with the slide right after it. Not together with `slides`.")] int[]? order = null,
         [Description("Return the picture of every slide (default true).")] bool sheet = true)
@@ -77,10 +111,12 @@ public static class DeckTools
         }
         else if (edits is { Length: > 0 } || slides is { Length: > 0 } || order is { Length: > 0 })
         {
-            if (!File.Exists(path)) return [Text($"No deck at {path} to edit. Give `text` to create it.")];
+            // A refused proposal is kept, so that fixing it takes the edits, not the whole text again.
+            var pending = Refused.Get(path);
+            if (pending is null && !File.Exists(path)) return [Text($"No deck at {path} to edit. Give `text` to create it.")];
             if (order is { Length: > 0 } && slides is { Length: > 0 })
                 return [Text("Nothing written: give `order` or `slides`, not both; their slide numbers would disagree.")];
-            proposed = File.ReadAllText(path);
+            proposed = pending ?? File.ReadAllText(path);
             if (order is { Length: > 0 })
             {
                 var (reordered, error) = DeckEditor.Reorder(proposed, order);
@@ -110,12 +146,23 @@ public static class DeckTools
         var errors = compilation.Diagnostics.Count(d => d.Severity == Severity.Error);
         if (errors > 0)
         {
-            var sb = new StringBuilder($"Nothing written: {errors} error(s). Fix them and call again.\n\n");
+            Refused.Keep(path, proposed);
+            var sb = new StringBuilder($"Nothing written: {errors} error(s). This proposal is kept: send `edits` or `slides` to fix it, and they apply to it (not to the file); `text` starts again.\n\n");
             foreach (var d in compilation.Diagnostics.Where(d => d.Severity == Severity.Error))
+            {
                 sb.AppendLine(Report.Format(d, compilation.Tree.Text, Path.GetFileName(path)));
+                // Where it is, in the terms the author thinks in: the slide, and the line itself.
+                var source = compilation.Tree.Text;
+                var line = source.GetLinePosition(d.Span.Start).Line;
+                var end = line + 1 < source.LineCount ? source.LineStart(line + 1) : source.Length;
+                var slide = compilation.Deck.Slides.FirstOrDefault(s => s.Node.FullSpan.Contains(d.Span.Start));
+                if (slide is not null) sb.AppendLine($"    in slide {slide.Index + 1} ({slide.Kind.Id}): {slide.Field("point")?.Plain ?? ""}");
+                sb.AppendLine($"    | {source.Text[source.LineStart(line)..end].TrimEnd()}");
+            }
             return [Text(sb.ToString())];
         }
 
+        Refused.Forget(path);
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
         File.WriteAllText(path, proposed);
         var result = new List<ContentBlock> { Text($"Written: {path}\n\n" + Describe(compilation, path)) };

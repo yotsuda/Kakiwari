@@ -78,6 +78,23 @@ public class ChartTests
     }
 
     [Fact]
+    public void A_table_column_is_never_narrower_than_its_widest_word()
+    {
+        var c = Compile("slide chart/table\n  point p\n  | 項目 | 説明 | もう一つの説明 |\n  | ランタイム | とても長い説明の文章がここに入って、何行にも折り返される | 同じくらい長い説明の文章がここに入って、何行にも折り返される |");
+        Assert.DoesNotContain(c.Diagnostics, d => d.Code == "KW315");
+        Assert.Contains(c.Slides[0].Elements, e => e is TextElement t && t.Text == "ランタイム");
+    }
+
+    [Fact]
+    public void Values_are_written_as_given_and_the_axis_by_its_step()
+    {
+        var texts = Compile("slide chart/bar\n  point p\n  - a 343\n  - b 7.8").Slides[0].Elements.OfType<TextElement>().Select(t => t.Text).ToList();
+        Assert.Contains("343", texts);
+        Assert.Contains("7.8", texts);
+        Assert.DoesNotContain("343.0", texts);
+    }
+
+    [Fact]
     public void A_pie_draws_a_slice_per_point_and_its_share()
     {
         var c = Compile("slide chart/pie\n  point p\n  highlight A\n  - A 50\n  - B 30\n  - C 20");

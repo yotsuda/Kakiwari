@@ -149,6 +149,20 @@ public class DiagramTests
     }
 
     [Fact]
+    public void A_gantt_draws_a_bar_per_period_and_the_running_ones_in_the_accent()
+    {
+        var c = Compile("slide process/gantt\n  point p\n  - Old\n    2018 – 2021.9 – 2024\n    archived\n  - New\n    2022 –\n  - Odd\n    sometime");
+        var accent = c.Deck.Theme.Accent;
+        var bars = c.Slides[0].Elements.OfType<RectElement>().Where(r => r.H == 24).ToList();
+        Assert.Equal(2, bars.Count);
+        Assert.Single(bars, b => b.Fill == accent);                              // New runs on
+        Assert.True(bars[0].X < bars[1].X);                                      // 2018 before 2022
+        Assert.Contains(c.Slides[0].Elements, e => e is LineElement { Width: 4 }); // Old's tail
+        Assert.Contains(c.Diagnostics, d => d.Code == "KW202" && d.Severity == Severity.Warning);   // Odd has no period
+        Assert.Contains(c.Slides[0].Elements, e => e is TextElement t && t.Text == "2021");
+    }
+
+    [Fact]
     public void A_flow_without_edges_joins_its_items_in_order()
     {
         var c = Compile("slide process/flow\n  point p\n  - Write the point\n  - Measure\n  - Fix");

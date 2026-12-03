@@ -102,6 +102,7 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
             case "image": Image(); break;
             case "figure": Figure(); break;
             case "timeline": Timeline(); break;
+            case "gantt": Gantt(); break;
             case "tree": Tree(); break;
             case "cycle": Cycle(); break;
             case "chevron": Chevron(); break;
@@ -391,15 +392,34 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
         var header = cell with { Bold = true };
 
         var natural = new float[columns];
+        var floor = new float[columns];
         for (var r = 0; r < rows.Count; r++)
         for (var c = 0; c < rows[r].Count; c++)
-            natural[c] = MathF.Max(natural[c], TextLayout.NaturalWidth(rows[r][c], r == 0 && hasHeader ? header : cell, fonts) + 2 * padX);
+        {
+            var style = r == 0 && hasHeader ? header : cell;
+            natural[c] = MathF.Max(natural[c], TextLayout.NaturalWidth(rows[r][c], style, fonts) + 2 * padX);
+            floor[c] = MathF.Max(floor[c], TextLayout.WidestPiece(rows[r][c], style, fonts) + 2 * padX);
+        }
+        // A column is never narrower than its widest word, nor than a fair share of what it would take.
+        for (var c = 0; c < columns; c++)
+            floor[c] = MathF.Min(MathF.Max(floor[c], MathF.Min(natural[c], AreaWidth / columns * 0.6f)), AreaWidth * 0.45f);
 
-        // Full width, shared out by natural width; a column never below a fair minimum.
-        var total = natural.Sum();
-        var widths = natural.Select(n => MathF.Max(n / total * AreaWidth, MathF.Min(n, AreaWidth / columns * 0.6f))).ToArray();
-        var scale = AreaWidth / widths.Sum();
-        for (var c = 0; c < columns; c++) widths[c] *= scale;
+        // Full width, shared out by natural width; a column that would fall below its floor gets the floor,
+        // and the others share what is left.
+        var widths = new float[columns];
+        var pinned = new bool[columns];
+        for (var round = 0; round <= columns; round++)
+        {
+            var left = AreaWidth - Enumerable.Range(0, columns).Where(c => pinned[c]).Sum(c => floor[c]);
+            var share = Enumerable.Range(0, columns).Where(c => !pinned[c]).Sum(c => natural[c]);
+            var changed = false;
+            for (var c = 0; c < columns; c++)
+            {
+                widths[c] = pinned[c] ? floor[c] : share > 0 ? natural[c] / share * left : 0;
+                if (!pinned[c] && widths[c] < floor[c]) { pinned[c] = true; changed = true; }
+            }
+            if (!changed) break;
+        }
 
         var y = top;
         for (var r = 0; r < rows.Count; r++)
@@ -1206,7 +1226,9 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
 
     private void CheckDensity()
     {
-        var chars = _slide.Items.Sum(i => i.Head.Plain.Length + i.Body.Sum(b => b.Plain.Length))
+        // The text drawn: a gantt's periods are drawn as bars, not read.
+        var chars = _slide.Items.Sum(i => i.Head.Plain.Length + i.Body.Sum(b => b.Plain.Length)
+                                          - (_slide.Kind.Name == "gantt" && i.Text.Count > 0 ? i.Text[0].Plain.Length : 0))
                     + _slide.Rows.Sum(r => r.Sum(c => c.Plain.Length));
         if (chars > 260)
         {

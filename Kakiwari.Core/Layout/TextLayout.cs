@@ -100,6 +100,10 @@ public static class TextLayout
     public static float NaturalWidth(Para para, TextStyle style, FontSet fonts) =>
         Typeset(para, style, float.MaxValue, Wrap.None, fonts).Width;
 
+    /// <summary>The widest piece the text is never broken inside (a word, a phrase): the least width it can be set in without KW315.</summary>
+    public static float WidestPiece(Para para, TextStyle style, FontSet fonts) =>
+        Groups(para, style, fonts).Select(g => g.Width).DefaultIfEmpty(0).Max();
+
     private static bool IsShort(LaidLine line, TextStyle style) => line.Width < style.Size * 2.6f;
 
     private static List<LaidLine> Greedy(List<Group> groups, float maxWidth, TextStyle style, FontSet fonts, out bool broken)

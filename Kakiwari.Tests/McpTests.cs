@@ -27,6 +27,24 @@ public class McpTests : IDisposable
     }
 
     [Fact]
+    public void A_refused_new_deck_is_fixed_by_edits_not_by_sending_it_again()
+    {
+        var lines = string.Join("\n", Enumerable.Range(1, 30).Select(i => $"    line {i}"));
+        var refused = Text(DeckTools.ProposeDeck(Deck, text: $"slide text/plain\n  point p\n  body first\n{lines}\n"));
+        Assert.Contains("in slide 1 (text/plain): p", refused);   // where, in the author's terms
+        Assert.Contains("| ", refused);
+        Assert.False(File.Exists(Deck));
+
+        var fixedUp = DeckTools.ProposeDeck(Deck, edits: [new DeckEdit("  body first\n" + lines + "\n", "  body first\n")]).ToList();
+        Assert.StartsWith("Written", Text(fixedUp));
+        Assert.Equal("slide text/plain\n  point p\n  body first\n", File.ReadAllText(Deck));
+
+        // Written: the next edits apply to the file again.
+        Assert.StartsWith("Written", Text(DeckTools.ProposeDeck(Deck, edits: [new DeckEdit("body first", "body second")])));
+        Assert.Contains("body second", File.ReadAllText(Deck));
+    }
+
+    [Fact]
     public void A_clean_deck_is_written_and_shown()
     {
         var result = DeckTools.ProposeDeck(Deck, text: Good).ToList();

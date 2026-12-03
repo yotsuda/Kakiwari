@@ -69,7 +69,7 @@ changing one word.
 | the frame of the talk                           | `deck/cover`, `deck/divider`, `deck/closing`             |
 | one claim, a quotation, a few paragraphs, code  | `text/statement`, `text/quote`, `text/plain`, `text/code` |
 | parallel ideas, a few figures                   | `list/cards`, `list/stats`                               |
-| things in order                                 | `process/steps`, `process/chevron`, `process/cycle`, `process/timeline`, `process/flow`, `process/funnel` |
+| things in order                                 | `process/steps`, `process/chevron`, `process/cycle`, `process/timeline`, `process/gantt`, `process/flow`, `process/funnel` |
 | how things stand to each other                  | `relation/venn`, `relation/radial`, `relation/matrix`, `relation/compare` |
 | what rests on or comes under what               | `hierarchy/tree`, `hierarchy/pyramid`                    |
 | numbers                                         | `chart/column`, `chart/bar`, `chart/line`, `chart/pie`, `chart/table` |
@@ -114,7 +114,10 @@ line under it. Kakiwari places the boxes, draws the lines and measures every lab
 wide or too deep to read is reported (KW307). A `process/flow` joins its items in order; for
 branches, name items (`- API server #api`, a one-word label is its own name) and join them with
 `edge api -> db writes`. The boxes are placed in layers along the arrows, an edge that runs back
-goes round the outside, and a word too wide for its box is reported (KW315).
+goes round the outside, and a word too wide for its box is reported (KW315). A `process/gantt` puts
+periods on one axis: the first line under an item is its period (`2018 – 2021.9`; `2023.11 –` for
+one still running, drawn in the accent; `2018 – 2021.9 – 2026.6` adds a thin tail for the time it
+lingered), the lines after it a note under the label.
 
 ```kakiwari
 slide hierarchy/tree
@@ -180,7 +183,9 @@ about 260 characters).
 With the MCP tools, change a deck by whole slides: `kakiwari_proposeDeck` with `slides`
 (`replace`, `insert`, `delete`, `move`, by the numbers the story shows), or `order` to put all
 slides in a new order at once (`[1, 4, 2, 3]`, every number once). Use `edits` only for a small
-change inside one slide.
+change inside one slide. When a proposal is refused (an error), it is kept: fix it with `edits` or
+`slides`, which then apply to the refused proposal; there is no need to send the whole text again.
+Each error names its slide and quotes its line.
 
 ## 5. Check, and fix what it measured
 

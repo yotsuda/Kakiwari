@@ -22,7 +22,8 @@ public sealed partial class SlideLayouter
         var categories = series.SelectMany(s => s.Points.Select(p => p.Label)).Distinct().ToList();
         var values = series.SelectMany(s => s.Points.Select(p => p.Value)).ToList();
         var (low, high, step) = NiceScale(Math.Min(0, values.Min()), Math.Max(0, values.Max()));
-        var decimals = Decimals(step, values);
+        // The axis needs only the decimals of its step; each value is written as it was given.
+        var decimals = Decimals(step);
 
         if (highlight is not null && !categories.Contains(highlight))
         {
@@ -176,7 +177,7 @@ public sealed partial class SlideLayouter
                 _out.Elements.Add(new RectElement(x + 2, y1, barW - 4, MathF.Max(1, y2 - y1), color(s, categories[c])));
                 if (showValues)
                 {
-                    var value = TextLayout.Typeset(PlainPara(Format(point.Value, decimals)), valueStyle, slot, Wrap.None, fonts);
+                    var value = TextLayout.Typeset(PlainPara(ValueText(point.Value)), valueStyle, slot, Wrap.None, fonts);
                     var vy = point.Value >= 0 ? y1 - value.Height - 4 : y2 + 4;
                     Draw(value, x + barW / 2 - value.Width / 2, vy, _p.Fg, point.Span);
                 }
@@ -194,7 +195,7 @@ public sealed partial class SlideLayouter
         var labelStyle = Small with { Leading = 1.3f };
         var valueStyle = Small with { Bold = true };
         var labelW = MathF.Min(area.W * 0.3f, categories.Max(c => TextLayout.NaturalWidth(PlainPara(c), labelStyle, fonts)) + 8);
-        var valueW = values(series).Max(v => TextLayout.NaturalWidth(PlainPara(Format(v, decimals)), valueStyle, fonts)) + 16;
+        var valueW = values(series).Max(v => TextLayout.NaturalWidth(PlainPara(ValueText(v)), valueStyle, fonts)) + 16;
         var unitH = unit is null ? 0 : Small.LineHeight + 8;
         var plot = (X: area.X + labelW + 20, Y: area.Y + unitH, W: area.W - labelW - 20 - valueW, H: area.H - unitH - Small.LineHeight - 12);
         var row = plot.H / categories.Count;
@@ -227,7 +228,7 @@ public sealed partial class SlideLayouter
                 var (x1, x2) = (X(Math.Min(0, point.Value)), X(Math.Max(0, point.Value)));
                 var y = y0 + s * barH;
                 _out.Elements.Add(new RectElement(x1, y + 2, MathF.Max(1, x2 - x1), barH - 4, color(s, categories[c])));
-                var value = TextLayout.Typeset(PlainPara(Format(point.Value, decimals)), valueStyle, valueW, Wrap.None, fonts);
+                var value = TextLayout.Typeset(PlainPara(ValueText(point.Value)), valueStyle, valueW, Wrap.None, fonts);
                 Draw(value, x2 + 8, y + barH / 2 - value.Height / 2, _p.Fg, point.Span);
                 Region(point.Span, x1, y, x2 - x1, barH);
             }
@@ -242,7 +243,7 @@ public sealed partial class SlideLayouter
         var valueStyle = Small with { Bold = true };
         var tickW = Ticks(low, high, step, decimals).Max(t => TextLayout.NaturalWidth(PlainPara(t.Text), Small, fonts));
         var left = area.X + tickW + 20;
-        var lastW = values(series).Max(v => TextLayout.NaturalWidth(PlainPara(Format(v, decimals)), valueStyle, fonts));
+        var lastW = values(series).Max(v => TextLayout.NaturalWidth(PlainPara(ValueText(v)), valueStyle, fonts));
         var right = area.X + area.W - lastW - 16;
         var slot = (right - left) / categories.Count;
         var labels = categories.Select(c => TextLayout.Typeset(PlainPara(c), labelStyle, slot - 8, Wrap.Balance, fonts)).ToList();
@@ -271,7 +272,7 @@ public sealed partial class SlideLayouter
             // Values only where they matter: the last point, and the highlighted one.
             foreach (var (i, p) in points.Where(t => t.i == points[^1].i || categories[t.i] == highlight))
             {
-                var value = TextLayout.Typeset(PlainPara(Format(p!.Value, decimals)), valueStyle, 300, Wrap.None, fonts);
+                var value = TextLayout.Typeset(PlainPara(ValueText(p!.Value)), valueStyle, 300, Wrap.None, fonts);
                 var last = i == points[^1].i;
                 var (vx, vy) = last ? (Xc(i) + 14, Y(p.Value) - value.Height / 2) : (Xc(i) - value.Width / 2, Y(p.Value) - value.Height - 12);
                 Draw(value, vx, vy, s == 0 ? _p.Fg : _p.Muted, p.Span);
@@ -338,12 +339,12 @@ public sealed partial class SlideLayouter
         }
     }
 
-    /// <summary>As many decimals as the data or the step needs, and no more.</summary>
-    private static int Decimals(double step, IEnumerable<double> data)
-    {
-        static int Of(double v) => Math.Min(3, (Math.Round(v, 3).ToString(CultureInfo.InvariantCulture).Split('.') is [_, var d] ? d.Length : 0));
-        return Math.Max(Of(step), data.Select(Of).DefaultIfEmpty(0).Max());
-    }
+    /// <summary>As many decimals as the axis step needs (2.5 needs one), and no more.</summary>
+    private static int Decimals(double step) =>
+        Math.Min(3, Math.Round(step, 3).ToString(CultureInfo.InvariantCulture).Split('.') is [_, var d] ? d.Length : 0);
+
+    /// <summary>A value as written: as many decimals as it has (343, 7.8), not as many as the most precise one.</summary>
+    private static string ValueText(double v) => v.ToString("#,0.####", CultureInfo.InvariantCulture);
 
     private static string Format(double v, int decimals) => v.ToString("#,0." + new string('0', decimals), CultureInfo.InvariantCulture).TrimEnd('.');
 
