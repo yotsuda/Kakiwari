@@ -116,6 +116,20 @@ public sealed class Server(JsonRpc rpc)
     public string Story(JsonElement p) =>
         _documents.TryGetValue(p.GetProperty("uri").GetString()!, out var doc) && doc.Compilation is { } c ? Report.Story(c) : "";
 
+    /// <summary>
+    /// The deck's text with its slides in a new order (their present numbers, from 1), as the preview asks
+    /// when a slide is dragged. The client applies it as an ordinary edit, so it can be undone.
+    /// </summary>
+    [JsonRpcMethod("kakiwari/reorder")]
+    public object Reorder(JsonElement p)
+    {
+        if (!_documents.TryGetValue(p.GetProperty("uri").GetString()!, out var doc) || doc.Compilation is not { } c)
+            return new { error = "The deck is not open." };
+        var order = p.GetProperty("order").EnumerateArray().Select(e => e.GetInt32()).ToList();
+        var (text, error) = DeckEditor.Reorder(c.Tree.Text.Text, order);
+        return error is null ? new { text, version = doc.Version } : new { error };
+    }
+
     /// <summary>Writes the deck as an editable PowerPoint file beside it (or at <c>path</c>); answers where, or why not.</summary>
     [JsonRpcMethod("kakiwari/exportPptx")]
     public object ExportPptx(JsonElement p)

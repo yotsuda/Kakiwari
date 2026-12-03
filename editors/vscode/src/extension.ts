@@ -60,11 +60,26 @@ function openPreview(context: vscode.ExtensionContext): void {
     if (!editor || editor.document.languageId !== 'kakiwari') return;
     const uri = editor.document.uri.toString();
     if (!preview) {
-        preview = new Preview(context, (line, target) => reveal(target, line));
+        preview = new Preview(context, (line, target) => reveal(target, line), (order, target) => reorder(target, order));
         preview.onDispose(() => { preview = undefined; });
     }
     preview.show(uri, latest.get(uri));
     void client?.sendRequest('kakiwari/refreshPreview', { uri });
+}
+
+/** A slide dragged in the preview: the deck rewritten in the new order, as one edit that Ctrl+Z undoes. */
+async function reorder(uri: string, order: number[]): Promise<void> {
+    if (!client) return;
+    const result = await client.sendRequest<{ text?: string; error?: string }>('kakiwari/reorder', { uri, order });
+    if (result.error || result.text === undefined) {
+        void vscode.window.showErrorMessage(`Kakiwari: ${result.error ?? 'the slides could not be reordered.'}`);
+        return;
+    }
+    const document = await vscode.workspace.openTextDocument(vscode.Uri.parse(uri));
+    if (document.getText() === result.text) return;
+    const edit = new vscode.WorkspaceEdit();
+    edit.replace(document.uri, new vscode.Range(document.positionAt(0), document.positionAt(document.getText().length)), result.text);
+    await vscode.workspace.applyEdit(edit);
 }
 
 async function reveal(uri: string, line: number): Promise<void> {

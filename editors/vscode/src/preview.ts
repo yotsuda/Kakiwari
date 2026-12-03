@@ -27,14 +27,17 @@ export class Preview {
     private readonly panel: vscode.WebviewPanel;
     private uri = '';
 
-    constructor(context: vscode.ExtensionContext, onReveal: (line: number, uri: string) => void) {
+    constructor(context: vscode.ExtensionContext,
+        onReveal: (line: number, uri: string) => void,
+        onReorder: (order: number[], uri: string) => void) {
         this.panel = vscode.window.createWebviewPanel('kakiwari.preview', 'Kakiwari', {
             viewColumn: vscode.ViewColumn.Beside,
             preserveFocus: true,
         }, { enableScripts: true, retainContextWhenHidden: true });
         this.panel.webview.html = html(nonce());
-        this.panel.webview.onDidReceiveMessage((m: { type: string; line: number }) => {
+        this.panel.webview.onDidReceiveMessage((m: { type: string; line: number; order: number[] }) => {
             if (m.type === 'reveal' && this.uri) onReveal(m.line, this.uri);
+            if (m.type === 'reorder' && this.uri) onReorder(m.order, this.uri);
         }, undefined, context.subscriptions);
     }
 
@@ -89,6 +92,12 @@ function html(nonce: string): string {
   .slide.current .frame { outline: 3px solid var(--vscode-focusBorder); }
   .slide.has-error .frame { outline: 3px solid var(--vscode-errorForeground); }
   .slide svg { width: 100%; height: auto; display: block; }
+  .slide.dragging { opacity: .35; }
+  .slide.drop-before::after, .slide.drop-after::after { content: ""; position: absolute; background: var(--vscode-focusBorder); border-radius: 2px; }
+  main[data-columns="1"] .slide.drop-before::after { left: 0; right: 0; top: -11px; height: 5px; }
+  main[data-columns="1"] .slide.drop-after::after { left: 0; right: 0; bottom: -11px; height: 5px; }
+  main:not([data-columns="1"]) .slide.drop-before::after { top: 0; bottom: 0; left: -11px; width: 5px; }
+  main:not([data-columns="1"]) .slide.drop-after::after { top: 0; bottom: 0; right: -11px; width: 5px; }
 </style>
 </head>
 <body>
@@ -96,7 +105,7 @@ function html(nonce: string): string {
   <span class="stats" id="stats">Waiting for the language server…</span>
   <button data-columns="1" class="on">1</button><button data-columns="2">2</button><button data-columns="3">3</button>
 </header>
-<main id="slides"></main>
+<main id="slides" data-columns="1"></main>
 <script nonce="${nonce}">
   const vscode = acquireVsCodeApi();
   const main = document.getElementById('slides');
@@ -108,6 +117,46 @@ function html(nonce: string): string {
     button.addEventListener('click', () => {
       document.querySelectorAll('header button').forEach(b => b.classList.toggle('on', b === button));
       main.style.setProperty('--columns', button.dataset.columns);
+      main.dataset.columns = button.dataset.columns;
+    });
+  }
+
+  // Dragging a slide to a new place: the new order goes to the extension, which rewrites the deck
+  // through the language server (an ordinary edit: Ctrl+Z undoes it).
+  let dragFrom = -1;
+  const indexOf = el => Array.prototype.indexOf.call(main.children, el);
+  const clearMarks = () => main.querySelectorAll('.drop-before, .drop-after').forEach(e => e.classList.remove('drop-before', 'drop-after'));
+  const after = (event, el) => {
+    const r = el.getBoundingClientRect();
+    return main.dataset.columns === '1' ? event.clientY > r.top + r.height / 2 : event.clientX > r.left + r.width / 2;
+  };
+  function makeDraggable(el) {
+    el.draggable = true;
+    el.addEventListener('dragstart', e => {
+      dragFrom = indexOf(el);
+      el.classList.add('dragging');
+      e.dataTransfer.effectAllowed = 'move';
+      e.dataTransfer.setData('text/plain', String(dragFrom + 1));
+    });
+    el.addEventListener('dragend', () => { el.classList.remove('dragging'); clearMarks(); dragFrom = -1; });
+    el.addEventListener('dragover', e => {
+      if (dragFrom < 0) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'move';
+      clearMarks();
+      el.classList.add(after(e, el) ? 'drop-after' : 'drop-before');
+    });
+    el.addEventListener('drop', e => {
+      e.preventDefault();
+      if (dragFrom < 0) return;
+      let to = indexOf(el) + (after(e, el) ? 1 : 0);
+      const order = Array.from(main.children, (_, i) => i + 1);
+      const [moved] = order.splice(dragFrom, 1);
+      if (dragFrom < to) to--;
+      order.splice(to, 0, moved);
+      clearMarks();
+      if (order.some((n, i) => n !== i + 1)) vscode.postMessage({ type: 'reorder', order });
+      dragFrom = -1;
     });
   }
 
@@ -121,6 +170,7 @@ function html(nonce: string): string {
         el.className = 'slide';
         el.innerHTML = '<div class="label"></div><div class="frame"></div>';
         el.addEventListener('click', () => vscode.postMessage({ type: 'reveal', line: Number(el.dataset.start) }));
+        makeDraggable(el);
         main.appendChild(el);
       }
       el.dataset.start = s.startLine;

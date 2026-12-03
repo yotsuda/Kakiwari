@@ -80,6 +80,14 @@ public class LspTests
             new { textDocument = new { uri = Uri } });
         Assert.Equal("2. two, edited", symbols[1].GetProperty("name").GetString());
 
+        // A slide dragged in the preview: the deck comes back in the new order; a bad order changes nothing.
+        var reordered = await rpc.InvokeWithParameterObjectAsync<JsonElement>("kakiwari/reorder", new { uri = Uri, order = new[] { 2, 1 } });
+        var text = reordered.GetProperty("text").GetString()!;
+        Assert.True(text.IndexOf("two, edited", StringComparison.Ordinal) < text.IndexOf("point one", StringComparison.Ordinal));
+        Assert.StartsWith("deck T", text);
+        var refused = await rpc.InvokeWithParameterObjectAsync<JsonElement>("kakiwari/reorder", new { uri = Uri, order = new[] { 1 } });
+        Assert.Contains("missing 2", refused.GetProperty("error").GetString());
+
         var target = Path.Combine(Path.GetTempPath(), $"kakiwari-{Guid.NewGuid():N}.pptx");
         try
         {
