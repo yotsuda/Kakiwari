@@ -24,6 +24,14 @@ public sealed class Binder
             (suggestion is not null ? $"Did you mean `{suggestion}`? " : "") + "Motions: " + string.Join(", ", Motion.All.Select(m => $"`{m.Name}` ({m.Doc})")));
     }
     private readonly List<SyntaxNode> _themes = [];
+    private (Hues Hues, TextSpan Span)? _palette;
+
+    private static Diagnostic NoPalette(string name, TextSpan span)
+    {
+        var suggestion = Spec.Suggest(name, Hues.Names);
+        return Diagnostic.Error("KW206", $"There is no palette `{name}`.", span,
+            (suggestion is not null ? $"Did you mean `{suggestion}`? " : "") + "Palettes: " + string.Join(", ", Hues.Names.Select(n => $"`{n}`")) + ".");
+    }
 
     private Binder(string? baseDirectory) => _baseDirectory = baseDirectory;
 
@@ -138,6 +146,7 @@ public sealed class Binder
             theme = ApplyTheme(node, _baseDirectory, theme, _diagnostics.Add, null, ref colorsSpan);
 
         if (_motion is { } chosen) theme = theme with { Motion = chosen };
+        if (_palette is var (hues, _)) theme = theme.WithHues(hues);
 
         if (_accent is var (accent, accentSpan))
         {
@@ -235,6 +244,11 @@ public sealed class Binder
                     if (Motion.Get(plain) is { } motion) theme = theme with { Motion = motion };
                     else report(NoMotion(plain, valueSpan));
                     break;
+
+                case "palette":
+                    if (Hues.Get(plain) is { } hues) theme = theme.WithHues(hues);
+                    else report(NoPalette(plain, valueSpan));
+                    break;
             }
         }
         return theme;
@@ -285,6 +299,10 @@ public sealed class Binder
                 case "motion":
                     if (Motion.Get(plain) is { } motion) _motion = motion;
                     else _diagnostics.Add(NoMotion(plain, text.Span));
+                    break;
+                case "palette":
+                    if (Hues.Get(plain) is { } hues) _palette = (hues, text.Span);
+                    else _diagnostics.Add(NoPalette(plain, text.Span));
                     break;
                 case "time":
                     var digits = plain.TrimEnd('m', 'M', ' ');
@@ -551,6 +569,9 @@ public sealed class Binder
                     "t / b: high or low on the y-axis; l / r: low or high on the x-axis."));
             if (mark.Name == "callout" && string.IsNullOrWhiteSpace(mark.Arg))
                 _diagnostics.Add(Diagnostic.Error("KW206", "`@callout` takes the words to set beside the point: `@callout(新しい導入手順)`.", mark.Span));
+            if (mark.Name == "color" && !Hues.IsColor(mark.Arg?.Trim()))
+                _diagnostics.Add(Diagnostic.Error("KW206", $"`@color({mark.Arg})`: there is no such color.", mark.Span,
+                    "A palette color (" + string.Join(", ", Hues.ColorNames) + "), a theme role (" + string.Join(", ", Hues.RoleNames) + ") or `#RRGGBB`."));
             if (mark.Name == "was" && string.IsNullOrWhiteSpace(mark.Arg))
                 _diagnostics.Add(Diagnostic.Error("KW206", "`@was` takes the value before: `@was(107%)`.", mark.Span));
         }
@@ -801,9 +822,9 @@ public sealed class Binder
         if (slide.Items.Count == 0) return;
         var nested = slide.Items.Any(i => i.Children.Count > 0);
         var groups = nested
-            ? slide.Items.Select(i => (Name: i.Head, Points: i.Children, i.Span))
-            : [(Name: new Para([], slide.Items[0].Span), Points: (IReadOnlyList<Item>)slide.Items, slide.Items[0].Span)];
-        foreach (var (name, points, span) in groups)
+            ? slide.Items.Select(i => (Name: i.Head, Points: i.Children, i.Span, i.Marks))
+            : [(Name: new Para([], slide.Items[0].Span), Points: (IReadOnlyList<Item>)slide.Items, slide.Items[0].Span, Marks: (IReadOnlyList<Mark>)[])];
+        foreach (var (name, points, span, marks) in groups)
         {
             var data = new List<DataPoint>();
             foreach (var item in points)
@@ -818,9 +839,9 @@ public sealed class Binder
                             nested ? "Under a series, one point per bullet: `- 2026 12.4`." : "A point is written `- <label> <value>`: `- 2026 12.4`."));
                     continue;
                 }
-                data.Add(new DataPoint(text[..cut].Trim(), value, item.Head.Span, item.Emphasis) { Decimals = raw.Contains('.') ? raw.Length - raw.IndexOf('.') - 1 : 0, Callout = item.Marks.FirstOrDefault(m => m.Name == "callout")?.Arg?.Trim() });
+                data.Add(new DataPoint(text[..cut].Trim(), value, item.Head.Span, item.Emphasis) { Decimals = raw.Contains('.') ? raw.Length - raw.IndexOf('.') - 1 : 0, Callout = item.Marks.FirstOrDefault(m => m.Name == "callout")?.Arg?.Trim(), Color = item.Color });
             }
-            if (data.Count > 0) slide.Series.Add(new Series(name, data, span));
+            if (data.Count > 0) slide.Series.Add(new Series(name, data, span) { Marks = marks });
         }
     }
     /// <summary><c>edge a -> b label</c>.</summary>
@@ -963,8 +984,13 @@ public sealed class Binder
                 if (close > i + 2)
                 {
                     Flush();
-                    inlines.Add(new Inline(text[(i + 2)..close], InlineStyle.Strong));
-                    i = close + 2;
+                    // `**青い光**{blue}`: the strong words in a color of their own.
+                    string? color = null;
+                    if (close + 2 < text.Length && text[close + 2] == '{' && text.IndexOf('}', close + 3) is var end and > 0
+                        && Hues.IsColor(text[(close + 3)..end].Trim()))
+                        color = text[(close + 3)..end].Trim();
+                    inlines.Add(new Inline(text[(i + 2)..close], InlineStyle.Strong) { Color = color });
+                    i = color is null ? close + 2 : text.IndexOf('}', close + 3) + 1;
                     continue;
                 }
             }

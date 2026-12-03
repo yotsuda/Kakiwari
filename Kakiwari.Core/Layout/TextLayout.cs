@@ -17,7 +17,11 @@ public enum Wrap
     None,
 }
 
-public sealed record Run(string Text, InlineStyle Style, float X, float Width);
+public sealed record Run(string Text, InlineStyle Style, float X, float Width)
+{
+    /// <summary>The color <c>**text**{blue}</c> names, as written.</summary>
+    public string? Color { get; init; }
+}
 
 public sealed record LaidLine(IReadOnlyList<Run> Runs, float Width);
 
@@ -65,6 +69,7 @@ public static class TextLayout
         public int Level { get; init; } = Free;
         public Atom? Space { get; init; }
         public int Keep { get; init; } = -1;
+        public string? Color { get; init; }
     }
 
     /// <summary>Atoms that must stay on one line; <see cref="SpaceBefore"/> is the space that precedes it, if any.</summary>
@@ -191,7 +196,7 @@ public static class TextLayout
                 var t = e.GetTextElement();
                 var w = fonts.Measure(face, style.Size, t);
                 var space = !first ? null : letters.Count == 0 ? g.SpaceBefore : a.Space;
-                letters.Add(new Group([new Atom(t, a.Style, a.Kind, w)], w, space));
+                letters.Add(new Group([new Atom(t, a.Style, a.Kind, w) { Color = a.Color }], w, space));
                 first = false;
             }
         }
@@ -222,15 +227,17 @@ public static class TextLayout
         var runs = new List<Run>();
         var sb = new System.Text.StringBuilder();
         InlineStyle? runStyle = null;
+        string? runColor = null;
         float runX = 0, x = 0;
 
         void Add(Atom a)
         {
-            if (runStyle != a.Style)
+            if (runStyle != a.Style || runColor != a.Color)
             {
-                if (sb.Length > 0) runs.Add(new Run(sb.ToString(), runStyle!.Value, runX, x - runX));
+                if (sb.Length > 0) runs.Add(new Run(sb.ToString(), runStyle!.Value, runX, x - runX) { Color = runColor });
                 sb.Clear();
                 runStyle = a.Style;
+                runColor = a.Color;
                 runX = x;
             }
             sb.Append(a.Text);
@@ -246,7 +253,7 @@ public static class TextLayout
                 Add(g.Atoms[i]);
             }
         }
-        if (sb.Length > 0) runs.Add(new Run(sb.ToString(), runStyle!.Value, runX, x - runX));
+        if (sb.Length > 0) runs.Add(new Run(sb.ToString(), runStyle!.Value, runX, x - runX) { Color = runColor });
         return new LaidLine(runs, x);
     }
 
@@ -280,7 +287,7 @@ public static class TextLayout
                     kind = AtomKind.Latin;
                 }
                 var t = text[start..i];
-                atoms.Add(new Atom(t, inline.Style, kind, fonts.Measure(face, style.Size, t)) { Keep = kind == AtomKind.Space ? -1 : keep });
+                atoms.Add(new Atom(t, inline.Style, kind, fonts.Measure(face, style.Size, t)) { Keep = kind == AtomKind.Space ? -1 : keep, Color = inline.Color });
             }
         }
 
@@ -325,8 +332,10 @@ public static class TextLayout
             level = Closing.Contains(b) || IsHiragana(b) && Particles.Contains(b) ? Free : Phrase;
         else if (Closing.Contains(b) || NoLineEnd.Contains(a))
             level = Free;
+        // `の` between two nouns ties them into one noun phrase (空気の粒, 光の色): a line breaks there only
+        // when the phrase is too long for its line, after another particle (光と|空気の粒が) if it can.
         else if (IsHiragana(b) && !IsHiragana(a))
-            level = Particles.Contains(b) ? Free : Phrase;
+            level = b == 'の' && !char.IsDigit(a) ? Phrase : Particles.Contains(b) ? Free : Phrase;
         else if (IsHiragana(b) && Particles.Contains(b))
             level = Phrase;
         else if (!IsHiragana(a) && IsKatakana(b) != IsKatakana(a))

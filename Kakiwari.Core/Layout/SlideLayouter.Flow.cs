@@ -21,7 +21,7 @@ public sealed partial class SlideLayouter
         var top = Headline();
         var nodes = Shown(_slide.Items);
         if (nodes.Count == 0) return;
-        var down = _slide.Field("direction")?.Plain.Trim() == "down";
+        var direction = _slide.Field("direction")?.Plain.Trim();
 
         var index = new Dictionary<string, int>(StringComparer.Ordinal);
         for (var i = 0; i < nodes.Count; i++)
@@ -39,6 +39,8 @@ public sealed partial class SlideLayouter
         var layerOf = Layers(nodes.Count, edges.Select(e => (e.From, e.To)).ToList());
         var layers = Enumerable.Range(0, layerOf.Max() + 1).Select(l => Enumerable.Range(0, nodes.Count).Where(n => layerOf[n] == l).ToList()).ToList();
         Order(layers, layerOf, edges.Select(e => (e.From, e.To)).ToList());
+        // A fan (one box to six) stacked in one column runs off the slide; spread across, it fits.
+        var down = direction == "down" || (direction is null && layers.Max(l => l.Count) >= 4 && layers.Max(l => l.Count) > layers.Count);
 
         // Measure. The gap between layers is wide enough for the longest edge label.
         const float pad = 20;
@@ -179,7 +181,7 @@ public sealed partial class SlideLayouter
             using var part = Part(nodes[n].Span);
             var (x, y, w, h) = boxes[n];
             _out.Elements.Add(new RectElement(x, y, w, h, _p.Surface, 10));
-            _out.Elements.Add(new RectElement(x, y, 6, h, AccentOf(nodes[n])));
+            _out.Elements.Add(new RectElement(x, y, 6, h, AccentOf(nodes[n], hued: false)));
             var ly = Draw(blocks[n].label, x + pad, y + pad, E(nodes[n]) == Emphasis.Key ? _p.Accent : TextOf(nodes[n], _p.Fg), nodes[n].Head.Span, centerIn: inner);
             for (var t = 0; t < blocks[n].text.Count; t++)
                 ly = Draw(blocks[n].text[t], x + pad, ly + (t == 0 ? 6 : textStyle.Size * 0.35f), _p.Muted, nodes[n].Body[t].Span, centerIn: inner);

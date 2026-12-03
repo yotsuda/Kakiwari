@@ -27,8 +27,10 @@ public sealed partial class SlideLayouter
             using var part = Part(items[k].Span);
             var x = AreaLeft + k * (w - notch + gap);
             // Shades of the accent along the way; with a key, the key arrow alone in the accent.
+            // The palette's colors along the way (shades of the accent with `mono`); with a key, the key arrow alone in the accent.
             var fill = E(items[k]) == Emphasis.Muted || (AnyKey && E(items[k]) != Emphasis.Key) ? _p.Muted.Mix(_p.Bg, 0.6f)
                 : AnyKey ? _p.Accent
+                : AccentOf(items[k]) is var hue && (items[k].Color is not null || _p.Hues.Order.Count > 0) ? hue
                 : _p.Accent.Mix(_p.Bg, n == 1 ? 0 : 0.55f * k / (n - 1));
             var left = k == 0
                 ? new[] { (x, y0), (x, y0 + bandH) }
@@ -106,6 +108,7 @@ public sealed partial class SlideLayouter
             using var part = Part(items[k].Span);
             var tint = AnyKey || E(items[k]) == Emphasis.Muted
                 ? (E(items[k]) == Emphasis.Key ? _p.Accent : _p.Muted)
+                : items[k].Color is not null || _p.Hues.Order.Count > 0 ? AccentOf(items[k])
                 : k == 0 ? _p.Accent : _p.Accent.Mix(_p.Muted, 0.35f + 0.3f * k);
             _out.Elements.Add(new EllipseElement(centers[k].X, centers[k].Y, radius, tint) { Alpha = 0.28f });
             Check(centers[k].Y + radius, items[k].Span);

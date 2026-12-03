@@ -132,6 +132,7 @@ public static class Spec
         new("lang", "The language of the text, as `ja` or `en`, for the exported HTML (screen readers, search). Left out, it is `ja` if the deck has Japanese in it, else `en`. Line breaking reads Japanese and Latin text alike either way."),
         new("template", "A theme file (`.kwt`), relative to the deck: colors, faces and the frame every page shares. Applied over `look`."),
         new("motion", "How built slides move, the same on every page: `calm` (short and quiet, the default), `lively` (parts follow one another and settle with a small bounce) or `none`. Over the template's."),
+        new("palette", "The set of colors beyond the background: `classic` (the default: clear, balanced), `vivid` (saturated), `calm` (dusty, quiet), `warm` (reds, oranges, yellows first), `cool` (blues, teals, purples first) or `mono` (the accent and its tints only). A chosen palette's first color becomes the accent (unless `accent` is written). Series, slices and parallel items take its colors in order, and `@color(blue)` names one of them."),
     ];
 
     public static readonly IReadOnlyList<FieldSpec> ThemeFields =
@@ -144,6 +145,7 @@ public static class Spec
         new("footer", "A line on every page, at the bottom right before the page number."),
         new("section-label", "`on` shows the section's number and title above each headline."),
         new("motion", "How built slides move: `calm`, `lively` or `none`. The deck's own `motion` wins."),
+        new("palette", "The colors beyond the background: `classic`, `vivid`, `calm`, `warm`, `cool` or `mono`. The deck's own `palette` wins."),
     ];
 
     public static readonly IReadOnlyList<string> FontRoles = ["head", "body", "mono"];
@@ -223,7 +225,7 @@ public static class Spec
             ItemDoc: "`- <label> #name`: a participant, left to right (a one-word label is its own name). Then each message as `edge a -> b what is said`, in the order they happen; `edge a -> a` is a loop (it works something out). Under `@build` the messages come one by one.",
             Example: "slide process/sequence\n  point Three greetings open the line\n  - Browser #browser\n  - Server #server\n  edge browser -> server Can you hear me?\n  edge server -> browser Yes. Can you?\n  edge browser -> server Yes, let's begin"),
         new("process", "flow", "Boxes joined by arrows: a system, a pipeline, a process with branches. Without `edge` lines the items are joined in order; with them, Kakiwari places the boxes in layers along the arrows.",
-            Shows.Items | Shows.Edges, [new("direction", "Which way the arrows run: `right` (the default) or `down`.")],
+            Shows.Items | Shows.Edges, [new("direction", "Which way the arrows run: `right` or `down`. Left out, `right`, unless one box fans out to more boxes than the flow has steps (one to six): then `down`, so the fan spreads across the slide.")],
             MinItems: 2, MaxItems: 12, ItemDoc: "`- <label> #name`: the name is what `edge` lines refer to (a one-word label is its own name); a line or two under it.",
             Example: "slide process/flow\n  point A request passes three services\n  - Browser #web\n  - API server #api\n    checks the token\n  - Database #db\n  edge web -> api\n  edge api -> db writes"),
         new("process", "funnel", "Stages that narrow: many in, few out, the widest on top.",
@@ -275,7 +277,7 @@ public static class Spec
             Shows.Items, null, MinItems: 2, MaxItems: 6, ItemDoc: Data,
             Example: "slide chart/pie\n  point Most time goes to fixing layout\n  - Layout 46 @key\n  - Writing 31\n  - Review 23"),
         new("chart", "table", "Rows and columns. Written as `| a | b |` rows (the first is the header); without rows, the data or the items become the table.",
-            Shows.Rows | Shows.Items, [Unit], MaxItems: 12, ItemDoc: "Rows, or " + Data + " Items that are not data become two columns: the label, and its text.",
+            Shows.Rows | Shows.Items, [Unit, new("widths", "How the width is shared, one number per column, as `20 40 40`. Left out, each column takes what its text needs.")], MaxItems: 12, ItemDoc: "Rows, or " + Data + " Items that are not data become two columns: the label, and its text.",
             Example: "slide chart/table\n  point Only one of them measures\n  | Tool | Measures | Editable PPTX |\n  | Marp | no | no |\n  | Kakiwari | yes | yes |"),
 
         // ---- picture
@@ -318,6 +320,8 @@ public static class Spec
             MarkPlace.Item, TakesArg: true, Example: "- 人が深く読む @at(tr)"),
         new("was", "On a `list/stats` figure: the value before, shown small above it (`107% →`), so the audience reads the change, not only where it stands.",
             MarkPlace.Item, TakesArg: true, Example: "- 118% @was(107%)"),
+        new("color", "The color of an item, a row, a series or a slice, when the color means something (blue light, the red team): a palette color (`blue`, `red`, `green`, `orange`, `purple`, `teal`, `yellow`, `pink`, `brown`, `gray`), a theme role (`accent`, `muted`, `fg`) or any `#RRGGBB`. Without it, parallel things take the palette's colors in order.",
+            MarkPlace.Item | MarkPlace.Row, TakesArg: true, Example: "- 青い光 @color(blue)"),
         new("handout", "For the printed handout only: left out of the talk (and of HTML), a hidden slide in PowerPoint, but kept in the PDF. Use it for supplements the audience reads afterwards; `@skip` is for spares you may show if asked.",
             MarkPlace.Slide, Example: "slide text/plain @handout"),
     ];

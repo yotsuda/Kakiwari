@@ -27,21 +27,27 @@ public sealed partial class SlideLayouter
         // The axis needs only the decimals of its step; each value is written as it was given.
         var decimals = Decimals(step);
 
-        // The color of each series, and of each mark when one category is highlighted.
-        Rgb SeriesColor(int i) => series.Count == 1 ? _p.Accent : _p.Accent.Mix(_p.Bg, Math.Min(0.75f, 0.32f * i));
+        // The color of each series: its own `@color`; else, with a series marked `@key`, the accent for it and
+        // grey for the rest; else the palette's colors in order.
+        var keyedSeries = series.Count > 1 && series.Any(s => SE(s) == Emphasis.Key);
+        Rgb SeriesColor(int i) =>
+            series[i].Color is { } own ? ColorOf(own, _p.Accent)
+            : keyedSeries ? (SE(series[i]) == Emphasis.Key ? _p.Accent : _p.Muted.Mix(_p.Bg, Math.Min(0.6f, 0.3f + 0.12f * i)))
+            : SE(series[i]) == Emphasis.Muted ? _p.Muted.Mix(_p.Bg, 0.45f)
+            : _p.Hue(i);
+        // A mark: its own `@color`, else quiet when other categories are the key, else its series' color.
         Rgb MarkColor(int s, string category) =>
-            muted.Contains(category) || (keys.Count > 0 && !keys.Contains(category)) ? _p.Muted.Mix(_p.Bg, 0.45f) : SeriesColor(s);
+            series[s].Points.FirstOrDefault(p => p.Label == category)?.Color is { } own ? ColorOf(own, SeriesColor(s))
+            : muted.Contains(category) || (keys.Count > 0 && !keys.Contains(category)) ? _p.Muted.Mix(_p.Bg, 0.45f) : SeriesColor(s);
 
         var y = top;
-        if (series.Count > 1) y = Legend(series, type == "line" ? i => i == 0 ? _p.Accent : _p.Muted.Mix(_p.Bg, Math.Min(0.6f, 0.25f * (i - 1))) : SeriesColor, y) + 16;
+        if (series.Count > 1) y = Legend(series, SeriesColor, y) + 16;
         var area = (X: AreaLeft, Y: y, W: AreaWidth, H: AreaBottom - y);
 
         switch (type)
         {
             case "bar": Bars(series, categories, low, high, step, decimals, unit, area, MarkColor); break;
-            // On a line chart a tint of the accent is hard to tell from the accent: the other lines are grey.
-            case "line": Lines(series, categories, low, high, step, decimals, unit, area,
-                i => i == 0 ? _p.Accent : _p.Muted.Mix(_p.Bg, Math.Min(0.6f, 0.25f * (i - 1))), keys); break;
+            case "line": Lines(series, categories, low, high, step, decimals, unit, area, SeriesColor, keys); break;
             default: Columns(series, categories, low, high, step, decimals, unit, area, MarkColor); break;
         }
     }
@@ -63,10 +69,13 @@ public sealed partial class SlideLayouter
             _out.Diagnostics.Add(Diagnostic.Warning("KW202", "A slice is a share above zero; this one is left out.", p.Span));
         var points = series.Points.Where(p => p.Value > 0).ToList();
         var total = points.Sum(p => p.Value);
+        // Several slices may be the key (the three kinds of routine questions): they share the accent, cut apart
+        // by thin lines, and read as one group against the grey rest.
         var anyKey = points.Any(p => E(p) == Emphasis.Key);
-        Rgb Color(int i) => E(points[i]) == Emphasis.Key ? _p.Accent
+        Rgb Color(int i) => points[i].Color is { } own ? ColorOf(own, _p.Accent)
+            : E(points[i]) == Emphasis.Key ? _p.Accent
             : anyKey || E(points[i]) == Emphasis.Muted ? _p.Muted.Mix(_p.Bg, Math.Min(0.8f, 0.25f + 0.12f * i))
-            : _p.Accent.Mix(_p.Bg, Math.Min(0.8f, 0.22f * i));
+            : _p.Hue(i);
 
         var height = AreaBottom - top;
         var d = MathF.Min(height, AreaWidth * 0.5f);
@@ -141,8 +150,9 @@ public sealed partial class SlideLayouter
         var decimals = Decimals(step);
 
         // A series is a part; which one the point is about is marked on the series itself.
-        var keyed = _slide.Items.Select((it, i) => (it, i)).Where(t => t.it.Emphasis == Emphasis.Key && t.i < series.Count).Select(t => t.i).ToHashSet();
-        Rgb Color(int s) => keyed.Count == 0 ? _p.Accent.Mix(_p.Bg, Math.Min(0.75f, 0.28f * s))
+        var keyed = series.Select((it, i) => (it, i)).Where(t => SE(t.it) == Emphasis.Key).Select(t => t.i).ToHashSet();
+        Rgb Color(int s) => series[s].Color is { } own ? ColorOf(own, _p.Accent)
+            : keyed.Count == 0 ? _p.Hue(s)
             : keyed.Contains(s) ? _p.Accent : _p.Muted.Mix(_p.Bg, Math.Min(0.7f, 0.2f + 0.15f * s));
         // A column (a point) can be the key too, as on `chart/column`: the others then go quiet.
         var keyedColumns = series.SelectMany(s => s.Points).Where(p => E(p) == Emphasis.Key).Select(p => p.Label).ToHashSet();
@@ -424,8 +434,12 @@ public sealed partial class SlideLayouter
         foreach (var s in Enumerable.Range(0, series.Count).Reverse())
         {
             var points = categories.Select((c, i) => (i, p: series[s].Points.FirstOrDefault(p => p.Label == c))).Where(t => t.p is not null).ToList();
+            // Each stretch of the line comes in with the point it leads to, so a built line grows point by point.
             for (var k = 0; k + 1 < points.Count; k++)
-                _out.Elements.Add(new LineElement(Xc(points[k].i), Y(points[k].p!.Value), Xc(points[k + 1].i), Y(points[k + 1].p!.Value), color(s), s == 0 ? 5 : 3));
+            {
+                using var part = Part(points[k + 1].p!.Span);
+                _out.Elements.Add(new LineElement(Xc(points[k].i), Y(points[k].p!.Value), Xc(points[k + 1].i), Y(points[k + 1].p!.Value), color(s), s == 0 ? 5 : 4));
+            }
             foreach (var (i, p) in points)
             {
                 using var part = Part(p.Span);
@@ -435,6 +449,7 @@ public sealed partial class SlideLayouter
             // Values only where they matter: the last point, and the ones marked `@key`.
             foreach (var (i, p) in points.Where(t => t.i == points[^1].i || keys.Contains(categories[t.i])))
             {
+                using var part = Part(p!.Span);
                 var value = TextLayout.Typeset(PlainPara(ValueText(p!)), valueStyle, 300, Wrap.None, fonts);
                 var last = i == points[^1].i;
                 var (vx, vy) = last ? (Xc(i) + 14, Y(p.Value) - value.Height / 2) : (Xc(i) - value.Width / 2, Y(p.Value) - value.Height - 12);

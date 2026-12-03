@@ -12,7 +12,11 @@ public enum InlineStyle
     Code = 2,
 }
 
-public sealed record Inline(string Text, InlineStyle Style);
+public sealed record Inline(string Text, InlineStyle Style)
+{
+    /// <summary><c>**text**{blue}</c>: the strong words in a color of their own, as written.</summary>
+    public string? Color { get; init; }
+}
 
 /// <summary>One line as the author wrote it. A line the author breaks is a break the layout keeps.</summary>
 public sealed record Para(IReadOnlyList<Inline> Inlines, TextSpan Span, bool Bullet = false)
@@ -49,6 +53,9 @@ public enum Emphasis { None, Key, Muted }
 
 public static class MarkList
 {
+    /// <summary>The color an <c>@color</c> mark names, as written.</summary>
+    public static string? ColorOf(IReadOnlyList<Mark> marks) => marks.FirstOrDefault(m => m.Name == "color")?.Arg?.Trim();
+
     public static Emphasis EmphasisOf(IReadOnlyList<Mark> marks) =>
         marks.Any(m => m.Name == "key") ? Emphasis.Key : marks.Any(m => m.Name == "muted") ? Emphasis.Muted : Emphasis.None;
 }
@@ -72,13 +79,22 @@ public sealed record Item(Para Head, IReadOnlyList<Para> Body, TextSpan Span)
     public IReadOnlyList<Mark> Marks { get; init; } = [];
 
     public Emphasis Emphasis => MarkList.EmphasisOf(Marks);
+
+    /// <summary>The color <c>@color</c> names, as written.</summary>
+    public string? Color => MarkList.ColorOf(Marks);
 }
 
 /// <summary><c>edge a -> b label</c>: an arrow from node <see cref="From"/> to node <see cref="To"/>.</summary>
 public sealed record Edge(string From, string To, Para? Label, TextSpan FromSpan, TextSpan ToSpan, TextSpan Span);
 
 /// <summary>One data series of a chart: its name and its points, each a category label and a value.</summary>
-public sealed record Series(Para Name, IReadOnlyList<DataPoint> Points, TextSpan Span);
+public sealed record Series(Para Name, IReadOnlyList<DataPoint> Points, TextSpan Span)
+{
+    /// <summary>The marks on the series' own line: <c>@key</c>, <c>@muted</c>, <c>@color</c>.</summary>
+    public IReadOnlyList<Mark> Marks { get; init; } = [];
+    public Emphasis Emphasis => MarkList.EmphasisOf(Marks);
+    public string? Color => MarkList.ColorOf(Marks);
+}
 
 public sealed record DataPoint(string Label, double Value, TextSpan Span, Emphasis Emphasis = Emphasis.None)
 {
@@ -87,6 +103,9 @@ public sealed record DataPoint(string Label, double Value, TextSpan Span, Emphas
 
     /// <summary><c>@callout(…)</c>: a few words set beside the point on the chart (what happened there).</summary>
     public string? Callout { get; init; }
+
+    /// <summary><c>@color(…)</c>: the point's own color, as written.</summary>
+    public string? Color { get; init; }
 }
 
 public sealed record CodeListing(string Language, IReadOnlyList<string> Lines, IReadOnlyList<TextSpan> LineSpans, TextSpan Span);
