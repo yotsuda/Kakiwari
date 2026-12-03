@@ -1,6 +1,6 @@
 namespace Kakiwari.Layout;
 
-public enum CodeToken { Plain, Keyword, String, Comment, Number }
+public enum CodeToken { Plain, Keyword, String, Comment, Number, Added, Removed }
 
 /// <summary>
 /// Colors code by the language its fence names (```csharp). A small scanner, not a parser: keywords,
@@ -63,6 +63,11 @@ public static class CodeHighlighter
 
     public static List<List<(string Text, CodeToken Kind)>> Highlight(IReadOnlyList<string> lines, string language)
     {
+        switch (language.Trim().ToLowerInvariant())
+        {
+            case "diff" or "patch": return lines.Select(Diff).ToList();
+            case "http": return Http(lines);
+        }
         var lang = Find(language);
         var result = new List<List<(string, CodeToken)>>();
         var inBlock = false;
@@ -147,4 +152,42 @@ public static class CodeHighlighter
     }
 
     private static bool IsWord(char c) => char.IsLetterOrDigit(c) || c == '_';
+
+    /// <summary>A line of a diff: added (+), removed (-), a hunk header (@@) as a comment, the rest as context.</summary>
+    private static List<(string, CodeToken)> Diff(string line) => line switch
+    {
+        _ when line.StartsWith("+++", StringComparison.Ordinal) || line.StartsWith("---", StringComparison.Ordinal) => [(line, CodeToken.Comment)],
+        _ when line.StartsWith("@@", StringComparison.Ordinal) => [(line, CodeToken.Comment)],
+        _ when line.StartsWith('+') => [(line, CodeToken.Added)],
+        _ when line.StartsWith('-') => [(line, CodeToken.Removed)],
+        _ => [(line, CodeToken.Plain)],
+    };
+
+    /// <summary>
+    /// An HTTP message: the request or status line (its method or version a keyword, a status code a
+    /// number), then headers (the name a keyword), then after a blank line the body, plain.
+    /// </summary>
+    private static List<List<(string, CodeToken)>> Http(IReadOnlyList<string> lines)
+    {
+        var result = new List<List<(string, CodeToken)>>();
+        var inBody = false;
+        var start = true;
+        foreach (var line in lines)
+        {
+            if (inBody || line.Length == 0) { inBody |= !start && line.Length == 0; result.Add([(line, CodeToken.Plain)]); continue; }
+            if (start)
+            {
+                start = false;
+                var parts = line.Split(' ', 3);
+                var runs = new List<(string, CodeToken)> { (parts[0], CodeToken.Keyword) };
+                for (var k = 1; k < parts.Length; k++)
+                    runs.Add((" " + parts[k], k == 1 && parts[0].StartsWith("HTTP/", StringComparison.Ordinal) ? CodeToken.Number : CodeToken.Plain));
+                result.Add(runs);
+                continue;
+            }
+            var colon = line.IndexOf(':');
+            result.Add(colon > 0 ? [(line[..(colon + 1)], CodeToken.Keyword), (line[(colon + 1)..], CodeToken.String)] : [(line, CodeToken.Plain)]);
+        }
+        return result;
+    }
 }

@@ -692,6 +692,9 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
         {
             var runs = new List<(string, FaceKind, Rgb)>();
             var rx = x + pad;
+            // A diff's added and removed lines are tinted across the block, as a code review shows them.
+            if (lines[i].FirstOrDefault().Kind is CodeToken.Added or CodeToken.Removed)
+                _out.Elements.Add(new RectElement(x, y, width, style.LineHeight, _p.Surface.Mix(lines[i][0].Kind == CodeToken.Added ? DiffGreen : DiffRed, 0.16)));
             foreach (var (text, kind) in lines[i])
             {
                 var fill = CodeColor(kind);
@@ -725,8 +728,13 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
         CodeToken.Number => _p.Accent,
         CodeToken.Comment => _p.Muted,
         CodeToken.String => _p.Fg.Mix(_p.Accent, 0.45f),
+        CodeToken.Added => _p.Fg.Mix(DiffGreen, 0.45f),
+        CodeToken.Removed => _p.Fg.Mix(DiffRed, 0.45f),
         _ => _p.Fg,
     };
+
+    // Green and red whatever the look: what a diff means is read from them.
+    private static readonly Rgb DiffGreen = new(0x2E, 0x7D, 0x32), DiffRed = new(0xC6, 0x28, 0x28);
 
     private void Image()
     {

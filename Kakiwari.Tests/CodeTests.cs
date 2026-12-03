@@ -20,6 +20,30 @@ public class CodeTests
     }
 
     [Fact]
+    public void A_diff_marks_added_and_removed_lines_and_tints_them()
+    {
+        var lines = CodeHighlighter.Highlight(["@@ -1,3 +1,2 @@", " const doc = find(id);", "-if (doc.owner !== user) throw;", "+return save(doc);"], "diff");
+        Assert.Equal(CodeToken.Comment, lines[0][0].Kind);
+        Assert.Equal(CodeToken.Plain, lines[1][0].Kind);
+        Assert.Equal(CodeToken.Removed, lines[2][0].Kind);
+        Assert.Equal(CodeToken.Added, lines[3][0].Kind);
+
+        var c = Compilation.Create("slide text/code\n  point p\n  ```diff\n   keep\n  -gone\n  +new\n  ```\n");
+        // One tint for each changed line, under its text, besides the block's own surface.
+        Assert.Equal(2, c.Slides[0].Elements.OfType<RectElement>().Count(r => r.H < 100));
+    }
+
+    [Fact]
+    public void An_http_message_shows_its_method_headers_and_body()
+    {
+        var lines = CodeHighlighter.Highlight(["HTTP/1.1 200 OK", "Content-Type: text/html", "", "<html>"], "http");
+        Assert.Equal(("HTTP/1.1", CodeToken.Keyword), lines[0][0]);
+        Assert.Equal((" 200", CodeToken.Number), lines[0][1]);
+        Assert.Equal(("Content-Type:", CodeToken.Keyword), lines[1][0]);
+        Assert.Equal(CodeToken.Plain, lines[3][0].Kind);
+    }
+
+    [Fact]
     public void Block_comments_carry_over_lines()
     {
         var lines = CodeHighlighter.Highlight(["a /* start", "still comment", "end */ b"], "js");
