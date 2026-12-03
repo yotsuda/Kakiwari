@@ -41,6 +41,31 @@ public class LspTests
     private const string Text = "deck T\n  goal g\n  audience a\n\nslide text/statement\n  point one\n\nslide text/statement\n  point two\n";
 
     [Fact]
+    public async Task The_preview_gets_the_clicks_of_a_build_the_todos_and_what_is_skipped()
+    {
+        var (rpc, client) = Start();
+        await rpc.InvokeWithParameterObjectAsync<JsonElement>("initialize", new { capabilities = new { } });
+        await rpc.NotifyWithParameterObjectAsync("textDocument/didOpen", new
+        {
+            textDocument = new
+            {
+                uri = "file:///c:/decks/overlays.kwr", languageId = "kakiwari", version = 1,
+                text = "slide list/cards @build\n  point p\n  - A\n  - B @todo(an example)\n\nslide text/statement @skip\n  point q\n",
+            },
+        });
+        Take(client.Diagnostics);
+        var slides = Take(client.Previews).GetProperty("slides").EnumerateArray().ToList();
+        Assert.Equal([1, 2], slides[0].GetProperty("parts").EnumerateArray().Select(p => p.GetProperty("step").GetInt32()));
+        var todo = Assert.Single(slides[0].GetProperty("todos").EnumerateArray());
+        Assert.Equal("an example", todo.GetProperty("text").GetString());
+        var part = slides[0].GetProperty("parts")[1];
+        Assert.InRange(todo.GetProperty("x").GetDouble(), part.GetProperty("x").GetDouble() - 0.01, part.GetProperty("x").GetDouble() + part.GetProperty("w").GetDouble());   // pinned on B's card
+        Assert.False(slides[0].GetProperty("skipped").GetBoolean());
+        Assert.True(slides[1].GetProperty("skipped").GetBoolean());
+        Assert.Empty(slides[1].GetProperty("parts").EnumerateArray());
+    }
+
+    [Fact]
     public async Task Open_edit_and_complete()
     {
         var (rpc, client) = Start();

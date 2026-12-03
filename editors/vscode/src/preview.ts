@@ -13,6 +13,10 @@ export interface PreviewSlide {
     switchable?: boolean;
     /** Marked `@skip`: kept in the deck, out of the talk; drawn faint. */
     skipped?: boolean;
+    /** A built slide's parts, in fractions of the slide, with the click each comes at (0: from the start). */
+    parts?: { step: number; x: number; y: number; w: number; h: number }[];
+    /** The slide's `@todo` notes, pinned to the block before each. */
+    todos?: { text: string; x: number; y: number }[];
 }
 
 /** One kind a slide could become, drawn, as the layout gallery shows it. */
@@ -142,6 +146,15 @@ ${faces}
   .slide svg { width: 100%; height: auto; display: block; }
   .slide.dragging { opacity: .35; }
   .slide.skipped .frame { opacity: .35; }
+  .slide .frame { position: relative; }
+  .slide .overlay { position: absolute; inset: 0; pointer-events: none; line-height: 1.2; }
+  .slide .part { position: absolute; outline: 1.5px dashed var(--vscode-focusBorder, #0078d4); outline-offset: 3px; }
+  .slide .part b { position: absolute; left: -12px; top: -12px; min-width: 18px; height: 18px; padding: 0 3px; box-sizing: border-box;
+                   border-radius: 9px; background: var(--vscode-focusBorder, #0078d4); color: #fff; font-size: 11px; font-weight: bold;
+                   text-align: center; line-height: 18px; box-shadow: 0 1px 2px rgba(0,0,0,.3); }
+  .slide .todo { position: absolute; max-width: 40%; padding: 1px 6px; border-radius: 3px; font-size: 11px;
+                 background: #f2b134; color: #222; box-shadow: 0 1px 3px rgba(0,0,0,.3); transform: translateY(-100%); }
+  main.no-overlays .overlay { display: none; }
   .slide .skip { font-style: italic; }
   .slide .switch { margin-left: auto; background: none; color: inherit; border: 1px solid var(--vscode-panel-border);
                    border-radius: 3px; padding: 0 6px; cursor: pointer; font: inherit; opacity: .9; }
@@ -169,6 +182,7 @@ ${faces}
 <body>
 <header>
   <span class="stats" id="stats">Waiting for the language server…</span>
+  <button id="overlays" class="on" title="段の番号と @todo のメモを重ねる（スライドには描かれない）">段・メモ</button>
   <button data-columns="1" class="on">1</button><button data-columns="2">2</button><button data-columns="3">3</button>
 </header>
 <main id="slides" data-columns="1"></main>
@@ -180,9 +194,15 @@ ${faces}
   let slides = [];
   let cursorLine = -1;
 
-  for (const button of document.querySelectorAll('header button')) {
+  const overlaysButton = document.getElementById('overlays');
+  overlaysButton.addEventListener('click', () => {
+    overlaysButton.classList.toggle('on');
+    main.classList.toggle('no-overlays', !overlaysButton.classList.contains('on'));
+  });
+
+  for (const button of document.querySelectorAll('header button[data-columns]')) {
     button.addEventListener('click', () => {
-      document.querySelectorAll('header button').forEach(b => b.classList.toggle('on', b === button));
+      document.querySelectorAll('header button[data-columns]').forEach(b => b.classList.toggle('on', b === button));
       main.style.setProperty('--columns', button.dataset.columns);
       main.dataset.columns = button.dataset.columns;
     });
@@ -285,7 +305,34 @@ ${faces}
         + (s.switchable ? '<button class="switch" title="型を切り替える">⇄ 型</button>' : '');
       const sw = el.querySelector('.switch');
       if (sw) sw.addEventListener('click', e => { e.stopPropagation(); vscode.postMessage({ type: 'alternatives', slide: i + 1 }); });
-      if (s.svg) el.querySelector('.frame').innerHTML = s.svg;
+      const frame = el.querySelector('.frame');
+      if (s.svg) frame.innerHTML = s.svg;
+      // Overlays over the picture (they are not part of the slide): the click each part comes at, and the @todo notes.
+      frame.querySelector('.overlay')?.remove();
+      if ((s.parts && s.parts.length) || (s.todos && s.todos.length)) {
+        const overlay = document.createElement('div');
+        overlay.className = 'overlay';
+        const pct = v => (v * 100).toFixed(2) + '%';
+        for (const p of s.parts || []) {
+          if (p.step === 0) continue;   // there from the start: nothing to number
+          const box = document.createElement('div');
+          box.className = 'part';
+          Object.assign(box.style, { left: pct(p.x), top: pct(p.y), width: pct(p.w), height: pct(p.h) });
+          const n = document.createElement('b');
+          n.textContent = String(p.step);
+          box.appendChild(n);
+          overlay.appendChild(box);
+        }
+        for (const t of s.todos || []) {
+          const note = document.createElement('div');
+          note.className = 'todo';
+          note.style.left = pct(t.x);
+          note.style.top = pct(Math.max(t.y, 0.04));
+          note.textContent = '✎ ' + t.text;
+          overlay.appendChild(note);
+        }
+        frame.appendChild(overlay);
+      }
     });
     const errors = incoming.reduce((n, s) => n + s.errors, 0);
     const warnings = incoming.reduce((n, s) => n + s.warnings, 0);

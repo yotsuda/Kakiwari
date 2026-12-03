@@ -148,6 +148,18 @@ public class SmartTests
     }
 
     [Fact]
+    public void A_build_knows_where_each_part_is_and_its_click()
+    {
+        var c = Compile("slide list/cards @build\n  point p\n  - A\n  - B @step(0)\n  - C @step(5)\n");
+        var parts = c.Slides[0].Parts;
+        Assert.Equal([1, 0, 2], parts.Select(p => p.Step));             // clicks counted in order, whatever the numbers written
+        var card = c.Slides[0].Elements.OfType<RectElement>().Where(r => r.H > 100).OrderBy(r => r.X).First();
+        Assert.True(parts[0].X <= card.X + 1 && parts[0].X + parts[0].W >= card.X + card.W - 1);   // A's box is the first card
+        Assert.True(parts[0].X + parts[0].W <= parts[2].X);              // side by side, not overlapping
+        Assert.Empty(Compile("slide list/cards\n  point p\n  - A\n").Slides[0].Parts);
+    }
+
+    [Fact]
     public void A_focus_build_moves_the_accent_and_nothing_else()
     {
         var c = Compile("slide list/cards @build(focus)\n  point p\n  - A\n  - B\n  - C\n");

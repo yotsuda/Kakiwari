@@ -28,10 +28,10 @@
 - VS Code 拡張: 色分け、プレビュー（スライドをドラッグで並べ替え、Ctrl+Z で戻せる）。開発時はサーバーを一時フォルダへ複製して起動する（ビルドがロックされない）
 - MCP サーバー（kakiwari-mcp）: readGuide / readDeck / proposeDeck / renderSlides / export（pptx・html・pdf）
 - 書体の同梱（fonts/、OFL）、コードの色分け、1 ファイルの HTML 書き出し
-- テスト 256 件
+- テスト 258 件
 - 印（`@key`, `@muted`, `@todo(…)`, `@build`, `@build(focus)`, `@step(n)`, `@skip`）: 行の終わりに意味を書く（DESIGN 5.3i）。
   動きはビューアと HTML で → で進み、PPTX ではクリックで表示するアニメーションになる。`@skip` は発表しない予備のスライド（PPTX では非表示スライド）。
-  まだ無いもの: プレビューで各部分に段の番号を重ねる表示、`@todo` のメモをプレビューに重ねる表示
+  プレビューには、段の番号（部分を点線で囲んで何回目のクリックで出るか）と `@todo` のメモを重ねる（見出しの「段・メモ」で消せる。スライドには描かれない）
 - サンプル: `samples/kakiwari.kwr`、`samples/acme/`（テンプレート）、`samples/images/`、`samples/diagrams.kwr`、`samples/charts.kwr`
 
 ## 2. コマンド

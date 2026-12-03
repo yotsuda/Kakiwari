@@ -4,7 +4,25 @@ using Kakiwari.Syntax;
 namespace Kakiwari.Layout;
 
 /// <summary>What a slide is drawn from: positioned, measured, final. The SVG and Skia renderers only paint it.</summary>
-public abstract record Element;
+public abstract record Element
+{
+    /// <summary>
+    /// The box the element covers, for marking it in the preview. A run outside a text box is only
+    /// estimated (its width is not measured here).
+    /// </summary>
+    public (float X, float Y, float W, float H) Box => this switch
+    {
+        RectElement r => (r.X, r.Y, r.W, r.H),
+        GradientElement g => (g.X, g.Y, g.W, g.H),
+        LineElement l => (MathF.Min(l.X1, l.X2), MathF.Min(l.Y1, l.Y2), MathF.Abs(l.X2 - l.X1), MathF.Abs(l.Y2 - l.Y1)),
+        PolygonElement p => (p.Points.Min(q => q.X), p.Points.Min(q => q.Y), p.Points.Max(q => q.X) - p.Points.Min(q => q.X), p.Points.Max(q => q.Y) - p.Points.Min(q => q.Y)),
+        EllipseElement c => (c.Cx - c.R, c.Cy - c.R, 2 * c.R, 2 * c.R),
+        TextElement t => (t.X, t.Baseline - t.Size, t.Text.Length * t.Size * 0.6f, t.Size * 1.2f),
+        TextBox b => (b.X, b.Y, b.W, b.Lines.Count * b.LineHeight),
+        ImageElement i => (i.X, i.Y, i.W, i.H),
+        _ => (0, 0, 0, 0),
+    };
+}
 
 public sealed record RectElement(float X, float Y, float W, float H, Rgb Fill, float Radius = 0) : Element;
 
@@ -81,6 +99,9 @@ public sealed class SlideLayout
     /// shown at once. Viewers step through them; a PDF or a sheet shows <see cref="Elements"/>.
     /// </summary>
     public List<IReadOnlyList<Element>> Steps { get; } = [];
+
+    /// <summary>The parts of a built slide with the step each comes in at (or takes the focus at), and the box they cover: what the preview numbers.</summary>
+    public List<(int Step, float X, float Y, float W, float H)> Parts { get; } = [];
 
     /// <summary>The slide is marked <c>@skip</c>: left out of the talk, HTML and PDF, faint in the sheet.</summary>
     public bool Skipped { get; init; }

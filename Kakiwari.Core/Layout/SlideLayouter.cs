@@ -63,8 +63,32 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
     {
         var layout = Pass(slide, null);
         if (slide.Marks.FirstOrDefault(m => m.Name == "build") is { } build)
+        {
+            layout.Parts.AddRange(PartBoxes(slide, layout));  // before a focus pass lays the slide out again
             layout.Steps.AddRange(build.Arg?.Trim() == "focus" ? FocusSteps(slide, layout) : RevealSteps(slide, layout));
+        }
         return layout;
+    }
+
+    /// <summary>
+    /// Each part with the click it comes at (1 for the first click; 0 for a part there from the start)
+    /// and the box around what it drew.
+    /// </summary>
+    private List<(int Step, float X, float Y, float W, float H)> PartBoxes(Slide slide, SlideLayout layout)
+    {
+        var units = Units(slide);
+        var clicks = units.Select(u => u.Step).Append(0).Distinct().Order().ToList();
+        var boxes = new List<(int, float, float, float, float)>();
+        foreach (var unit in units)
+        {
+            var drawn = _parts.Where(p => unit.Span.Contains(p.Span.Start) || unit.Span == p.Span)
+                .SelectMany(p => layout.Elements.Skip(p.Start).Take(p.End - p.Start))
+                .Select(e => e.Box).Where(b => b.W > 0 || b.H > 0).ToList();
+            if (drawn.Count == 0) continue;
+            var (x, y) = (drawn.Min(b => b.X), drawn.Min(b => b.Y));
+            boxes.Add((clicks.IndexOf(unit.Step), x, y, drawn.Max(b => b.X + b.W) - x, drawn.Max(b => b.Y + b.H) - y));
+        }
+        return boxes;
     }
 
     // ---- steps (@build) -------------------------------------------------------------------------

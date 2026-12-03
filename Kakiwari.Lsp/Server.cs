@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Text.Json;
 using Kakiwari.Language;
+using Kakiwari.Layout;
 using Kakiwari.Render;
 using Kakiwari.Syntax;
 using StreamJsonRpc;
@@ -249,6 +250,23 @@ public sealed class Server(JsonRpc rpc)
         }
     }
 
+    /// <summary>
+    /// The slide's <c>@todo</c> notes, each pinned to the block written just before it (the block whose
+    /// source starts last before the mark), or to the top right corner when no block is drawn for it.
+    /// </summary>
+    internal static List<object> Todos(Compilation compilation, Kakiwari.Language.Slide slide, SlideLayout layout)
+    {
+        var todos = new List<object>();
+        foreach (var d in compilation.Diagnostics.Where(d => d.Code == "KW212" && slide.Node.Span.Contains(d.Span.Start)))
+        {
+            var text = d.Message.StartsWith("To do: ", StringComparison.Ordinal) ? d.Message["To do: ".Length..] : "@todo";
+            var near = layout.Regions.Where(r => r.Span.Start <= d.Span.Start).OrderBy(r => r.Span.Start).LastOrDefault();
+            var (x, y) = near.W > 0 ? (near.X / SlideLayout.Width, near.Y / SlideLayout.Height) : (0.75, 0.02);
+            todos.Add(new { text, x, y });
+        }
+        return todos;
+    }
+
     private Task SendPreview(Document doc, Compilation compilation, int laidOut, double ms)
     {
         var source = compilation.Tree.Text;
@@ -273,6 +291,9 @@ public sealed class Server(JsonRpc rpc)
                 endLine = source.GetLinePosition(span.End).Line,
                 errors = layout.Diagnostics.Count(d => d.Severity == Severity.Error),
                 warnings = layout.Diagnostics.Count(d => d.Severity == Severity.Warning),
+                // Overlays, in fractions of the slide: the click each part of a built slide comes at, and the @todo notes.
+                parts = layout.Parts.Select(p => new { step = p.Step, x = p.X / SlideLayout.Width, y = p.Y / SlideLayout.Height, w = p.W / SlideLayout.Width, h = p.H / SlideLayout.Height }),
+                todos = Todos(compilation, slide, layout),
             });
         }
         if (doc.Sent.Count > compilation.Slides.Count) doc.Sent.RemoveRange(compilation.Slides.Count, doc.Sent.Count - compilation.Slides.Count);
