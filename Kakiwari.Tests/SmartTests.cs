@@ -85,6 +85,21 @@ public class SmartTests
     }
 
     [Fact]
+    public void A_kicker_goes_over_the_headline_and_tags_under_it()
+    {
+        var c = Compile("slide list/cards\n  kicker 4 / 8 | 2021年頃〜 | Windows\n  point The point\n  tags **公式** | Web API | 現役\n  - A\n  - B\n");
+        Assert.DoesNotContain(c.Diagnostics, d => d.Severity != Severity.Info && d.Code != "KW401");
+        var texts = c.Slides[0].Elements.OfType<TextElement>().ToList();
+        float Y(string s) => texts.First(t => t.Text == s).Baseline;
+        Assert.True(Y("4 / 8") < Y("The point") && Y("The point") < Y("Web API") && Y("Web API") < Y("A"));
+        Assert.Equal(Y("4 / 8"), Y("Windows"));                     // one line
+        var pills = c.Slides[0].Elements.OfType<RectElement>().Where(r => r.Radius > 10).ToList();
+        Assert.Equal(3, pills.Count);
+        Assert.Single(pills, p => p.Fill == c.Deck.Theme.Accent);    // **公式**
+        Assert.Contains(Compile("slide text/statement\n  point p\n  tags a | b\n").Diagnostics, d => d.Code == "KW211");
+    }
+
+    [Fact]
     public void A_bare_kind_name_is_suggested_with_its_category()
     {
         var c = Compile("slide pie\n  point p\n");

@@ -49,6 +49,9 @@ public sealed record KindSpec(
     public IReadOnlyList<FieldSpec> Fields => Own ?? [];
 
     public bool Draws(Shows part) => (Shows & part) == part;
+
+    /// <summary>Whether the point is set as a headline at the top (with its kicker over it and its tags under it).</summary>
+    public bool HeadlineAtTop => Category != "deck" && Name is not ("statement" or "quote" or "photo");
 }
 
 /// <summary>
@@ -67,6 +70,8 @@ public static class Spec
         Point,
         new("sub", "A smaller line under the point (statement, closing, cover, photo)."),
         new("body", "Paragraphs, a line each (more lines indented under it): beside a picture, over a list."),
+        new("kicker", "A small line over the headline, its parts split by ` | `: the slide's place in a series, dates, a size. One line (KW302 if wider)."),
+        new("tags", "Labels under the headline, split by ` | `, each in a rounded box: `**公式** | Web API | 現役`. A label written `**…**` is filled with the accent."),
     ];
 
     public static readonly IReadOnlyList<FieldSpec> CommonFields =

@@ -413,6 +413,8 @@ public sealed class Binder
         var own = Spec.FieldsOf(kind).Select(f => f.Name).ToHashSet();
         foreach (var (name, value) in slide.Fields.Where(f => !own.Contains(f.Key)))
             Report($"`{name}` is", value.Span);
+        foreach (var name in new[] { "kicker", "tags" })
+            if (!kind.HeadlineAtTop && slide.Field(name) is { } around) Report($"`{name}` is", around.Span);
         foreach (var (part, what, span) in new (Shows, string, TextSpan?)[]
         {
             (Shows.Sub, "`sub` is", slide.Field("sub")?.Span),

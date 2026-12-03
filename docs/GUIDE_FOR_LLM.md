@@ -104,6 +104,18 @@ slide list/cards
 Write `process/steps`, `process/chevron` or `relation/venn` in place of `list/cards` and the same
 items are drawn as steps, arrows or overlapping sets.
 
+Two small lines frame a headline: `kicker` over it (parts split by ` | `: the slide's place in a
+series, dates, a size) and `tags` under it (labels split by ` | `, each in a rounded box; one
+written `**…**` is filled with the accent).
+
+```kakiwari
+slide layout/split
+  kicker 4 / 8 | 2021 – | 166MB | Windows
+  point The migration tool to use when official support is required
+  tags Official, supported | Web API | **Active**
+  ...
+```
+
 Fields are `keyword value`; a line you break is a break the layout keeps. Inline: `**words**` in
 the accent color (the words the audience should catch; one or two per slide), `` `code` `` in
 monospace. Indent with two spaces. Comments are `// …` lines.

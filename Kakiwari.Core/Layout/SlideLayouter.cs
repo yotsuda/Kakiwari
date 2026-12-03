@@ -1021,7 +1021,8 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
             var heading = Typeset(point, Sub with { Bold = true, Leading = 1.3f }, AreaWidth, Wrap.Balance);
             return Draw(heading, AreaLeft, AreaTop, _p.Fg, point.Span) + 28;
         }
-        if (point is null) return Margin;
+        var top = Kicker(Margin);
+        if (point is null) return Tags(top, top);
         var blocks = Typeset(point, Head, ContentWidth, Wrap.Balance);
         var lines = blocks.Sum(b => b.Lines.Count);
         if (lines > 2)
@@ -1029,7 +1030,90 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
             _out.Diagnostics.Add(Diagnostic.Warning("KW311", $"The headline runs to {lines} lines.", point.Span,
                 "A point is one sentence that fits two lines: cut words, or move the detail into the slide."));
         }
-        return Draw(blocks, Margin, Margin, _p.Fg, point.Span) + 56;
+        var bottom = Draw(blocks, Margin, top, _p.Fg, point.Span);
+        return Tags(bottom + 24, bottom + 56);
+    }
+
+    /// <summary>The parts of a <c>kicker</c> or <c>tags</c> line: split at <c>|</c>, each keeping its inline styles.</summary>
+    private static List<Para> Parts(TextValue value)
+    {
+        var parts = new List<Para>();
+        var current = new List<Inline>();
+        void Close()
+        {
+            // Trim the spaces around a bar off the part's ends.
+            var inlines = current.Where(i => i.Text.Length > 0).ToList();
+            if (inlines.Count > 0) inlines[0] = inlines[0] with { Text = inlines[0].Text.TrimStart() };
+            if (inlines.Count > 0) inlines[^1] = inlines[^1] with { Text = inlines[^1].Text.TrimEnd() };
+            inlines.RemoveAll(i => i.Text.Length == 0);
+            if (inlines.Count > 0) parts.Add(new Para(inlines, value.Span));
+            current = [];
+        }
+        foreach (var inline in value.Lines.SelectMany(l => l.Inlines))
+        {
+            var pieces = inline.Text.Split('|', '｜');
+            for (var i = 0; i < pieces.Length; i++)
+            {
+                if (i > 0) Close();
+                current.Add(inline with { Text = pieces[i] });
+            }
+        }
+        Close();
+        return parts;
+    }
+
+    /// <summary>
+    /// <c>kicker</c>: a small line over the headline, its parts set apart by thin rules (an item's place in a
+    /// series, its dates, its size...). Returns where the headline starts.
+    /// </summary>
+    private float Kicker(float y)
+    {
+        if (_slide.Field("kicker") is not { } kicker) return y;
+        var style = Small with { Bold = true };
+        var parts = Parts(kicker).Select(p => TextLayout.Typeset(p, style, float.MaxValue, Wrap.None, fonts)).ToList();
+        const float gap = 22;
+        var width = parts.Sum(p => p.Width) + Math.Max(0, parts.Count - 1) * 2 * gap;
+        if (width > ContentWidth)
+            _out.Diagnostics.Add(Diagnostic.Warning("KW302", $"The kicker is {width - ContentWidth:0} px wider than the slide.", kicker.Span,
+                "A kicker is one short line: drop a part, or move it into the slide or `note`."));
+        var x = Margin;
+        for (var i = 0; i < parts.Count; i++)
+        {
+            if (i > 0)
+            {
+                _out.Elements.Add(new LineElement(x + gap, y + style.LineHeight * 0.2f, x + gap, y + style.LineHeight * 0.8f, _p.Muted.Mix(_p.Bg, 0.4f), 2));
+                x += 2 * gap;
+            }
+            Draw(parts[i], x, y, _p.Accent, kicker.Span);
+            x += parts[i].Width;
+        }
+        return y + style.LineHeight + 16;
+    }
+
+    /// <summary>
+    /// <c>tags</c>: labels under the headline, each in a rounded box; a part written <c>**…**</c> is filled with
+    /// the accent (the one that matters), the rest are quiet. They wrap to a second row if they must.
+    /// Returns where the body starts (<paramref name="without"/> when there are no tags).
+    /// </summary>
+    private float Tags(float y, float without)
+    {
+        if (_slide.Field("tags") is not { } tags) return without;
+        var style = Small with { Bold = true, Leading = 1.3f };
+        const float padX = 18, padY = 6, gap = 12;
+        var h = style.LineHeight + 2 * padY;
+        var x = Margin;
+        foreach (var part in Parts(tags))
+        {
+            var strong = part.Inlines.All(i => i.Style.HasFlag(InlineStyle.Strong));
+            var plain = new Para(part.Inlines.Select(i => i with { Style = i.Style & ~InlineStyle.Strong }).ToList(), part.Span);
+            var block = TextLayout.Typeset(plain, style, ContentWidth - 2 * padX, Wrap.None, fonts);
+            var w = block.Width + 2 * padX;
+            if (x > Margin && x + w > Margin + ContentWidth) { x = Margin; y += h + gap; }
+            _out.Elements.Add(new RectElement(x, y, w, h, strong ? _p.Accent : _p.Surface, h / 2));
+            Draw(block, x + padX, y + padY, strong ? _p.OnAccent : _p.Fg, tags.Span);
+            x += w + gap;
+        }
+        return y + h + 40;
     }
 
     // Where the footer band leaves room for the source line, once the logo and the footer text are placed.
