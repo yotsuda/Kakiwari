@@ -77,7 +77,7 @@ public sealed class Compilation
             }
 
             // A skipped slide is not a page of the talk: it has no number, and the pages after it go on without it.
-            var page = new SlideLayout { Index = slide.Index, Background = body.Background, Skipped = slide.Skipped };
+            var page = new SlideLayout { Index = slide.Index, Background = body.Background, Skipped = slide.Skipped, Build = body.Build };
             IReadOnlyList<Element> number = slide.Skipped ? [] : layouter.PageNumber(slide, ++pageNumber);
             page.Elements.AddRange(body.Elements);
             page.Elements.AddRange(number);
@@ -118,7 +118,7 @@ public sealed class Compilation
     private static SlideLayout Rebase(SlideLayout layout, Slide slide, bool toZero = false)
     {
         var delta = toZero ? -slide.Node.Position : slide.Node.Position;
-        var moved = new SlideLayout { Index = slide.Index, Background = layout.Background };
+        var moved = new SlideLayout { Index = slide.Index, Background = layout.Background, Build = layout.Build };
         moved.Elements.AddRange(layout.Elements);
         moved.Steps.AddRange(layout.Steps);
         moved.Parts.AddRange(layout.Parts);

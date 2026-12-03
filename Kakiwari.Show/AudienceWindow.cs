@@ -28,6 +28,6 @@ public sealed class AudienceWindow : Window
     public void Render()
     {
         var c = _talk.Compilation;
-        _view.Show(c.Slides.Count > 0 ? c.Slides[_talk.Index] : null, c.Fonts, _talk.Blank, _talk.Step);
+        _view.Show(c.Slides.Count > 0 ? c.Slides[_talk.Index] : null, c.Fonts, _talk.Blank, _talk.Step, c.Deck.Theme.Motion);
     }
 }

@@ -1,10 +1,11 @@
-// 動き: @build で部分を順に見せ、@build(focus) で注目を移す。配置は動かない（最後の状態で 1 回だけ組む）。
-// PowerPoint にはクリックで表示するアニメーションとして書き出す。@skip のスライドは発表しない（PowerPoint では非表示スライド）。
+// 動き: @build で部分を順に見せ、@build(focus) で注目を移す。最後の配置は変わらない（最後の状態で 1 回だけ組み、動くのはクリックの直後だけ）。
+// 部分の出方は型が決め（棒は軸から伸びる）、性格は motion（calm / lively / none）が決める。PowerPoint にはクリックで表示するアニメーションとして書き出す。@skip のスライドは発表しない（PowerPoint では非表示スライド）。
 deck 部分を順に見せる
   audience Kakiwari で発表する人
   goal @build と @build(focus) を使い分けられる
   time 5m
   look paper
+  motion calm
 
 slide list/cards @build
   point 3 つのうち、効いたのは測ること

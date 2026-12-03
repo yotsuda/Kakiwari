@@ -394,6 +394,7 @@ public sealed class Server(JsonRpc rpc)
                 items = words[0] switch
                 {
                     "look" or "base" => Spec.Looks.Select(l => (l, "A look.")),
+                    "motion" => Motion.All.Select(m => (m.Name, m.Doc)),
                     "section-label" => new[] { ("on", "Show the section above each headline."), ("off", "Do not.") },
                     "fit" => Spec.Fits.Select(f => (f, f == "cover" ? "Fill the space; crop what overflows." : "Show all of the picture.")),
                     "focus" => Spec.Focuses.Select(f => (f, "What to keep when the picture is cropped.")),

@@ -16,7 +16,9 @@ public static class SvgRenderer
     /// not have the faces (the HTML export). The words are kept in the SVG's title for screen readers and search.
     /// </param>
     /// <param name="step">A step of a built slide (<see cref="SlideLayout.Steps"/>): its elements are drawn instead of the last picture.</param>
-    public static string Render(SlideLayout slide, FontSet fonts, bool outlineText = false, int? step = null)
+    /// <param name="wrap">Elements to put each in a group with these attributes (the HTML marks what comes in on a click, to move it).</param>
+    public static string Render(SlideLayout slide, FontSet fonts, bool outlineText = false, int? step = null,
+        IReadOnlyDictionary<Element, string>? wrap = null)
     {
         var sb = new StringBuilder();
         sb.Append(CultureInfo.InvariantCulture,
@@ -31,6 +33,19 @@ public static class SvgRenderer
         var gradients = 0;
         var elements = step is { } k && k < slide.Steps.Count ? slide.Steps[k] : slide.Elements;
         foreach (var e in elements)
+        {
+            var group = wrap is not null && wrap.TryGetValue(e, out var attributes) ? attributes : null;
+            if (group is not null) sb.Append("<g ").Append(group).Append('>');
+            Draw(sb, e, slide, fonts, outlineText, ref gradients);
+            if (group is not null) sb.Append("</g>");
+        }
+
+        sb.Append("</svg>");
+        return sb.ToString();
+    }
+
+    private static void Draw(StringBuilder sb, Element e, SlideLayout slide, FontSet fonts, bool outlineText, ref int gradients)
+    {
         {
             switch (e)
             {
@@ -100,9 +115,6 @@ public static class SvgRenderer
                     break;
             }
         }
-
-        sb.Append("</svg>");
-        return sb.ToString();
     }
 
     private static string Points(IEnumerable<(float X, float Y)> points) => string.Join(" ", points.Select(p => $"{F(p.X)},{F(p.Y)}"));

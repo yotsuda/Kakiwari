@@ -131,6 +131,7 @@ public static class Spec
         new("accent", "The accent color as `#RRGGBB`, over the look's own. Checked for contrast (KW205)."),
         new("lang", "The language of the text, as `ja` or `en`. Decides how lines break."),
         new("template", "A theme file (`.kwt`), relative to the deck: colors, faces and the frame every page shares. Applied over `look`."),
+        new("motion", "How built slides move, the same on every page: `calm` (short and quiet, the default), `lively` (parts follow one another and settle with a small bounce) or `none`. Over the template's."),
     ];
 
     public static readonly IReadOnlyList<FieldSpec> ThemeFields =
@@ -142,6 +143,7 @@ public static class Spec
         new("logo-inverse", "The logo for slides on the accent color (a light version). Without it those slides show no logo."),
         new("footer", "A line on every page, at the bottom right before the page number."),
         new("section-label", "`on` shows the section's number and title above each headline."),
+        new("motion", "How built slides move: `calm`, `lively` or `none`. The deck's own `motion` wins."),
     ];
 
     public static readonly IReadOnlyList<string> FontRoles = ["head", "body", "mono"];

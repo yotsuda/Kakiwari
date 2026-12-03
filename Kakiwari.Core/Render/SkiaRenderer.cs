@@ -15,7 +15,51 @@ public static class SkiaRenderer
         canvas.DrawRect(0, 0, SlideLayout.Width, SlideLayout.Height, paint);
 
         var elements = step is { } n && n < slide.Steps.Count ? slide.Steps[n] : slide.Elements;
-        foreach (var e in elements)
+        foreach (var e in elements) PaintElement(canvas, e, fonts, paint);
+    }
+
+    /// <summary>
+    /// The picture <paramref name="ms"/> milliseconds after the click to <paramref name="step"/> of a built
+    /// slide, its parts part-way in as <paramref name="motion"/> moves them (see <see cref="Transition"/>).
+    /// Answers whether anything is still moving.
+    /// </summary>
+    public static bool PaintMoving(SKCanvas canvas, SlideLayout slide, FontSet fonts, int step, double ms, Motion motion)
+    {
+        using var paint = new SKPaint { IsAntialias = true };
+        paint.Color = Color(slide.Background);
+        canvas.DrawRect(0, 0, SlideLayout.Width, SlideLayout.Height, paint);
+        foreach (var (e, pose) in Transition.Frame(slide, step, ms, motion))
+        {
+            if (pose == Pose.Still) { PaintElement(canvas, e, fonts, paint); continue; }
+            if (pose.Alpha <= 0) continue;
+            canvas.Save();
+            if (pose.Clip is var (cx, cy, cw, ch)) canvas.ClipRect(SKRect.Create(cx, cy, cw, ch));
+            if (pose.Wedge is var (wx, wy, from, degrees))
+            {
+                using var wedge = new SKPath();
+                const float reach = 4000;   // past every corner of the slide
+                wedge.MoveTo(wx, wy);
+                // Skia counts from three o'clock; the pose from twelve.
+                wedge.ArcTo(SKRect.Create(wx - reach, wy - reach, 2 * reach, 2 * reach), from - 90, degrees, false);
+                wedge.Close();
+                canvas.ClipPath(wedge, antialias: true);
+            }
+            canvas.Translate(0, pose.Dy);
+            if (pose.Alpha < 1)
+            {
+                using var layer = new SKPaint { Color = SKColors.White.WithAlpha((byte)Math.Round(pose.Alpha * 255)) };
+                canvas.SaveLayer(layer);
+                PaintElement(canvas, e, fonts, paint);
+                canvas.Restore();
+            }
+            else PaintElement(canvas, e, fonts, paint);
+            canvas.Restore();
+        }
+        return ms < Transition.Length(slide, step, motion);
+    }
+
+    private static void PaintElement(SKCanvas canvas, Element e, FontSet fonts, SKPaint paint)
+    {
         {
             switch (e)
             {

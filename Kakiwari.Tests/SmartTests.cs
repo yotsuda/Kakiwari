@@ -160,6 +160,67 @@ public class SmartTests
     }
 
     [Fact]
+    public void The_motion_theme_is_chosen_once_for_the_deck()
+    {
+        Assert.Same(Motion.Calm, Compile("slide text/statement\n  point p\n").Deck.Theme.Motion);   // the default
+        Assert.Same(Motion.Lively, Compile("deck d\n  motion lively\n\nslide text/statement\n  point p\n").Deck.Theme.Motion);
+        Assert.Same(Motion.None, Compile("theme\n  motion none\n\nslide text/statement\n  point p\n").Deck.Theme.Motion);
+        // The deck's own wins over a theme block.
+        Assert.Same(Motion.Lively, Compile("deck d\n  motion lively\n\ntheme\n  motion none\n\nslide text/statement\n  point p\n").Deck.Theme.Motion);
+        var wrong = Compile("deck d\n  motion livly\n\nslide text/statement\n  point p\n").Diagnostics.Single(d => d.Code == "KW206");
+        Assert.Contains("lively", wrong.Hint);
+    }
+
+    [Theory]
+    [InlineData("chart/column\n  point p\n  - a 1\n  - b 2 @key\n", Entrance.WipeUp)]
+    [InlineData("chart/bar\n  point p\n  - a 1\n  - b 2 @key\n", Entrance.WipeRight)]
+    [InlineData("chart/pie\n  point p\n  - a 1\n  - b 2 @key\n", Entrance.Sweep)]
+    [InlineData("list/cards\n  point p\n  - a\n  - b @key\n", Entrance.Rise)]
+    [InlineData("process/steps\n  point p\n  - a\n  - b @key\n", Entrance.WipeRight)]
+    public void Each_kind_brings_its_parts_in_its_own_way(string slide, Entrance entrance)
+    {
+        var layout = Compile("slide " + slide.Insert(slide.IndexOf('\n'), " @build")).Slides[0];
+        Assert.Equal(BuildMode.Reveal, layout.Build);
+        Assert.All(layout.Parts, p => Assert.Equal(entrance, p.Entrance));
+        Assert.Equal([false, true], layout.Parts.Select(p => p.Key));
+        if (entrance == Entrance.Sweep)   // a slice turns round the pie's center, inside both slices' boxes
+            Assert.All(layout.Parts, p => Assert.InRange(p.Cx, p.X - 1, p.X + p.W + 1));
+    }
+
+    [Fact]
+    public void A_part_comes_in_over_time_and_lands_where_it_was_laid_out()
+    {
+        var layout = Compile("slide chart/column @build\n  point p\n  - a 1\n  - b 2 @key\n").Slides[0];
+        var arrivals = Transition.Entering(layout, 2, Motion.Calm);
+        Assert.NotEmpty(arrivals);
+        Assert.All(arrivals, a => Assert.Equal(675, a.Duration));                  // the key, 1.5 × 450 ms
+        Assert.Equal(675, Transition.Length(layout, 2, Motion.Calm));
+        // At the click a column is not yet uncovered; half way it is partly; at the end it stands as laid out.
+        var start = Transition.Frame(layout, 2, 0, Motion.Calm).Where(f => arrivals.Any(a => ReferenceEquals(a.Element, f.Element))).ToList();
+        Assert.All(start, f => Assert.Equal(0, f.Pose.Clip!.Value.H, 0.01));
+        var middle = Transition.Frame(layout, 2, 300, Motion.Calm).First(f => ReferenceEquals(f.Element, arrivals[0].Element)).Pose;
+        Assert.InRange(middle.Clip!.Value.H, 1, arrivals[0].Part.H + 12);
+        Assert.All(Transition.Frame(layout, 2, 700, Motion.Calm), f => Assert.Equal(Pose.Still, f.Pose));
+        Assert.Equal(layout.Steps[2], Transition.Frame(layout, 2, 700, Motion.Calm).Select(f => f.Element));
+        // Without movement nothing takes time.
+        Assert.Equal(0, Transition.Length(layout, 2, Motion.None));
+        // Lively: parts of one click follow one another.
+        var together = Compile("slide list/cards @build\n  point p\n  - a @step(1)\n  - b @step(1)\n").Slides[0];
+        Assert.Equal([0, 110], Transition.Entering(together, 1, Motion.Lively).Select(a => a.Delay).Distinct());
+    }
+
+    [Fact]
+    public void A_focus_step_fades_in_over_the_step_before()
+    {
+        var layout = Compile("slide process/steps @build(focus)\n  point p\n  - a\n  - b\n").Slides[0];
+        Assert.Equal(BuildMode.Focus, layout.Build);
+        Assert.Equal(300, Transition.Length(layout, 1, Motion.Calm));
+        var frame = Transition.Frame(layout, 1, 150, Motion.Calm).ToList();
+        Assert.Equal(layout.Steps[0].Count + layout.Steps[1].Count, frame.Count);
+        Assert.All(frame.Skip(layout.Steps[0].Count), f => Assert.InRange(f.Pose.Alpha, 0.01f, 0.99f));
+    }
+
+    [Fact]
     public void A_focus_build_moves_the_accent_and_nothing_else()
     {
         var c = Compile("slide list/cards @build(focus)\n  point p\n  - A\n  - B\n  - C\n");

@@ -127,8 +127,12 @@ decides how it is drawn:
 - `@build` on the `slide` line: when presenting, the headline comes first and then the parts one by
   one (each item, table row or panel). `@build(focus)` shows everything at once and moves the accent
   from part to part. `@step(n)` on a part sets its step (same number: together; `@step(0)`: from the
-  start). Nothing moves between steps; the slide is laid out once, and a PDF shows its last step.
-  In PowerPoint the steps become "on click" animations.
+  start). The slide is laid out once, at its last step, and a PDF shows that.
+  How a part comes in is the kind's: columns grow from their axis, bars, rows and steps appear in
+  reading order, slices open round the pie, cards rise into place; the part marked `@key` comes in
+  more slowly, so the point lands. How it all feels is the deck's motion theme, `motion` in the brief:
+  `calm` (the default), `lively` (parts follow one another and settle with a small bounce) or `none`.
+  Choose it once; every page then moves alike. In PowerPoint the steps become "on click" animations.
   Build only where the order of telling matters: a conclusion held back, a sequence walked through.
 - `@skip` on the `slide` line: a spare slide, kept in the file but not presented (left out of HTML and
   PDF, a hidden slide in PowerPoint, faint in the sheet). Pages are numbered without it. Use it for

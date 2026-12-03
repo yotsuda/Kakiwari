@@ -1,4 +1,5 @@
 using System.Globalization;
+using Kakiwari.Layout;
 using Kakiwari.Syntax;
 
 namespace Kakiwari.Language;
@@ -14,6 +15,14 @@ public sealed class Binder
     private (string Name, TextSpan Span)? _look;
     private (string Path, TextSpan Span)? _template;
     private (Rgb Color, TextSpan Span)? _accent;
+    private Motion? _motion;
+
+    private static Diagnostic NoMotion(string name, TextSpan span)
+    {
+        var suggestion = Spec.Suggest(name, Motion.All.Select(m => m.Name));
+        return Diagnostic.Error("KW206", $"There is no motion `{name}`.", span,
+            (suggestion is not null ? $"Did you mean `{suggestion}`? " : "") + "Motions: " + string.Join(", ", Motion.All.Select(m => $"`{m.Name}` ({m.Doc})")));
+    }
     private readonly List<SyntaxNode> _themes = [];
 
     private Binder(string? baseDirectory) => _baseDirectory = baseDirectory;
@@ -121,6 +130,8 @@ public sealed class Binder
         foreach (var node in _themes)
             theme = ApplyTheme(node, _baseDirectory, theme, _diagnostics.Add, null, ref colorsSpan);
 
+        if (_motion is { } chosen) theme = theme with { Motion = chosen };
+
         if (_accent is var (accent, accentSpan))
         {
             // What reads on the accent: the theme's own, or its text color if that reads better.
@@ -212,6 +223,11 @@ public sealed class Binder
                     if (plain is "on" or "off") theme = theme with { SectionLabel = plain == "on" };
                     else report(Diagnostic.Error("KW206", "`section-label` is `on` or `off`.", valueSpan));
                     break;
+
+                case "motion":
+                    if (Motion.Get(plain) is { } motion) theme = theme with { Motion = motion };
+                    else report(NoMotion(plain, valueSpan));
+                    break;
             }
         }
         return theme;
@@ -258,6 +274,10 @@ public sealed class Binder
                     break;
                 case "template":
                     _template = (plain, text.Span);
+                    break;
+                case "motion":
+                    if (Motion.Get(plain) is { } motion) _motion = motion;
+                    else _diagnostics.Add(NoMotion(plain, text.Span));
                     break;
                 case "time":
                     var digits = plain.TrimEnd('m', 'M', ' ');

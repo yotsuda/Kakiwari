@@ -67,6 +67,9 @@ public sealed record Theme(string Name, Rgb Bg, Rgb Bg2, Rgb Fg, Rgb Muted, Rgb 
     public string? Footer { get; init; }
     public bool SectionLabel { get; init; }
 
+    /// <summary>How every built slide moves: a motion theme, chosen once for the deck.</summary>
+    public Kakiwari.Layout.Motion Motion { get; init; } = Kakiwari.Layout.Motion.Calm;
+
     /// <summary>The colors by their names in a <c>colors</c> block.</summary>
     public static readonly IReadOnlyList<string> ColorNames = ["bg", "bg2", "fg", "muted", "accent", "on-accent", "line"];
 

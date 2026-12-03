@@ -98,6 +98,28 @@ public class PptxTests
     }
 
     [Fact]
+    public void The_motion_theme_chooses_the_powerpoint_effects()
+    {
+        static string Reveal(string motion)
+        {
+            var stream = new MemoryStream();
+            PptxWriter.Write(Compilation.Create($"deck d\n  motion {motion}\n\nslide chart/column @build\n  point p\n  - a 1\n  - b 2 @key\n\nslide list/cards @build\n  point q\n  - A\n  - B\n"), stream);
+            stream.Position = 0;
+            using var document = PresentationDocument.Open(stream, false);
+            var errors = new OpenXmlValidator(DocumentFormat.OpenXml.FileFormatVersions.Office2019).Validate(document).Select(e => e.Description).ToList();
+            Assert.True(errors.Count == 0, string.Join("\n", errors.Take(5)));
+            return string.Concat(document.PresentationPart!.SlideParts.Select(p => p.Slide!.OuterXml));
+        }
+        var calm = Reveal("calm");
+        Assert.Contains("filter=\"wipe(up)\"", calm);        // the columns grow from their axis
+        Assert.Contains("dur=\"675\"", calm);                // the key takes longer
+        Assert.Contains("#ppt_y+0.0222", calm);              // the cards float in
+        var none = Reveal("none");
+        Assert.DoesNotContain("animEffect", none);           // everything appears at once
+        Assert.Contains("presetID=\"1\"", none);
+    }
+
+    [Fact]
     public void Pictures_keep_their_crop()
     {
         using var stream = Export(Path.Combine("images", "images.kwr"), out _);

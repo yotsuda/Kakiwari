@@ -100,8 +100,14 @@ public sealed class SlideLayout
     /// </summary>
     public List<IReadOnlyList<Element>> Steps { get; } = [];
 
-    /// <summary>The parts of a built slide with the step each comes in at (or takes the focus at), and the box they cover: what the preview numbers.</summary>
-    public List<(int Step, float X, float Y, float W, float H)> Parts { get; } = [];
+    /// <summary>
+    /// The parts of a built slide: the click each comes at (or takes the focus at), the box it covers, how
+    /// it comes in. The preview numbers them; the viewer, the HTML and PowerPoint move them.
+    /// </summary>
+    public List<BuildPart> Parts { get; } = [];
+
+    /// <summary>How the steps follow one another: parts come in, or the accent moves.</summary>
+    public BuildMode Build { get; set; }
 
     /// <summary>The slide is marked <c>@skip</c>: left out of the talk, HTML and PDF, faint in the sheet.</summary>
     public bool Skipped { get; init; }

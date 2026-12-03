@@ -64,31 +64,62 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
         var layout = Pass(slide, null);
         if (slide.Marks.FirstOrDefault(m => m.Name == "build") is { } build)
         {
+            var focus = build.Arg?.Trim() == "focus";
             layout.Parts.AddRange(PartBoxes(slide, layout));  // before a focus pass lays the slide out again
-            layout.Steps.AddRange(build.Arg?.Trim() == "focus" ? FocusSteps(slide, layout) : RevealSteps(slide, layout));
+            layout.Steps.AddRange(focus ? FocusSteps(slide, layout) : RevealSteps(slide, layout));
+            if (layout.Steps.Count > 0) layout.Build = focus ? BuildMode.Focus : BuildMode.Reveal;
         }
         return layout;
     }
 
     /// <summary>
-    /// Each part with the click it comes at (1 for the first click; 0 for a part there from the start)
-    /// and the box around what it drew.
+    /// How a part of this kind comes in: what it means decides the movement. Columns grow from their axis,
+    /// bars and rows and steps appear in reading order, slices open round the pie, a funnel fills downwards,
+    /// a pyramid builds up; anything else rises into place.
     /// </summary>
-    private List<(int Step, float X, float Y, float W, float H)> PartBoxes(Slide slide, SlideLayout layout)
+    private static Entrance EntranceOf(string kind) => kind switch
+    {
+        "column" or "pyramid" => Entrance.WipeUp,
+        "bar" or "line" or "table" or "steps" or "chevron" or "timeline" or "gantt" or "flow" => Entrance.WipeRight,
+        "funnel" => Entrance.WipeDown,
+        "pie" => Entrance.Sweep,
+        "venn" or "radial" or "matrix" or "cycle" or "tree" => Entrance.Fade,
+        _ => Entrance.Rise,
+    };
+
+    /// <summary>
+    /// Each part with the click it comes at (1 for the first click; 0 for a part there from the start),
+    /// the box around what it drew, how it comes in, and its elements.
+    /// </summary>
+    private List<BuildPart> PartBoxes(Slide slide, SlideLayout layout)
     {
         var units = Units(slide);
         var clicks = units.Select(u => u.Step).Append(0).Distinct().Order().ToList();
-        var boxes = new List<(int, float, float, float, float)>();
+        var entrance = EntranceOf(slide.Kind.Name);
+        var parts = new List<BuildPart>();
         foreach (var unit in units)
         {
-            var drawn = _parts.Where(p => unit.Span.Contains(p.Span.Start) || unit.Span == p.Span)
-                .SelectMany(p => layout.Elements.Skip(p.Start).Take(p.End - p.Start))
-                .Select(e => e.Box).Where(b => b.W > 0 || b.H > 0).ToList();
+            var indexes = _parts.Where(p => unit.Span.Contains(p.Span.Start) || unit.Span == p.Span)
+                .SelectMany(p => Enumerable.Range(p.Start, p.End - p.Start)).Distinct().Order().ToList();
+            var drawn = indexes.Select(i => layout.Elements[i].Box).Where(b => b.W > 0 || b.H > 0).ToList();
             if (drawn.Count == 0) continue;
             var (x, y) = (drawn.Min(b => b.X), drawn.Min(b => b.Y));
-            boxes.Add((clicks.IndexOf(unit.Step), x, y, drawn.Max(b => b.X + b.W) - x, drawn.Max(b => b.Y + b.H) - y));
+            // A slice opens round the pie's center (its polygon's first corner), over its own angle: from its
+            // first point on the rim to its last, clockwise from twelve o'clock.
+            var slice = indexes.Select(i => layout.Elements[i]).OfType<PolygonElement>().FirstOrDefault();
+            var center = slice?.Points[0] ?? (x, y);
+            float Angle((float X, float Y) p) => (MathF.Atan2(p.X - center.X, center.Y - p.Y) * 180 / MathF.PI + 360) % 360;
+            var (from, degrees) = (0f, 360f);
+            if (slice is { Points.Count: >= 3 })
+            {
+                from = Angle(slice.Points[1]);
+                degrees = (Angle(slice.Points[^1]) - from + 360) % 360;
+                if (degrees < 0.5f) degrees = 360;   // the only slice: the whole circle
+            }
+            parts.Add(new BuildPart(clicks.IndexOf(unit.Step), x, y, drawn.Max(b => b.X + b.W) - x, drawn.Max(b => b.Y + b.H) - y,
+                entrance, unit.Key, indexes) { Cx = center.X, Cy = center.Y, From = from, Degrees = degrees });
         }
-        return boxes;
+        return parts;
     }
 
     // ---- steps (@build) -------------------------------------------------------------------------
@@ -111,17 +142,18 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
     /// The parts a build steps through, each with its step: a split's panels, a table's written rows, or
     /// the items drawn. A part's step is its <c>@step(n)</c>, or its place in the order written.
     /// </summary>
-    private List<(TextSpan Span, int Step)> Units(Slide slide)
+    private List<(TextSpan Span, int Step, bool Key)> Units(Slide slide)
     {
         static int? StepOf(IEnumerable<Mark> marks) =>
             marks.FirstOrDefault(m => m.Name == "step") is { Arg: { } a } && int.TryParse(a.Trim(), out var n) && n >= 0 ? n : null;
         if (slide.Kind.Name == "split")
-            return slide.Panels.Select((p, i) => (p.Node.Span, StepOf(p.Marks) ?? i + 1)).ToList();
+            return slide.Panels.Select((p, i) => (p.Node.Span, StepOf(p.Marks) ?? i + 1, false)).ToList();
         if (slide.Kind.Name == "table" && slide.Rows.Count > 0)
             return slide.Rows.Select((r, i) => (Row: r, Marks: slide.RowMarks[i], i)).Skip(1).Where(r => r.Row.Count > 0)
-                .Select(r => (TextSpan.FromBounds(r.Row[0].Span.Start, r.Row[^1].Span.End), StepOf(r.Marks) ?? r.i)).ToList();
+                .Select(r => (TextSpan.FromBounds(r.Row[0].Span.Start, r.Row[^1].Span.End), StepOf(r.Marks) ?? r.i,
+                    MarkList.EmphasisOf(r.Marks) == Emphasis.Key)).ToList();
         var items = slide.Kind.MaxItems > 0 ? slide.Items.Take(slide.Kind.MaxItems) : slide.Items;
-        return items.Select((it, i) => (it.Span, StepOf(it.Marks) ?? i + 1)).ToList();
+        return items.Select((it, i) => (it.Span, StepOf(it.Marks) ?? i + 1, it.Emphasis == Emphasis.Key)).ToList();
     }
 
     /// <summary>

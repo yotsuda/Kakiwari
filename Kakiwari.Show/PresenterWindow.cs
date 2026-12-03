@@ -90,7 +90,7 @@ public sealed class PresenterWindow : Window
         var c = _talk.Compilation;
         var count = c.Slides.Count;
         var i = _talk.Index;
-        _current.Show(count > 0 ? c.Slides[i] : null, c.Fonts, _talk.Blank, _talk.Step);
+        _current.Show(count > 0 ? c.Slides[i] : null, c.Fonts, _talk.Blank, _talk.Step, c.Deck.Theme.Motion);
         // What the next press shows: the next step of this slide, or the next slide's first.
         var moreSteps = _talk.Step + 1 < _talk.StepCount;
         if (moreSteps)

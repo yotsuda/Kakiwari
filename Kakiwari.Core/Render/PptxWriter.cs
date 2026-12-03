@@ -55,7 +55,7 @@ public static class PptxWriter
         {
             var slidePart = presentation.AddNewPart<SlidePart>();
             slidePart.AddPart(layout);
-            Feed(slidePart, SlideXml(compilation.Slides[i], fonts, slidePart));
+            Feed(slidePart, SlideXml(compilation.Slides[i], fonts, slidePart, deck.Theme.Motion));
 
             if (deck.Slides[i].Field("note") is { } note)
             {
@@ -256,7 +256,7 @@ public static class PptxWriter
         }
     }
 
-    private static string SlideXml(SlideLayout slide, FontSet fonts, SlidePart part)
+    private static string SlideXml(SlideLayout slide, FontSet fonts, SlidePart part, Motion motion)
     {
         var shapes = new Shapes(fonts, part);
         string drawn, timing = "";
@@ -278,12 +278,51 @@ public static class PptxWriter
             }
             drawn = xml.ToString();
             var plain = elements.Select((e, s) => (e, s)).Where(x => shapes.Xml(x.e, 0).StartsWith("<p:sp>", StringComparison.Ordinal)).Select(x => spid[x.s]).ToHashSet();
-            timing = Timing(clicks.Select(c => c.Select(x => (spid[x.Shape], x.Show)).ToList()).ToList(), plain);
+            var cues = clicks.Select(c =>
+            {
+                var arriving = Transition.Entering(slide, c.Step, motion).ToDictionary(a => a.Element, ReferenceEqualityComparer.Instance);
+                return c.Events.Select(x => new Cue(spid[x.Shape], x.Show, EffectOf(slide, motion, x.Show, arriving.GetValueOrDefault(elements[x.Shape])))).ToList();
+            }).ToList();
+            timing = Timing(cues, plain);
         }
         var tree = EmptyTree.Replace("</p:spTree>", drawn + "</p:spTree>");
         var hidden = slide.Skipped ? " show=\"0\"" : "";  // @skip: a hidden slide, kept but not shown
         return $"<p:sld {Ns}{hidden}><p:cSld><p:bg><p:bgPr>{Solid(slide.Background)}<a:effectLst/></p:bgPr></p:bg>{tree}</p:cSld>"
             + $"<p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr>{timing}</p:sld>";
+    }
+
+    /// <summary>
+    /// A PowerPoint effect: its preset (1 is Appear / Disappear, which needs nothing more), the filter that
+    /// draws it, how long it takes and when it starts after the click, and for a float how far it rises
+    /// (as a fraction of the slide's height).
+    /// </summary>
+    private sealed record Effect(int Preset, int Subtype, string? Filter, int Duration, int Delay, double Rise = 0)
+    {
+        public static readonly Effect Instant = new(1, 0, null, 0, 0);
+    }
+
+    private sealed record Cue(int Spid, bool Show, Effect Effect);
+
+    /// <summary>
+    /// The nearest effect PowerPoint has to how the motion theme moves a shape. A column's wipe from its axis
+    /// looks like growing; a rise is "Float In"; a pie's sweep has no faithful equivalent (PowerPoint's Wheel
+    /// turns round each shape's own center), so a slice fades in. Under <c>@build(focus)</c> the shapes swap
+    /// by fading; under a theme without movement everything appears at once.
+    /// </summary>
+    private static Effect EffectOf(SlideLayout slide, Motion motion, bool show, Transition.Arrival? arrival)
+    {
+        if (motion.Duration == 0) return Effect.Instant;
+        if (slide.Build == BuildMode.Focus) return new Effect(10, 0, "fade", Math.Max(1, motion.Crossfade), 0);
+        if (!show || arrival is null) return Effect.Instant;
+        var (dur, delay) = (arrival.Duration, arrival.Delay);
+        return arrival.Part.Entrance switch
+        {
+            Entrance.WipeUp => new Effect(22, 4, "wipe(up)", dur, delay),
+            Entrance.WipeRight => new Effect(22, 8, "wipe(right)", dur, delay),
+            Entrance.WipeDown => new Effect(22, 1, "wipe(down)", dur, delay),
+            Entrance.Rise => new Effect(42, 0, "fade", dur, delay, motion.Rise / SlideLayout.Height),
+            _ => new Effect(10, 0, "fade", dur, delay),
+        };
     }
 
     /// <summary>
@@ -294,7 +333,7 @@ public static class PptxWriter
     /// so the stacking is the step's own. <c>@build</c> only adds; <c>@build(focus)</c> swaps the parts
     /// whose colors change.
     /// </summary>
-    private static (List<Element> Elements, List<int> Order, List<List<(int Shape, bool Show)>> Clicks) Plan(
+    private static (List<Element> Elements, List<int> Order, List<(int Step, List<(int Shape, bool Show)> Events)> Clicks) Plan(
         IReadOnlyList<IReadOnlyList<Element>> steps, Func<Element, string> key)
     {
         var elements = new List<Element>();
@@ -308,7 +347,7 @@ public static class PptxWriter
             elements.Add(e); keys.Add(xml); visible.Add(true); order.Add(elements.Count - 1);
         }
 
-        var clicks = new List<List<(int, bool)>>();
+        var clicks = new List<(int, List<(int, bool)>)>();
         for (var k = 1; k < steps.Count; k++)
         {
             var used = new HashSet<int>();
@@ -339,40 +378,54 @@ public static class PptxWriter
             for (var s = 0; s < elements.Count; s++)
                 if (visible[s] && !used.Contains(s)) events.Add((s, false));
             foreach (var (s, show) in events) visible[s] = show;
-            if (events.Count > 0) clicks.Add(events);
+            if (events.Count > 0) clicks.Add((k, events));
         }
         return (elements, order, clicks);
     }
 
     /// <summary>
-    /// The clicks as PowerPoint animations: each click one group of "Appear" and "Disappear" effects that
-    /// run together, on the shapes by id. <paramref name="plain"/> are the ids of ordinary shapes
+    /// The clicks as PowerPoint animations: each click one group of effects that start together (or a
+    /// stagger apart), on the shapes by id. <paramref name="plain"/> are the ids of ordinary shapes
     /// (<c>p:sp</c>), which PowerPoint also lists in the build list.
     /// </summary>
-    private static string Timing(List<List<(int Spid, bool Show)>> clicks, HashSet<int> plain)
+    private static string Timing(List<List<Cue>> clicks, HashSet<int> plain)
     {
         var id = 3; // 1 is the root, 2 the main sequence
         var groups = new Dictionary<int, int>();
         var builds = new StringBuilder();
         var sequence = new StringBuilder();
+        string Target(int spid) => $"<p:tgtEl><p:spTgt spid=\"{spid}\"/></p:tgtEl>";
+        string Visibility(int spid, bool show, int delay) =>
+            $"<p:set><p:cBhvr><p:cTn id=\"{id++}\" dur=\"1\" fill=\"hold\"><p:stCondLst><p:cond delay=\"{delay}\"/></p:stCondLst></p:cTn>"
+            + $"{Target(spid)}<p:attrNameLst><p:attrName>style.visibility</p:attrName></p:attrNameLst></p:cBhvr>"
+            + $"<p:to><p:strVal val=\"{(show ? "visible" : "hidden")}\"/></p:to></p:set>";
+        string Filter(int spid, bool show, Effect e) =>
+            $"<p:animEffect transition=\"{(show ? "in" : "out")}\" filter=\"{e.Filter}\"><p:cBhvr><p:cTn id=\"{id++}\" dur=\"{e.Duration}\"/>{Target(spid)}</p:cBhvr></p:animEffect>";
+        string Coordinate(int spid, string name, string from, string to, Effect e) =>
+            $"<p:anim calcmode=\"lin\" valueType=\"num\"><p:cBhvr additive=\"base\"><p:cTn id=\"{id++}\" dur=\"{e.Duration}\" decel=\"100000\" fill=\"hold\"/>"
+            + $"{Target(spid)}<p:attrNameLst><p:attrName>{name}</p:attrName></p:attrNameLst></p:cBhvr>"
+            + $"<p:tavLst><p:tav tm=\"0\"><p:val><p:strVal val=\"{from}\"/></p:val></p:tav><p:tav tm=\"100000\"><p:val><p:strVal val=\"{to}\"/></p:val></p:tav></p:tavLst></p:anim>";
+
         foreach (var click in clicks)
         {
             var (outer, inner) = (id++, id++);
             var effects = new StringBuilder();
             for (var n = 0; n < click.Count; n++)
             {
-                var (spid, show) = click[n];
+                var (spid, show, e) = click[n];
                 var group = groups.GetValueOrDefault(spid);
                 groups[spid] = group + 1;
                 if (plain.Contains(spid)) builds.Append($"<p:bldP spid=\"{spid}\" grpId=\"{group}\" animBg=\"1\"/>");
-                var (effect, set) = (id++, id++);
+                var effect = id++;
+                // An entrance shows the shape, then draws it in; an exit draws it out, then hides it.
+                var behaviors = e.Preset == 1 ? Visibility(spid, show, 0)
+                    : show ? Visibility(spid, true, 0) + Filter(spid, true, e)
+                        + (e.Rise > 0 ? Coordinate(spid, "ppt_x", "#ppt_x", "#ppt_x", e)
+                            + Coordinate(spid, "ppt_y", $"#ppt_y+{e.Rise.ToString("0.####", CultureInfo.InvariantCulture)}", "#ppt_y", e) : "")
+                    : Filter(spid, false, e) + Visibility(spid, false, Math.Max(0, e.Duration - 1));
                 effects.Append(
-                    $"<p:par><p:cTn id=\"{effect}\" presetID=\"1\" presetClass=\"{(show ? "entr" : "exit")}\" presetSubtype=\"0\" fill=\"hold\" grpId=\"{group}\" nodeType=\"{(n == 0 ? "clickEffect" : "withEffect")}\">"
-                    + "<p:stCondLst><p:cond delay=\"0\"/></p:stCondLst><p:childTnLst>"
-                    + $"<p:set><p:cBhvr><p:cTn id=\"{set}\" dur=\"1\" fill=\"hold\"><p:stCondLst><p:cond delay=\"0\"/></p:stCondLst></p:cTn>"
-                    + $"<p:tgtEl><p:spTgt spid=\"{spid}\"/></p:tgtEl><p:attrNameLst><p:attrName>style.visibility</p:attrName></p:attrNameLst></p:cBhvr>"
-                    + $"<p:to><p:strVal val=\"{(show ? "visible" : "hidden")}\"/></p:to></p:set>"
-                    + "</p:childTnLst></p:cTn></p:par>");
+                    $"<p:par><p:cTn id=\"{effect}\" presetID=\"{e.Preset}\" presetClass=\"{(show ? "entr" : "exit")}\" presetSubtype=\"{e.Subtype}\" fill=\"hold\" grpId=\"{group}\" nodeType=\"{(n == 0 ? "clickEffect" : "withEffect")}\">"
+                    + $"<p:stCondLst><p:cond delay=\"{e.Delay}\"/></p:stCondLst><p:childTnLst>{behaviors}</p:childTnLst></p:cTn></p:par>");
             }
             sequence.Append(
                 $"<p:par><p:cTn id=\"{outer}\" fill=\"hold\"><p:stCondLst><p:cond delay=\"indefinite\"/></p:stCondLst><p:childTnLst>"
