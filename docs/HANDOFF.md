@@ -22,7 +22,7 @@
 - 言語サーバー: 診断、補完（テーマ・色・書体・値まで）、ホバー、アウトライン、プレビュー送信
 - VS Code 拡張: 色分け、プレビュー。開発時はサーバーを一時フォルダへ複製して起動する（ビルドがロックされない）
 - MCP サーバー（kakiwari-mcp）: readGuide / readDeck / proposeDeck / renderSlides / exportPptx
-- テスト 88 件（PPTX は Open XML の検証器にかける）
+- テスト 95 件（PPTX は Open XML の検証器にかける）
 - サンプル: `samples/kakiwari.kwr`、`samples/acme/`（テンプレート）、`samples/images/`、`samples/diagrams.kwr`、`samples/charts.kwr`
 
 ## 2. コマンド

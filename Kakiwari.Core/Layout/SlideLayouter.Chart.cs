@@ -122,7 +122,14 @@ public sealed partial class SlideLayouter
         var minRow = Small.LineHeight * series.Count * 0.9f;
         if (row < minRow) Overflow((minRow - row) * categories.Count, _slide.Series[0].Span);
         row = MathF.Min(row, 120);
+        // A few bars do not fill the body: the chart, its unit and its axis stand in the middle of it.
+        var spare = plot.H - row * categories.Count;
         plot.H = row * categories.Count;
+        if (spare > 0)
+        {
+            plot.Y += spare / 2;
+            area.Y += spare / 2;
+        }
 
         float X(double v) => plot.X + (float)((v - low) / (high - low)) * plot.W;
         GridAndUnit(low, high, step, decimals, unit, area, plot, horizontal: false, X);

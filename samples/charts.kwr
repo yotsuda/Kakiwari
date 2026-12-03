@@ -28,6 +28,10 @@ slide chart
     ほかの製品に移った 12
     その他 9
 
+slide statement
+  point グラフ 1 枚に、言いたいことは **1 つ**
+  sub 強調する項目を決めてから、種類を選ぶ
+
 slide chart
   point 既存顧客の伸びが、新規の伸びを上回った
   type line

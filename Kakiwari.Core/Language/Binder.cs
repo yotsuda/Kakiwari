@@ -422,6 +422,35 @@ public sealed class Binder
             _diagnostics.Add(Diagnostic.Info("KW403", $"Section \"{s.Title}\" has no story sentence.", s.Span,
                 "Add `story …`: what this part of the talk establishes, in one sentence."));
         }
+
+        CheckRhythm();
+    }
+
+    /// <summary>
+    /// The deck as a sequence: the same idiom three times running reads as a list of slides, and a very
+    /// long section loses the audience. Neither is wrong on any one slide, which is why no slide checks it.
+    /// </summary>
+    private void CheckRhythm()
+    {
+        var slides = _deck.Slides;
+        for (var i = 2; i < slides.Count; i++)
+        {
+            var kind = slides[i].Kind.Name;
+            if (kind is "divider" or "cover" || slides[i - 1].Kind.Name != kind || slides[i - 2].Kind.Name != kind) continue;
+            if (i >= 3 && slides[i - 3].Kind.Name == kind) continue; // reported once per run
+            _diagnostics.Add(Diagnostic.Warning("KW405", $"Three `{kind}` slides in a row ({i - 1}–{i + 1}).", slides[i].HeaderSpan,
+                "Vary the idiom: make one of them a statement, a chart, a diagram or a picture, or merge two."));
+        }
+
+        foreach (var section in _deck.Sections)
+        {
+            var count = slides.Count(s => s.Section == section && s.Kind.Name != "divider");
+            if (count > 6)
+            {
+                _diagnostics.Add(Diagnostic.Info("KW406", $"Section \"{section.Title}\" has {count} slides.", section.Span,
+                    "Split it in two sections, or cut the slides that make the same point again."));
+            }
+        }
     }
 
     // ---- reading values -------------------------------------------------------------------------

@@ -77,6 +77,24 @@ public class CompilationTests
     }
 
     [Fact]
+    public void Three_slides_of_one_kind_in_a_row_are_reported_once()
+    {
+        var cards = "slide cards\n  point p\n  card a\n  card b\n\n";
+        var c = Compile(string.Concat(Enumerable.Repeat(cards, 4)) + "slide statement\n  point s\n");
+        var d = Assert.Single(c.Diagnostics, d => d.Code == "KW405");
+        Assert.Contains("1–3", d.Message);
+        Assert.DoesNotContain(Compile(cards + cards + "slide statement\n  point s\n\n" + cards).Diagnostics, d => d.Code == "KW405");
+    }
+
+    [Fact]
+    public void A_long_section_is_pointed_out()
+    {
+        var slides = string.Concat(Enumerable.Range(1, 7).Select(i => $"slide statement\n  point p{i}\n\n"));
+        var c = Compile("section Long\n  story s\n\n" + slides);
+        Assert.Contains(c.Diagnostics, d => d.Code == "KW406");
+    }
+
+    [Fact]
     public void Built_in_looks_meet_contrast()
     {
         foreach (var name in Spec.Looks)
