@@ -66,6 +66,22 @@ public class LspTests
     }
 
     [Fact]
+    public async Task Each_slide_line_shows_its_page()
+    {
+        var (rpc, client) = Start();
+        await rpc.InvokeWithParameterObjectAsync<JsonElement>("initialize", new { capabilities = new { } });
+        const string uri = "file:///c:/decks/pages.kwr";
+        await rpc.NotifyWithParameterObjectAsync("textDocument/didOpen", new
+        {
+            textDocument = new { uri, languageId = "kakiwari", version = 1, text = "slide text/statement\n  point a\n\nslide text/statement @skip\n  point b\n\nslide text/statement\n  point c\n" },
+        });
+        Take(client.Diagnostics);
+        var lenses = (await rpc.InvokeWithParameterObjectAsync<JsonElement>("textDocument/codeLens", new { textDocument = new { uri } })).EnumerateArray().ToList();
+        Assert.Equal(["p. 1 / 2", "skip（発表しない）", "p. 2 / 2"], lenses.Select(l => l.GetProperty("command").GetProperty("title").GetString()));
+        Assert.Equal([0, 3, 6], lenses.Select(l => l.GetProperty("range").GetProperty("start").GetProperty("line").GetInt32()));
+    }
+
+    [Fact]
     public async Task Open_edit_and_complete()
     {
         var (rpc, client) = Start();

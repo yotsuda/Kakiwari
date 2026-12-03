@@ -57,6 +57,7 @@ public sealed class Server(JsonRpc rpc)
             completionProvider = new { triggerCharacters = new[] { " " } },
             hoverProvider = true,
             documentSymbolProvider = true,
+            codeLensProvider = new { resolveProvider = false },
         },
         serverInfo = new { name = "kakiwari-lsp", version = "0.1" },
     };
@@ -434,6 +435,35 @@ public sealed class Server(JsonRpc rpc)
     }
 
     /// <summary>The outline is the story: sections, and under each the slides with their points.</summary>
+    /// <summary>
+    /// Above each <c>slide</c> line, its page in the talk: the number printed on it, out of the pages
+    /// presented. A slide marked <c>@skip</c> has no page and says so.
+    /// </summary>
+    [JsonRpcMethod("textDocument/codeLens")]
+    public async Task<object> CodeLens(JsonElement p)
+    {
+        var uri = p.GetProperty("textDocument").GetProperty("uri").GetString()!;
+        await _gate.WaitAsync();   // after the edit being compiled, so the numbers are the new ones
+        try
+        {
+            if (!_documents.TryGetValue(uri, out var doc) || doc.Compilation is not { } c) return Array.Empty<object>();
+            var text = c.Tree.Text;
+            var pages = c.Presented.Count;
+            var page = 0;
+            var lenses = new List<object>();
+            foreach (var slide in c.Deck.Slides)
+            {
+                var title = slide.Skipped ? "skip（発表しない）" : $"p. {++page} / {pages}";
+                lenses.Add(new { range = Range(text, slide.HeaderSpan), command = new { title, command = "" } });
+            }
+            return lenses;
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
     [JsonRpcMethod("textDocument/documentSymbol")]
     public object DocumentSymbol(JsonElement p)
     {
