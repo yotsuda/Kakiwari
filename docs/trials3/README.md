@@ -130,3 +130,12 @@
 - 順に出すアニメーションが PowerPoint や HTML で動くか
 - 各会話の報告にある、書き直しの回数と手間
 - `times.md` のかかった時間と、道具を呼んだ回数
+
+## やり直し: t2 × Kakiwari（パレット・`@color`・`picture/drawing` の後）
+
+1 回目の t2 × Kakiwari は、`old\t2-kakiwari-v1`（作業場所）と `docs/trials3/t2-kakiwari-v1.md` に移しました。
+
+1. `/mcp` で kakiwari を再接続してから、`prompts.md` の「t2 × kakiwari」を新しい会話に貼ります（プロンプトは同じ）。
+2. 済んだら `node blind.mjs` で見比べ用を作り直します（並びはくじで変わります）。t2 だけ、もう一度採点してください。
+3. `node times.mjs` は、1 回目と 2 回目の t2-kakiwari を 2 行に分けて出します（開始時刻で見分けます）。
+
