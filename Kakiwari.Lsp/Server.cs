@@ -112,6 +112,15 @@ public sealed class Server(JsonRpc rpc)
         return SendPreview(doc, doc.Compilation, 0, 0);
     }
 
+    /// <summary>The kinds, in the language's order: all of them, the diagrams that share the outline form, and those a panel can be.</summary>
+    [JsonRpcMethod("kakiwari/kinds")]
+    public object Kinds(JsonElement _) => new
+    {
+        all = Spec.Kinds.Select(k => k.Name).ToArray(),
+        outline = Spec.OutlineKinds.ToArray(),
+        panel = Spec.PanelKinds.ToArray(),
+    };
+
     [JsonRpcMethod("kakiwari/story")]
     public string Story(JsonElement p) =>
         _documents.TryGetValue(p.GetProperty("uri").GetString()!, out var doc) && doc.Compilation is { } c ? Report.Story(c) : "";

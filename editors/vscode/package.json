@@ -70,6 +70,16 @@
         "category": "Kakiwari"
       },
       {
+        "command": "kakiwari.nextKind",
+        "title": "Next Kind (on a slide or panel line)",
+        "category": "Kakiwari"
+      },
+      {
+        "command": "kakiwari.previousKind",
+        "title": "Previous Kind (on a slide or panel line)",
+        "category": "Kakiwari"
+      },
+      {
         "command": "kakiwari.present",
         "title": "Present (from the slide at the cursor)",
         "category": "Kakiwari",
@@ -96,6 +106,18 @@
       ]
     },
     "keybindings": [
+      {
+        "command": "kakiwari.previousKind",
+        "key": "ctrl+shift+up",
+        "mac": "cmd+shift+up",
+        "when": "editorTextFocus && editorLangId == kakiwari && kakiwari.onKind"
+      },
+      {
+        "command": "kakiwari.nextKind",
+        "key": "ctrl+shift+down",
+        "mac": "cmd+shift+down",
+        "when": "editorTextFocus && editorLangId == kakiwari && kakiwari.onKind"
+      },
       {
         "command": "kakiwari.present",
         "key": "f5",

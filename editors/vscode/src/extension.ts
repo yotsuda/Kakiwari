@@ -36,12 +36,16 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
         vscode.commands.registerCommand('kakiwari.exportPptx', () => exportAs('pptx')),
         vscode.commands.registerCommand('kakiwari.exportHtml', () => exportAs('html')),
         vscode.commands.registerCommand('kakiwari.present', present),
+        vscode.commands.registerCommand('kakiwari.nextKind', () => cycleKind(1)),
+        vscode.commands.registerCommand('kakiwari.previousKind', () => cycleKind(-1)),
         vscode.window.onDidChangeTextEditorSelection(e => {
             if (e.textEditor.document.languageId === 'kakiwari') {
                 preview?.follow(e.textEditor.document.uri.toString(), e.selections[0].active.line);
             }
+            updateOnKind(e.textEditor);
         }),
         vscode.window.onDidChangeActiveTextEditor(editor => {
+            updateOnKind(editor);
             if (editor?.document.languageId === 'kakiwari' && preview) {
                 const uri = editor.document.uri.toString();
                 preview.show(uri, latest.get(uri));
@@ -50,6 +54,54 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     );
 
     await client.start();
+    kinds = await client.sendRequest<KindLists>('kakiwari/kinds', {});
+}
+
+/** The kinds as the language server lists them: the order Ctrl+Shift+Up/Down steps through. */
+interface KindLists { all: string[]; outline: string[]; panel: string[] }
+let kinds: KindLists | undefined;
+let onKind = false;
+
+/** The kind word of a `slide` or `panel` line, when the cursor is on it (or just after it). */
+function kindAt(editor: vscode.TextEditor): { keyword: string; kind: string; range: vscode.Range } | undefined {
+    if (editor.document.languageId !== 'kakiwari' || !editor.selection.isEmpty) return undefined;
+    const pos = editor.selection.active;
+    const m = /^(\s*)(slide|panel)( +)(\S+)/.exec(editor.document.lineAt(pos.line).text);
+    if (!m || (m[2] === 'slide') !== (m[1].length === 0)) return undefined;
+    const start = m[1].length + m[2].length + m[3].length;
+    const end = start + m[4].length;
+    if (pos.character < start || pos.character > end) return undefined;
+    return { keyword: m[2], kind: m[4], range: new vscode.Range(pos.line, start, pos.line, end) };
+}
+
+/** Sets `kakiwari.onKind`, which lets Ctrl+Shift+Up/Down change the kind there and keeps their usual meaning elsewhere. */
+function updateOnKind(editor: vscode.TextEditor | undefined): void {
+    const now = !!editor && !!kinds && !!kindAt(editor);
+    if (now !== onKind) {
+        onKind = now;
+        void vscode.commands.executeCommand('setContext', 'kakiwari.onKind', now);
+    }
+}
+
+/**
+ * The next or previous kind, in place. A diagram steps through the diagrams only: they share the outline
+ * form, so every step is the same content drawn another way. Other kinds step through every kind; a
+ * panel through those a panel can be. An ordinary edit, so Ctrl+Z takes it back.
+ */
+async function cycleKind(step: number): Promise<void> {
+    const editor = vscode.window.activeTextEditor;
+    const at = editor && kinds ? kindAt(editor) : undefined;
+    if (!editor || !kinds || !at) return;
+    const base = at.keyword === 'panel' ? kinds.panel : kinds.all;
+    const list = kinds.outline.includes(at.kind) ? kinds.outline.filter(k => base.includes(k)) : base;
+    const i = list.indexOf(at.kind);
+    const next = i < 0 ? list[step > 0 ? 0 : list.length - 1] : list[(i + step + list.length) % list.length];
+    const offset = Math.min(editor.selection.active.character - at.range.start.character, next.length);
+    const ok = await editor.edit(b => b.replace(at.range, next), { undoStopBefore: true, undoStopAfter: true });
+    if (ok) {
+        const p = at.range.start.translate(0, offset);
+        editor.selection = new vscode.Selection(p, p);
+    }
 }
 
 export async function deactivate(): Promise<void> {

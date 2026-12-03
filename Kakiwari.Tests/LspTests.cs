@@ -93,6 +93,12 @@ public class LspTests
             new { textDocument = new { uri = SplitUri }, position = new { line = 4, character = 5 } });
         Assert.Contains("center", vennWords.EnumerateArray().Select(i => i.GetProperty("label").GetString()));
 
+        // The kind lists Ctrl+Shift+Up/Down steps through.
+        var kindLists = await rpc.InvokeWithParameterObjectAsync<JsonElement>("kakiwari/kinds", new { });
+        Assert.Equal(Kakiwari.Language.Spec.Kinds.Count, kindLists.GetProperty("all").GetArrayLength());
+        Assert.Contains("venn", kindLists.GetProperty("outline").EnumerateArray().Select(k => k.GetString()));
+        Assert.DoesNotContain("cover", kindLists.GetProperty("panel").EnumerateArray().Select(k => k.GetString()));
+
         var symbols = await rpc.InvokeWithParameterObjectAsync<JsonElement>("textDocument/documentSymbol",
             new { textDocument = new { uri = Uri } });
         Assert.Equal("2. two, edited", symbols[1].GetProperty("name").GetString());
