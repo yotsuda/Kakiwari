@@ -151,6 +151,22 @@ public class CompilationTests
     }
 
     [Fact]
+    public void Lines_written_together_are_one_paragraph_and_a_blank_line_starts_another()
+    {
+        // The trial: breaking a card's sentence in two left a paragraph's space between the halves.
+        static float Gap(string body)
+        {
+            var c = Compile("slide list/cards\n  point p\n  - 送る\n" + body + "  - 分ける\n    小さく\n");
+            var ys = c.Slides[0].Elements.OfType<Kakiwari.Layout.TextElement>().Where(t => t.Text is "届かなかった小包は" or "もう一度送る").Select(t => t.Baseline).ToList();
+            Assert.Equal(2, ys.Count);
+            return ys[1] - ys[0];
+        }
+        var joined = Gap("    届かなかった小包は\n    もう一度送る\n");
+        var apart = Gap("    届かなかった小包は\n\n    もう一度送る\n");
+        Assert.True(apart > joined + 5, $"joined {joined}, apart {apart}");
+    }
+
+    [Fact]
     public void Cached_diagnostics_move_with_their_slide()
     {
         var bad = "slide text/code\n  point p\n  ```\n  " + new string('x', 140) + "\n  ```\n";

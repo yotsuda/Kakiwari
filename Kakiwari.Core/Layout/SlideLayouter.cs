@@ -1385,7 +1385,7 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
         {
             // Each paragraph is part of the item it comes from (a bullet of plain text, a line of a card).
             using var part = Part(paras[i].Span);
-            if (i > 0) y += blocks[i].Style.Size * 0.35f;
+            if (i > 0 && !paras[i].Joined) y += blocks[i].Style.Size * 0.35f;
             if (paras[i].Code is { } code)
             {
                 y = DrawCode(code, x, y, width, ItemCode, ItemCodePad);
@@ -1415,7 +1415,7 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
     private static float ParasHeight(IReadOnlyList<Para> paras, List<TextBlock> blocks) =>
         paras.Zip(blocks).Sum(pb => pb.First.Code is { } code ? CodeHeight(code, ItemCode, ItemCodePad)
             : pb.First.ImagePath is null ? pb.Second.Height : ItemImageHeight)
-        + Math.Max(0, blocks.Count - 1) * (blocks.Count > 0 ? blocks[0].Style.Size * 0.35f : 0);
+        + paras.Take(blocks.Count).Skip(1).Count(p => !p.Joined) * (blocks.Count > 0 ? blocks[0].Style.Size * 0.35f : 0);
 
     private List<TextBlock> Typeset(TextValue? value, TextStyle style, float width, Wrap wrap)
     {

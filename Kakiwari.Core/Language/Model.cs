@@ -24,6 +24,9 @@ public sealed record Para(IReadOnlyList<Inline> Inlines, TextSpan Span, bool Bul
     public CodeListing? Code { get; init; }
 
     public string Plain => string.Concat(Inlines.Select(i => i.Text));
+
+    /// <summary>A line of text written right under the one before it: the same paragraph, broken there, with no space between.</summary>
+    public bool Joined { get; init; }
 }
 
 /// <summary>A field's value: the line after the keyword, then any lines indented under it.</summary>

@@ -661,28 +661,48 @@ public sealed class Binder
         return new TextValue(lines, span) { Marks = found };
     }
 
+    /// <summary>
+    /// The lines under an item or a field. Lines of text written one under the other are one paragraph,
+    /// broken where they were broken (<see cref="Para.Joined"/>); a blank line between them starts a new one.
+    /// </summary>
     private static List<Para> ReadBody(SyntaxNode line)
     {
         var body = new List<Para>();
+        SyntaxToken? lastText = null;
         foreach (var child in line.ChildNodes())
         {
+            SyntaxToken? text = null;
             if (child.Kind == SyntaxKind.BulletLine) body.Add(BulletPara(child));
             else if (child.Kind == SyntaxKind.CodeBlock)
             {
                 var code = ReadCode(child);
                 body.Add(new Para([], child.Span) { Code = code });
+                lastText = null;
                 continue;
             }
             else if (child.ChildTokens().FirstOrDefault() is { } t)
             {
                 var image = ImageLine.Match(t.Text);
-                body.Add(image.Success
-                    ? new Para([new Inline(image.Groups["alt"].Value, InlineStyle.None)], t.Span) { ImagePath = image.Groups["src"].Value.Trim() }
-                    : TextPara(t));
+                if (image.Success)
+                    body.Add(new Para([new Inline(image.Groups["alt"].Value, InlineStyle.None)], t.Span) { ImagePath = image.Groups["src"].Value.Trim() });
+                else
+                {
+                    body.Add(TextPara(t) with { Joined = lastText is not null && NextLine(lastText, t) });
+                    text = t;
+                }
             }
-            body.AddRange(ReadBody(child));
+            var under = ReadBody(child);
+            body.AddRange(under);
+            lastText = under.Count == 0 ? text : null;
         }
         return body;
+    }
+
+    /// <summary>The second token is on the line right after the first's: no blank line between them.</summary>
+    private static bool NextLine(SyntaxToken a, SyntaxToken b)
+    {
+        var source = a.Parent.Tree.Text;
+        return source.GetLinePosition(b.Span.Start).Line == source.GetLinePosition(a.Span.End).Line + 1;
     }
 
     /// <summary>
