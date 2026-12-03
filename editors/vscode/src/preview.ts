@@ -51,6 +51,7 @@ export class Preview {
         onReorder: (order: number[], uri: string) => void,
         onAlternatives: (slide: number, uri: string) => Promise<Alternative[]>,
         onSetKind: (slide: number, kind: string, uri: string) => void,
+        onExport: (uri: string) => void,
         fontsDir?: string) {
         this.panel = vscode.window.createWebviewPanel('kakiwari.preview', 'Kakiwari', {
             viewColumn: vscode.ViewColumn.Beside,
@@ -69,6 +70,7 @@ export class Preview {
                 void this.panel.webview.postMessage({ type: 'alternatives', slide: m.slide, items });
             }
             if (m.type === 'setKind' && this.uri) onSetKind(m.slide, m.kind, this.uri);
+            if (m.type === 'export' && this.uri) onExport(this.uri);
         }, undefined, context.subscriptions);
     }
 
@@ -128,6 +130,8 @@ function texts(): Record<string, string> {
         overlaysTitle: t('Show the click each part comes at and the @todo notes (they are not drawn on the slides)'),
         galleryHelp: t('The same content laid out as other kinds. Choosing one changes one word of the slide line (Ctrl+Z undoes it).'),
         close: t('Close (Esc)'),
+        export: t('Export…'),
+        exportTitle: t('Export the deck: PowerPoint, HTML or PDF, written beside it'),
         galleryTitle: t('Kinds for slide {0}', '{0}'),
         current: t(' (current)'),
         switchTitle: t('Change the kind'),
@@ -157,6 +161,9 @@ ${faces}
   header button { background: none; color: inherit; border: 1px solid var(--vscode-panel-border); border-radius: 3px;
                   padding: 1px 7px; cursor: pointer; }
   header button.on { background: var(--vscode-button-background); color: var(--vscode-button-foreground); }
+  header button.primary { margin-left: 8px; border-color: transparent; background: var(--vscode-button-background, #0078d4);
+                          color: var(--vscode-button-foreground, #fff); }
+  header button.primary:hover { background: var(--vscode-button-hoverBackground, #026ec1); }
   main { display: grid; gap: 16px; padding: 16px; grid-template-columns: repeat(var(--columns, 1), minmax(0, 1fr)); }
   .slide { position: relative; cursor: pointer; }
   .slide .label { display: flex; gap: 8px; margin-bottom: 4px; opacity: .75; }
@@ -206,6 +213,7 @@ ${faces}
   <span class="stats" id="stats">${say('waiting')}</span>
   <button id="overlays" class="on" title="${say('overlaysTitle')}">${say('overlays')}</button>
   <button data-columns="1" class="on">1</button><button data-columns="2">2</button><button data-columns="3">3</button>
+  <button id="export" class="primary" title="${say('exportTitle')}">${say('export')}</button>
 </header>
 <main id="slides" data-columns="1"></main>
 <div id="gallery"><div class="bar"><b id="galleryTitle"></b><span>${say('galleryHelp')}</span><button id="galleryClose">${say('close')}</button></div><div class="grid" id="galleryGrid"></div></div>
@@ -218,6 +226,8 @@ ${faces}
   const stats = document.getElementById('stats');
   let slides = [];
   let cursorLine = -1;
+
+  document.getElementById('export').addEventListener('click', () => vscode.postMessage({ type: 'export' }));
 
   const overlaysButton = document.getElementById('overlays');
   overlaysButton.addEventListener('click', () => {

@@ -4,6 +4,7 @@
   "command.showStory": "筋書きを見る（1 枚に 1 つの主張）",
   "command.exportPptx": "PowerPoint に書き出す（.pptx）",
   "command.exportHtml": "HTML に書き出す（どのブラウザでも開ける 1 ファイル）",
+  "command.exportPdf": "PDF に書き出す（1 枚 1 ページ）",
   "command.nextKind": "次の型（slide 行・panel 行で）",
   "command.previousKind": "前の型（slide 行・panel 行で）",
   "command.nextCategory": "次の分類の先頭の型（slide 行・panel 行で）",

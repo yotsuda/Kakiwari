@@ -35,6 +35,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
         vscode.commands.registerCommand('kakiwari.showStory', showStory),
         vscode.commands.registerCommand('kakiwari.exportPptx', () => exportAs('pptx')),
         vscode.commands.registerCommand('kakiwari.exportHtml', () => exportAs('html')),
+        vscode.commands.registerCommand('kakiwari.exportPdf', () => exportAs('pdf')),
         vscode.commands.registerCommand('kakiwari.present', present),
         vscode.commands.registerCommand('kakiwari.nextKind', () => stepKind(1, 'kind')),
         vscode.commands.registerCommand('kakiwari.previousKind', () => stepKind(-1, 'kind')),
@@ -123,6 +124,7 @@ function openPreview(context: vscode.ExtensionContext): void {
             (order, target) => reorder(target, order),
             (slide, target) => client!.sendRequest<Alternative[]>('kakiwari/alternatives', { uri: target, slide }),
             (slide, kind, target) => setKind(target, slide, kind),
+            target => chooseExport(target),
             fontsDir);
         preview.onDispose(() => { preview = undefined; });
     }
@@ -174,16 +176,33 @@ async function showStory(): Promise<void> {
     await vscode.window.showTextDocument(document, vscode.ViewColumn.Beside);
 }
 
-/** Writes the deck beside it as PowerPoint or as one HTML file, and offers to open it. */
-async function exportAs(format: 'pptx' | 'html'): Promise<void> {
+type Format = 'pptx' | 'html' | 'pdf';
+
+/** The preview's Export button: which format, then the export of the deck the preview shows. */
+async function chooseExport(uri: string): Promise<void> {
+    const formats: (vscode.QuickPickItem & { format: Format })[] = [
+        { format: 'pptx', label: vscode.l10n.t('PowerPoint (.pptx)'), detail: vscode.l10n.t('Editable shapes and text boxes; builds become click animations.') },
+        { format: 'html', label: vscode.l10n.t('HTML (.html)'), detail: vscode.l10n.t('One file that opens in any browser and presents itself.') },
+        { format: 'pdf', label: vscode.l10n.t('PDF (.pdf)'), detail: vscode.l10n.t('One page per slide, for handing out or printing.') },
+    ];
+    const choice = await vscode.window.showQuickPick(formats, { placeHolder: vscode.l10n.t('Export the deck as') });
+    if (choice) await exportAs(choice.format, uri);
+}
+
+/** Writes the deck beside it as PowerPoint, one HTML file or a PDF, and offers to open it. */
+async function exportAs(format: Format, uri?: string): Promise<void> {
+    // From the preview the deck is named by its URI (the editor may not be the active one); from a command, it is the active editor's.
     const editor = vscode.window.activeTextEditor;
-    if (!editor || editor.document.languageId !== 'kakiwari' || !client) return;
-    if (editor.document.isUntitled) {
+    const document = uri
+        ? vscode.workspace.textDocuments.find(d => d.uri.toString() === uri)
+        : editor?.document.languageId === 'kakiwari' ? editor.document : undefined;
+    if (!document || !client) return;
+    if (document.isUntitled) {
         void vscode.window.showWarningMessage(vscode.l10n.t('Kakiwari: save the deck first; the .{0} is written beside it.', format));
         return;
     }
     const result = await client.sendRequest<{ path?: string; slides?: number; errors?: number; error?: string }>(
-        'kakiwari/export', { uri: editor.document.uri.toString(), format });
+        'kakiwari/export', { uri: document.uri.toString(), format });
     if (result.error || !result.path) {
         void vscode.window.showErrorMessage(result.error ? `Kakiwari: ${result.error}` : vscode.l10n.t('Kakiwari: the export failed.'));
         return;

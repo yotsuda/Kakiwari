@@ -66,6 +66,34 @@ public class LspTests
     }
 
     [Theory]
+    [InlineData("pptx", 2)]   // the skipped slide is kept, hidden
+    [InlineData("html", 1)]
+    [InlineData("pdf", 1)]
+    public async Task The_preview_export_writes_each_format_beside_the_deck(string format, int slides)
+    {
+        var dir = Directory.CreateTempSubdirectory("kakiwari-export-");
+        try
+        {
+            var (rpc, client) = Start();
+            await rpc.InvokeWithParameterObjectAsync<JsonElement>("initialize", new { capabilities = new { } });
+            var uri = new System.Uri(Path.Combine(dir.FullName, "deck.kwr")).AbsoluteUri;
+            await rpc.NotifyWithParameterObjectAsync("textDocument/didOpen", new
+            {
+                textDocument = new { uri, languageId = "kakiwari", version = 1, text = "slide text/statement\n  point a\n\nslide text/statement @skip\n  point b\n" },
+            });
+            Take(client.Diagnostics);
+            var result = await rpc.InvokeWithParameterObjectAsync<JsonElement>("kakiwari/export", new { uri, format });
+            Assert.True(File.Exists(result.GetProperty("path").GetString()));
+            Assert.EndsWith("deck." + format, result.GetProperty("path").GetString());
+            Assert.Equal(slides, result.GetProperty("slides").GetInt32());
+        }
+        finally
+        {
+            dir.Delete(recursive: true);
+        }
+    }
+
+    [Theory]
     [InlineData("en-US", "skipped · not presented")]
     [InlineData("ja", "skip · 発表しない")]
     public async Task Each_slide_line_shows_its_page_in_the_client_language(string locale, string skipped)

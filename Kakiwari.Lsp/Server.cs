@@ -232,7 +232,7 @@ public sealed class Server(JsonRpc rpc)
             : Exporter.DefaultPath(doc.Path, format);
         var (ok, message) = Exporter.Write(c, format, target);
         return ok
-            ? new { path = target, slides = c.Slides.Count, errors = c.Diagnostics.Count(d => d.Severity == Severity.Error) }
+            ? new { path = target, slides = format == "pptx" ? c.Slides.Count : c.Presented.Count, errors = c.Diagnostics.Count(d => d.Severity == Severity.Error) }
             : (object)new { error = message };
     }
 

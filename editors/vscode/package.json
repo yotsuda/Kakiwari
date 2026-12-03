@@ -71,6 +71,11 @@
         "category": "Kakiwari"
       },
       {
+        "command": "kakiwari.exportPdf",
+        "title": "%command.exportPdf%",
+        "category": "Kakiwari"
+      },
+      {
         "command": "kakiwari.nextKind",
         "title": "%command.nextKind%",
         "category": "Kakiwari"

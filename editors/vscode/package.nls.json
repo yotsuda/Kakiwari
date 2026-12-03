@@ -4,6 +4,7 @@
   "command.showStory": "Show the Story (one point per slide)",
   "command.exportPptx": "Export to PowerPoint (.pptx)",
   "command.exportHtml": "Export to HTML (one file for any browser)",
+  "command.exportPdf": "Export to PDF (one page per slide)",
   "command.nextKind": "Next Kind (on a slide or panel line)",
   "command.previousKind": "Previous Kind (on a slide or panel line)",
   "command.nextCategory": "First Kind of the Next Category (on a slide or panel line)",

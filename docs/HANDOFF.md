@@ -19,7 +19,7 @@
 - layout/split: 1 枚を 2〜3 列に分け、各列に好きな型（panel）を置く
 - 型名の上で Ctrl+Shift+↑/↓ で全型を順に（端で止まる）、Ctrl+Shift+PgUp/PgDn で分類の先頭へ。プレビューの「⇄ 型」ギャラリーは分類の見出しつき
 - スライド単位の編集（DeckEditor、MCP の proposeDeck の `slides`）
-- 編集できる PPTX の書き出し（CLI の build、VS Code の「Export to PowerPoint」）
+- 編集できる PPTX の書き出し（CLI の build、VS Code の「Export to PowerPoint」）。VS Code のプレビューの見出しの「Export…」で PowerPoint・HTML・PDF を選んで書き出す
 - テーマ: `theme` ブロック / `.kwt` テンプレート。色、書体、ロゴ（反転版も）、フッター、章名
 - 画像: 切り抜き（fit / focus）、写真の上の文字が読める暗さの自動調整、解像度の検査
 - CLI: `guide`、`story`、`check [--json]`、`build`
@@ -30,7 +30,7 @@
 - 書体の同梱（fonts/、OFL）、コードの色分け、1 ファイルの HTML 書き出し
 - slide 行の CodeLens: 発表でのページ（`p. 3 / 12`、スライドに印刷される番号）。`@skip` は「skipped · not presented」
 - 画面の言葉は英語が元で、表示言語が日本語なら日本語（VS Code 拡張・CodeLens・ビューア。DESIGN 7）
-- テスト 260 件
+- テスト 263 件
 - 印（`@key`, `@muted`, `@todo(…)`, `@build`, `@build(focus)`, `@step(n)`, `@skip`）: 行の終わりに意味を書く（DESIGN 5.3i）。
   動きはビューアと HTML で → で進み、PPTX ではクリックで表示するアニメーションになる。`@skip` は発表しない予備のスライド（PPTX では非表示スライド）。
   プレビューには、段の番号（部分を点線で囲んで何回目のクリックで出るか）と `@todo` のメモを重ねる（見出しの「段・メモ」で消せる。スライドには描かれない）
