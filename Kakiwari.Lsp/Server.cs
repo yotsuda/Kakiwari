@@ -304,7 +304,13 @@ public sealed class Server(JsonRpc rpc)
         // A kind is `category/name`: the item replaces the whole word typed so far, which VS Code would cut at the slash.
         TextSpan? kindWord = null;
         var parentLine = ParentLine(text, lp.Line);
-        if (indent > 0 && words[0] == "panel" && words.Length == 2 && Header(text, lp.Line) is ("slide", "layout/split", 1))
+        if (words.Length > 1 && words[^1].StartsWith('@'))
+        {
+            // A mark at the end of a line: the item replaces the whole `@word` typed so far.
+            items = Spec.Marks.Select(m => ("@" + m.Name + (m.TakesArg ? "()" : ""), $"**@{m.Name}** — {m.Doc}\n\n`{m.Example}`"));
+            kindWord = new TextSpan(position - words[^1].Length, words[^1].Length);
+        }
+        else if (indent > 0 && words[0] == "panel" && words.Length == 2 && Header(text, lp.Line) is ("slide", "layout/split", 1))
         {
             items = Spec.PanelKinds.Select(n => (n, KindDoc(Spec.Kind(n)!)));
             kindWord = new TextSpan(position - words[1].Length, words[1].Length);

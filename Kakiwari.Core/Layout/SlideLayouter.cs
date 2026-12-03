@@ -162,9 +162,28 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
         DrawParas(paras, blocks, AreaLeft, y, AreaWidth, _p.Fg);
     }
 
-    /// <summary>The items as bullets, each followed by what is under it: how text draws the outline.</summary>
+    /// <summary>The items as bullets, each followed by what is under it: how text draws the outline. A key item is set strong.</summary>
     private IEnumerable<Para> ItemParas() =>
-        Shown(_slide.Items).SelectMany(i => i.Body.Prepend(i.Head with { Bullet = true }));
+        Shown(_slide.Items).SelectMany(i => i.Body.Prepend(i.Emphasis == Emphasis.Key
+            ? i.Head with { Bullet = true, Inlines = i.Head.Inlines.Select(x => x with { Style = x.Style | InlineStyle.Strong }).ToList() }
+            : i.Head with { Bullet = true }));
+
+    /// <summary>Whether any item drawn is marked `@key`: then the accent is for it alone.</summary>
+    private bool AnyKey => Shown(_slide.Items).Any(i => i.Emphasis == Emphasis.Key);
+
+    /// <summary>The quiet tone of what is not the point: what `@muted` draws, and the others beside a key.</summary>
+    private Rgb Quiet => _p.Muted.Mix(_p.Bg, 0.45f);
+
+    /// <summary>The accent of an item's mark (its dot, its bar, its number): the accent, unless another item is key or it is muted.</summary>
+    private Rgb AccentOf(Item item) => item.Emphasis switch
+    {
+        Emphasis.Key => _p.Accent,
+        Emphasis.Muted => Quiet,
+        _ => AnyKey ? Quiet : _p.Accent,
+    };
+
+    /// <summary>The ink of an item's words: muted when it is marked `@muted`.</summary>
+    private Rgb TextOf(Item item, Rgb normal) => item.Emphasis == Emphasis.Muted ? _p.Muted : normal;
 
     /// <summary>The items a kind draws: as many as it holds (the binder reports the rest).</summary>
     private IReadOnlyList<Item> Shown(IReadOnlyList<Item> items) =>
@@ -286,7 +305,7 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
         {
             var (item, value, label, _) = columns[i];
             var x = AreaLeft + i * (colW + gap);
-            var y = Draw(value, x, y0, _p.Accent, item.Head.Span);
+            var y = Draw(value, x, y0, AccentOf(item), item.Head.Span);
             y = DrawParas(item.Body, label, x, y + 12, colW, _p.Muted);
             Region(item.Span, x, y0, colW, y - y0);
         }
@@ -319,10 +338,13 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
         {
             var (item, head, body, _) = laid[i];
             var x = AreaLeft + i * (colW + gap);
-            _out.Elements.Add(new RectElement(x, top, colW, cardH, _p.Surface, 6));
-            _out.Elements.Add(new RectElement(x, top, colW, bar, _p.Accent));
-            var y = Draw(head, x + pad, top + bar + pad, _p.Fg, item.Head.Span);
-            DrawParas(item.Body, body, x + pad, y + 20, inner, _p.Fg);
+            // The key card is filled with the accent; the others keep their accent bar only when none is key.
+            var key = item.Emphasis == Emphasis.Key;
+            _out.Elements.Add(new RectElement(x, top, colW, cardH, key ? _p.Accent : _p.Surface, 6));
+            if (!key) _out.Elements.Add(new RectElement(x, top, colW, bar, AccentOf(item)));
+            var ink = key ? _p.OnAccent : TextOf(item, _p.Fg);
+            var y = Draw(head, x + pad, top + bar + pad, ink, item.Head.Span);
+            DrawParas(item.Body, body, x + pad, y + 20, inner, ink);
             Region(item.Span, x, top, colW, cardH);
         }
         Check(top + cardH, laid.First(c => c.height == laid.Max(d => d.height)).item.Span);
@@ -344,12 +366,12 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
             var cy = top + r;
             if (i < items.Count - 1)
                 _out.Elements.Add(new LineElement(x + 2 * r + 16, cy, x + colW + gap - 16, cy, _p.Line, 4));
-            _out.Elements.Add(new EllipseElement(x + r, cy, r, _p.Accent));
+            _out.Elements.Add(new EllipseElement(x + r, cy, r, AccentOf(items[i])));
             var n = TextLayout.Typeset(Plain((i + 1).ToString(), items[i].Span), numberStyle, 2 * r, Wrap.None, fonts);
             Draw(n, x + r - n.Width / 2, cy - n.Height / 2, _p.OnAccent, null);
 
             var head = TextLayout.Typeset(items[i].Head, heading, colW, Wrap.Balance, fonts);
-            var y = Draw(head, x, top + 2 * r + 32, _p.Fg, items[i].Head.Span);
+            var y = Draw(head, x, top + 2 * r + 32, TextOf(items[i], _p.Fg), items[i].Head.Span);
             var body = items[i].Body.Select(p => TextLayout.Typeset(p, Body, colW - (p.Bullet ? BulletIndent : 0), Wrap.Pretty, fonts)).ToList();
             y = DrawParas(items[i].Body, body, x, y + 16, colW, _p.Muted);
             Region(items[i].Span, x, top, colW, y - top);
@@ -368,7 +390,8 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
 
         for (var i = 0; i < items.Count; i++)
         {
-            var favored = i == items.Count - 1 && items.Count > 1;
+            // The side to favor: the one marked `@key`, else the second.
+            var favored = AnyKey ? items[i].Emphasis == Emphasis.Key : i == items.Count - 1 && items.Count > 1;
             var x = AreaLeft + i * (colW + gap);
             var head = TextLayout.Typeset(items[i].Head, label, colW, Wrap.Balance, fonts);
             var y = Draw(head, x, top, favored ? _p.Accent : _p.Muted, items[i].Head.Span);
@@ -383,9 +406,8 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
     private void Table()
     {
         var top = Headline();
-        var (rows, hasHeader) = TableRows();
+        var (rows, hasHeader, marks) = TableRows();
         if (rows.Count == 0) return;
-        var highlight = _slide.Field("highlight")?.Plain.Trim();
         var columns = rows.Max(r => r.Count);
         const float padX = 24, padY = 16;
         var cell = Body with { Leading = 1.45f };
@@ -430,13 +452,13 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
             var rowH = (blocks.Count == 0 ? cell.LineHeight : blocks.Max(b => b.Height)) + 2 * padY;
             var isHeader = r == 0 && hasHeader;
             if (isHeader) _out.Elements.Add(new RectElement(AreaLeft, y, AreaWidth, rowH, _p.Surface));
-            // The highlighted row (its first cell is the `highlight`) in the accent color, as in a chart.
-            var accent = !isHeader && highlight is { Length: > 0 } && rows[r].Count > 0 && rows[r][0].Plain.Trim() == highlight;
+            // The row marked `@key` in the accent color, as a chart's bar; a muted row quiet.
+            var ink = marks[r] switch { Emphasis.Key => _p.Accent, Emphasis.Muted => _p.Muted, _ => _p.Fg };
 
             var x = AreaLeft;
             for (var c = 0; c < blocks.Count; c++)
             {
-                Draw(blocks[c], x + padX, y + padY, accent ? _p.Accent : _p.Fg, rows[r][c].Span);
+                Draw(blocks[c], x + padX, y + padY, ink, rows[r][c].Span);
                 x += widths[c];
             }
             y += rowH;
@@ -449,11 +471,11 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
     /// What a table shows: its rows as written; without rows, the data (a column per series, the first
     /// row naming them); without data, the items (the label, and its text).
     /// </summary>
-    private (IReadOnlyList<List<Para>> Rows, bool Header) TableRows()
+    private (IReadOnlyList<List<Para>> Rows, bool Header, IReadOnlyList<Emphasis> Marks) TableRows()
     {
-        if (_slide.Rows.Count > 0) return (_slide.Rows, true);
+        if (_slide.Rows.Count > 0) return (_slide.Rows, true, _slide.RowMarks.Select(MarkList.EmphasisOf).ToList());
         var items = Shown(_slide.Items);
-        if (items.Count == 0) return ([], false);
+        if (items.Count == 0) return ([], false, []);
         var series = _slide.Series;
         var written = items.Any(i => i.Children.Count > 0) ? items.Sum(i => i.Children.Count) : items.Count;
         if (series.Count > 0 && series.Sum(s => s.Points.Count) == written)
@@ -466,8 +488,12 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
             var head = new List<Para> { Plain(named ? unit : "", span) };
             head.AddRange(series.Select(s => s.Name.Inlines.Count > 0 ? s.Name : Plain(unit, span)));
             var rows = new List<List<Para>> { head };
+            var marks = new List<Emphasis> { Emphasis.None };
             foreach (var category in categories)
             {
+                var points = series.SelectMany(s => s.Points).Where(p => p.Label == category).ToList();
+                marks.Add(points.Any(p => p.Emphasis == Emphasis.Key) ? Emphasis.Key
+                    : points.All(p => p.Emphasis == Emphasis.Muted) ? Emphasis.Muted : Emphasis.None);
                 var row = new List<Para> { Plain(category, span) };
                 foreach (var s in series)
                 {
@@ -476,9 +502,10 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
                 }
                 rows.Add(row);
             }
-            return (rows, true);
+            return (rows, true, marks);
         }
-        return (items.Select(i => new List<Para> { i.Head, Plain(string.Join(" ", i.Body.Select(p => p.Plain)), i.Span) }).ToList(), false);
+        return (items.Select(i => new List<Para> { i.Head, Plain(string.Join(" ", i.Body.Select(p => p.Plain)), i.Span) }).ToList(), false,
+            items.Select(i => i.Emphasis).ToList());
     }
 
     private void Code()
@@ -659,10 +686,10 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
         {
             var (item, date, title, rest, text, _) = laid[i];
             var x = AreaLeft + i * (colW + gap);
-            Draw(date, x, axisY - dot - 24 - date.Height, _p.Accent, item.Head.Span);
-            _out.Elements.Add(new EllipseElement(x + dot, axisY, dot, _p.Accent));
+            Draw(date, x, axisY - dot - 24 - date.Height, AccentOf(item), item.Head.Span);
+            _out.Elements.Add(new EllipseElement(x + dot, axisY, dot, AccentOf(item)));
             var y = axisY + dot + 28;
-            if (title is not null) y = Draw(title, x, y, _p.Fg, item.Body[0].Span);
+            if (title is not null) y = Draw(title, x, y, TextOf(item, _p.Fg), item.Body[0].Span);
             if (text.Count > 0) y = DrawParas(rest, text, x, y + 8, colW, _p.Muted);
             Region(item.Span, x, y0, colW, y - y0);
             Check(y, item.Span);
@@ -749,13 +776,16 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
             foreach (var x in xs) _out.Elements.Add(new LineElement(x, mid, x, levelY[level + 1], _p.Line, 3));
         }
 
+        // The filled box: the node marked `@key`, or, when none is, the root.
+        static IEnumerable<Item> All(Item n) => n.Children.SelectMany(All).Prepend(n);
+        var treeKey = roots.SelectMany(All).Any(n => n.Emphasis == Emphasis.Key);
         foreach (var (n, (label, text, _, level)) in boxes)
         {
             var x = centers[n] - slot / 2;
             var y = levelY[level];
-            var root = level == 0;
+            var root = treeKey ? n.Emphasis == Emphasis.Key : level == 0;
             _out.Elements.Add(new RectElement(x, y, slot, levelH[level], root ? _p.Accent : _p.Surface, 8));
-            var ly = Draw(label, x + pad, y + pad, root ? _p.OnAccent : _p.Fg, n.Head.Span, centerIn: inner);
+            var ly = Draw(label, x + pad, y + pad, root ? _p.OnAccent : TextOf(n, _p.Fg), n.Head.Span, centerIn: inner);
             var ty = ly + 6;
             for (var i = 0; i < text.Count; i++)
             {
@@ -823,8 +853,8 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
             var (item, label, text, _) = laid[i];
             var (x, y) = (centers[i].X - boxW / 2, centers[i].Y - boxH / 2);
             _out.Elements.Add(new RectElement(x, y, boxW, boxH, _p.Surface, 12));
-            _out.Elements.Add(new RectElement(x, y, 8, boxH, _p.Accent));
-            var ly = Draw(label, x + pad, y + pad, _p.Fg, item.Head.Span, centerIn: inner);
+            _out.Elements.Add(new RectElement(x, y, 8, boxH, AccentOf(item)));
+            var ly = Draw(label, x + pad, y + pad, TextOf(item, _p.Fg), item.Head.Span, centerIn: inner);
             for (var t = 0; t < text.Count; t++)
                 ly = Draw(text[t], x + pad, ly + (t == 0 ? 6 : textStyle.Size * 0.35f), _p.Muted, item.Body[t].Span, centerIn: inner);
             Region(item.Span, x, y, boxW, boxH);
@@ -862,13 +892,14 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
             var item = items[i];
             var x = AreaLeft + (i % 2) * (cellW + gap);
             var cy = y + (i / 2) * (cellH + gap);
-            _out.Elements.Add(new RectElement(x, cy, cellW, cellH, _p.Surface, 8));
+            var key = item.Emphasis == Emphasis.Key;
+            _out.Elements.Add(new RectElement(x, cy, cellW, cellH, key ? _p.Accent : _p.Surface, 8));
             var head = TextLayout.Typeset(item.Head, heading, cellW - 2 * pad, Wrap.Balance, fonts);
             var body = item.Body.Select(p => TextLayout.Typeset(p, Body, cellW - 2 * pad - (p.Bullet ? BulletIndent : 0), Wrap.Pretty, fonts)).ToList();
             var saved = _bottomLimit;
             _bottomLimit = cy + cellH - pad;   // a quadrant overflows at its own edge
-            var ty = Draw(head, x + pad, cy + pad, _p.Fg, item.Head.Span);
-            if (body.Count > 0) DrawParas(item.Body, body, x + pad, ty + 12, cellW - 2 * pad, _p.Muted);
+            var ty = Draw(head, x + pad, cy + pad, key ? _p.OnAccent : TextOf(item, _p.Fg), item.Head.Span);
+            if (body.Count > 0) DrawParas(item.Body, body, x + pad, ty + 12, cellW - 2 * pad, key ? _p.OnAccent : _p.Muted);
             _bottomLimit = saved;
             Region(item.Span, x, cy, cellW, cellH);
         }
@@ -902,7 +933,10 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
             var item = items[i];
             var (a, b) = (y0 + i * (bandH + gap), y0 + i * (bandH + gap) + bandH);
             var (wa, wb) = (WidthAt(a), WidthAt(b));
-            var fill = _p.Accent.Mix(_p.Bg, items.Count == 1 ? 0 : 0.6f * i / (items.Count - 1));
+            // Shades of the accent from the top; with a key, the key level alone in the accent.
+            var fill = item.Emphasis == Emphasis.Muted || (AnyKey && item.Emphasis != Emphasis.Key) ? _p.Muted.Mix(_p.Bg, 0.6f)
+                : AnyKey ? _p.Accent
+                : _p.Accent.Mix(_p.Bg, items.Count == 1 ? 0 : 0.6f * i / (items.Count - 1));
             _out.Elements.Add(new PolygonElement([(center - wa / 2, a), (center + wa / 2, a), (center + wb / 2, b), (center - wb / 2, b)], fill));
 
             var room = MathF.Min(wa, wb) - 32;
@@ -1091,7 +1125,7 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
     }
 
     /// <summary>
-    /// <c>tags</c>: labels under the headline, each in a rounded box; a part written <c>**…**</c> is filled with
+    /// <c>tags</c>: labels under the headline, each in a rounded box; one marked <c>@key</c> is filled with
     /// the accent (the one that matters), the rest are quiet. They wrap to a second row if they must.
     /// Returns where the body starts (<paramref name="without"/> when there are no tags).
     /// </summary>
@@ -1102,15 +1136,16 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
         const float padX = 18, padY = 6, gap = 12;
         var h = style.LineHeight + 2 * padY;
         var x = Margin;
-        foreach (var part in Parts(tags))
+        var raw = string.Join(" ", tags.Lines.Select(l => l.Plain));
+        foreach (var (text, marks) in Binder.TagParts(raw, tags.Span.Start))
         {
-            var strong = part.Inlines.All(i => i.Style.HasFlag(InlineStyle.Strong));
-            var plain = new Para(part.Inlines.Select(i => i with { Style = i.Style & ~InlineStyle.Strong }).ToList(), part.Span);
-            var block = TextLayout.Typeset(plain, style, ContentWidth - 2 * padX, Wrap.None, fonts);
+            var emphasis = MarkList.EmphasisOf(marks);
+            var strong = emphasis == Emphasis.Key;
+            var block = TextLayout.Typeset(Binder.ParsePara(text, tags.Span), style, ContentWidth - 2 * padX, Wrap.None, fonts);
             var w = block.Width + 2 * padX;
             if (x > Margin && x + w > Margin + ContentWidth) { x = Margin; y += h + gap; }
             _out.Elements.Add(new RectElement(x, y, w, h, strong ? _p.Accent : _p.Surface, h / 2));
-            Draw(block, x + padX, y + padY, strong ? _p.OnAccent : _p.Fg, tags.Span);
+            Draw(block, x + padX, y + padY, strong ? _p.OnAccent : emphasis == Emphasis.Muted ? _p.Muted : _p.Fg, tags.Span);
             x += w + gap;
         }
         return y + h + 40;
@@ -1205,7 +1240,8 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
             else if (paras[i].Bullet)
             {
                 var s = blocks[i].Style;
-                _out.Elements.Add(new EllipseElement(x + 7, y + s.LineHeight / 2, 5, _p.Accent));
+                // On an accent fill (a key card) the dot takes the ink of the words.
+                _out.Elements.Add(new EllipseElement(x + 7, y + s.LineHeight / 2, 5, color == _p.OnAccent ? _p.OnAccent : _p.Accent));
                 y = Draw(blocks[i], x + BulletIndent, y, color, paras[i].Span);
             }
             else

@@ -8,18 +8,16 @@ deck グラフの型
 slide chart/column
   point 売上は 3 年で 2 倍になった
   unit 億円
-  highlight 2026
   - 2023 5.8
   - 2024 6.1
   - 2025 8.4
-  - 2026 12.4
+  - 2026 12.4 @key
   source 社内の売上集計（架空）
 
 slide chart/bar
   point 解約の理由は「使い方がわからない」が最も多い
   unit %
-  highlight 使い方がわからない
-  - 使い方がわからない 38
+  - 使い方がわからない 38 @key
   - 価格が高い 24
   - 機能が足りない 17
   - ほかの製品に移った 12
@@ -59,8 +57,7 @@ slide chart/column
 
 slide chart/pie
   point 作業時間の半分近くが、レイアウトの調整に消えている
-  highlight レイアウトの調整
-  - レイアウトの調整 46
+  - レイアウトの調整 46 @key
   - 文章を書く 31
   - レビュー 15
   - その他 8
@@ -69,14 +66,13 @@ slide chart/pie
 slide chart/table
   point 地域別に見ても、すべて昨年を上回った
   unit 億円
-  highlight 東日本
   - 今年
-    - 東日本 4.2
+    - 東日本 4.2 @key
     - 中部 2.8
     - 西日本 3.5
     - 九州 1.6
   - 昨年
-    - 東日本 3.6
+    - 東日本 3.6 @key
     - 中部 2.5
     - 西日本 3.1
     - 九州 1.2

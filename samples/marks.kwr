@@ -1,0 +1,56 @@
+// 印（@）: 行の終わりに意味を書き、描き方は型が決める。@key は言いたい 1 つ、@muted は脇役。
+deck 印で、言いたい 1 つを示す
+  audience Kakiwari で資料を作る人
+  goal @key と @muted を使い分けられる
+  time 5m
+  look paper
+
+slide list/cards
+  kicker 1 / 3 | カード
+  point 3 つのうち、効いたのは測ること
+  tags 試作 | 実測 @key | 2026
+  - 測る @key
+    実際のフォントで幅を測る
+  - 説明する
+    直し方まで書く
+  - 覚えている @muted
+    変えた 1 枚だけ組み直す
+
+slide process/steps
+  point 時間がかかるのは 2 つ目の段
+  - 書く
+    point を先に決める
+  - 測る @key
+    はみ出しを数える
+  - 直す
+    言葉を削る
+
+slide hierarchy/pyramid
+  point 判断を支えるのは、いちばん下のデータ
+  - 判断
+  - 知見
+  - 情報
+  - データ @key
+
+slide relation/matrix
+  point まず「重要で急ぐもの」から
+  x-axis 緊急度
+  y-axis 重要度
+  - 計画する
+  - すぐやる @key
+  - やめる @muted
+  - 任せる
+
+slide chart/pie
+  point 作業時間の半分近くが、レイアウトの調整に消えている
+  - レイアウトの調整 46 @key
+  - 文章を書く 31
+  - レビュー 15
+  - その他 8
+
+slide chart/table
+  point 測ってから報告するのは Kakiwari だけ
+  | 道具 | 書き方 | はみ出し |
+  | Marp | Markdown | 見えるだけ |
+  | Slidev | Markdown＋Vue | 見えるだけ |
+  | Kakiwari | 専用の言語 | 行番号つきで報告 | @key

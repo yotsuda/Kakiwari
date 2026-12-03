@@ -26,9 +26,9 @@ public class ChartTests
     }
 
     [Fact]
-    public void Only_the_highlighted_category_takes_the_accent()
+    public void Only_the_key_category_takes_the_accent()
     {
-        var c = Compile("slide chart/column\n  point p\n  highlight B\n  - A 1\n  - B 3\n  - C 2");
+        var c = Compile("slide chart/column\n  point p\n  - A 1\n  - B 3 @key\n  - C 2");
         var accent = c.Deck.Theme.Accent;
         var bars = c.Slides[0].Elements.OfType<RectElement>().Where(r => r.H > 10 && r.W > 50).ToList();
         Assert.Equal(3, bars.Count);
@@ -56,11 +56,8 @@ public class ChartTests
     }
 
     [Fact]
-    public void Unknown_highlight_and_crowded_labels_are_reported()
+    public void Crowded_labels_are_reported()
     {
-        var c = Compile("slide chart/column\n  point p\n  highlight Z\n  - A 1\n  - B 2");
-        Assert.Contains(c.Diagnostics, d => d.Code == "KW206" && d.Message.Contains("Z"));
-
         var many = string.Join("\n", Enumerable.Range(1, 12).Select(i => $"  - a long category name number {i} {i}"));
         var crowded = Compile($"slide chart/column\n  point p\n{many}");
         Assert.Contains(crowded.Diagnostics, d => d.Code == "KW307");
@@ -97,7 +94,7 @@ public class ChartTests
     [Fact]
     public void A_pie_draws_a_slice_per_point_and_its_share()
     {
-        var c = Compile("slide chart/pie\n  point p\n  highlight A\n  - A 50\n  - B 30\n  - C 20");
+        var c = Compile("slide chart/pie\n  point p\n  - A 50 @key\n  - B 30\n  - C 20");
         Assert.DoesNotContain(c.Diagnostics, d => d.Severity != Severity.Info && d.Code != "KW401");
         var slices = c.Slides[0].Elements.OfType<PolygonElement>().ToList();
         Assert.Equal(3, slices.Count);

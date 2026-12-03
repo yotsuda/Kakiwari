@@ -87,7 +87,7 @@ public class SmartTests
     [Fact]
     public void A_kicker_goes_over_the_headline_and_tags_under_it()
     {
-        var c = Compile("slide list/cards\n  kicker 4 / 8 | 2021年頃〜 | Windows\n  point The point\n  tags **公式** | Web API | 現役\n  - A\n  - B\n");
+        var c = Compile("slide list/cards\n  kicker 4 / 8 | 2021年頃〜 | Windows\n  point The point\n  tags 公式 @key | Web API | 現役\n  - A\n  - B\n");
         Assert.DoesNotContain(c.Diagnostics, d => d.Severity != Severity.Info && d.Code != "KW401");
         var texts = c.Slides[0].Elements.OfType<TextElement>().ToList();
         float Y(string s) => texts.First(t => t.Text == s).Baseline;
@@ -95,8 +95,38 @@ public class SmartTests
         Assert.Equal(Y("4 / 8"), Y("Windows"));                     // one line
         var pills = c.Slides[0].Elements.OfType<RectElement>().Where(r => r.Radius > 10).ToList();
         Assert.Equal(3, pills.Count);
-        Assert.Single(pills, p => p.Fill == c.Deck.Theme.Accent);    // **公式**
+        Assert.Single(pills, p => p.Fill == c.Deck.Theme.Accent);    // 公式 @key
         Assert.Contains(Compile("slide text/statement\n  point p\n  tags a | b\n").Diagnostics, d => d.Code == "KW211");
+    }
+
+    [Fact]
+    public void Marks_are_read_off_the_end_of_a_line_and_checked()
+    {
+        var c = Compile("slide list/cards @todo(finish)\n  point p\n  - A @key\n  - B @muted\n  - mail a@b.com\n  - C @kye\n  | r | 1 | @key\n");
+        var items = c.Deck.Slides[0].Items;
+        Assert.Equal(["A", "B", "mail a@b.com", "C"], items.Select(i => i.Head.Plain));
+        Assert.Equal([Emphasis.Key, Emphasis.Muted, Emphasis.None, Emphasis.None], items.Select(i => i.Emphasis));
+        Assert.Equal("Did you mean `@key`?", Assert.Single(c.Diagnostics, d => d.Code == "KW201").Hint);
+        Assert.Contains(c.Diagnostics, d => d.Code == "KW212" && d.Message == "To do: finish" && d.Severity == Severity.Warning);
+        Assert.Equal(Emphasis.Key, MarkList.EmphasisOf(c.Deck.Slides[0].RowMarks[0]));
+        Assert.Contains(Compile("slide list/cards @key\n  point p\n  - A\n  - B\n").Diagnostics, d => d.Code == "KW203");
+    }
+
+    [Theory]
+    [MemberData(nameof(Gallery))]
+    public void A_key_item_takes_the_accent_under_every_kind(string kind)
+    {
+        // A gantt's rows need periods to be drawn (its own test marks one); a radial's first item is its hub, always lit.
+        var body = kind == "process/gantt"
+            ? "  - One\n    2020 – 2022\n  - Two\n    2021 –\n  - Three\n    2019 – 2023\n  - Four\n    2022 –\n"
+            : "  - One 1\n  - Two 2\n  - Three 3\n  - Four 4\n";
+        var target = kind == "relation/radial" ? "  - Two" : "  - One";
+        var at = body.IndexOf('\n', body.IndexOf(target, StringComparison.Ordinal));
+        var plain = Compile($"slide {kind}\n  point p\n{body}");
+        var keyed = Compile($"slide {kind}\n  point p\n{body[..at]} @key{body[at..]}");
+        Assert.DoesNotContain(keyed.Diagnostics, d => d.Severity == Severity.Error);
+        // The mark changes how the slide is drawn: every kind that draws items shows it.
+        Assert.NotEqual(Kakiwari.Render.SvgRenderer.Render(plain.Slides[0], plain.Fonts), Kakiwari.Render.SvgRenderer.Render(keyed.Slides[0], keyed.Fonts));
     }
 
     [Fact]

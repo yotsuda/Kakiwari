@@ -23,7 +23,7 @@
       "captures": {
         "1": { "name": "keyword.control.kakiwari" },
         "2": { "name": "entity.name.type.kakiwari" },
-        "3": { "name": "entity.name.section.kakiwari" }
+        "3": { "name": "entity.name.section.kakiwari", "patterns": [{ "include": "#mark" }] }
       }
     },
     "point": {
@@ -59,8 +59,10 @@
       ]
     },
     "row": {
-      "match": "^\\s*\\|.*$",
-      "name": "markup.table.kakiwari"
+      "begin": "^\\s*(?=\\|)",
+      "end": "$",
+      "contentName": "markup.table.kakiwari",
+      "patterns": [{ "include": "#mark" }]
     },
     "fence": {
       "begin": "^(\\s*)(```)(\\S*)",
@@ -69,8 +71,13 @@
       "endCaptures": { "0": { "name": "punctuation.definition.fence.kakiwari" } },
       "contentName": "markup.raw.kakiwari"
     },
+    "mark": {
+      "match": "(?<=\\s)@[A-Za-z][\\w-]*(?:\\([^)]*\\))?(?=\\s|$)",
+      "name": "keyword.other.mark.kakiwari"
+    },
     "inline": {
       "patterns": [
+        { "include": "#mark" },
         { "match": "\\*\\*[^*]+\\*\\*", "name": "markup.bold.kakiwari" },
         { "match": "`[^`]+`", "name": "markup.inline.raw.kakiwari" }
       ]

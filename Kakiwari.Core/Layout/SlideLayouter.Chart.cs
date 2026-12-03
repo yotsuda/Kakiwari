@@ -7,8 +7,8 @@ public sealed partial class SlideLayouter
 {
     /// <summary>
     /// A chart drawn as plainly as a designer would: light gridlines at round numbers, values written on
-    /// the marks instead of read off an axis, one color for the point being made (the highlighted
-    /// category, or the first series) and muted tones for the rest, a legend only when there is more than
+    /// the marks instead of read off an axis, one color for the point being made (the categories
+    /// marked `@key`, or the first series) and muted tones for the rest, a legend only when there is more than
     /// one series. Labels are measured like all text: a category label that does not fit its slot is reported.
     /// </summary>
     private void Chart(string type)
@@ -17,25 +17,20 @@ public sealed partial class SlideLayouter
         var series = _slide.Series.Where(s => s.Points.Count > 0).ToList();
         if (series.Count == 0) return;
         var unit = _slide.Field("unit")?.Plain.Trim();
-        var highlight = _slide.Field("highlight")?.Plain.Trim();
 
         var categories = series.SelectMany(s => s.Points.Select(p => p.Label)).Distinct().ToList();
+        // The categories marked `@key` (the point is about them) and `@muted`.
+        var keys = series.SelectMany(s => s.Points).Where(p => p.Emphasis == Emphasis.Key).Select(p => p.Label).ToHashSet();
+        var muted = series.SelectMany(s => s.Points).Where(p => p.Emphasis == Emphasis.Muted).Select(p => p.Label).ToHashSet();
         var values = series.SelectMany(s => s.Points.Select(p => p.Value)).ToList();
         var (low, high, step) = NiceScale(Math.Min(0, values.Min()), Math.Max(0, values.Max()));
         // The axis needs only the decimals of its step; each value is written as it was given.
         var decimals = Decimals(step);
 
-        if (highlight is not null && !categories.Contains(highlight))
-        {
-            _out.Diagnostics.Add(Diagnostic.Warning("KW206", $"There is no category `{highlight}` to highlight.", _slide.Field("highlight")!.Span,
-                "Categories: " + string.Join(", ", categories.Select(c => $"`{c}`")) + "."));
-            highlight = null;
-        }
-
         // The color of each series, and of each mark when one category is highlighted.
         Rgb SeriesColor(int i) => series.Count == 1 ? _p.Accent : _p.Accent.Mix(_p.Bg, Math.Min(0.75f, 0.32f * i));
         Rgb MarkColor(int s, string category) =>
-            highlight is null ? SeriesColor(s) : category == highlight ? SeriesColor(s) : _p.Muted.Mix(_p.Bg, 0.45f);
+            muted.Contains(category) || (keys.Count > 0 && !keys.Contains(category)) ? _p.Muted.Mix(_p.Bg, 0.45f) : SeriesColor(s);
 
         var y = top;
         if (series.Count > 1) y = Legend(series, type == "line" ? i => i == 0 ? _p.Accent : _p.Muted.Mix(_p.Bg, Math.Min(0.6f, 0.25f * (i - 1))) : SeriesColor, y) + 16;
@@ -46,14 +41,14 @@ public sealed partial class SlideLayouter
             case "bar": Bars(series, categories, low, high, step, decimals, unit, area, MarkColor); break;
             // On a line chart a tint of the accent is hard to tell from the accent: the other lines are grey.
             case "line": Lines(series, categories, low, high, step, decimals, unit, area,
-                i => i == 0 ? _p.Accent : _p.Muted.Mix(_p.Bg, Math.Min(0.6f, 0.25f * (i - 1))), highlight); break;
+                i => i == 0 ? _p.Accent : _p.Muted.Mix(_p.Bg, Math.Min(0.6f, 0.25f * (i - 1))), keys); break;
             default: Columns(series, categories, low, high, step, decimals, unit, area, MarkColor); break;
         }
     }
 
     /// <summary>
-    /// Shares of a whole: the slices clockwise from the top in the order written, the highlighted one (or,
-    /// without a highlight, the first) in the accent color and the rest in fading tints; beside the pie, a
+    /// Shares of a whole: the slices clockwise from the top in the order written, the one marked `@key` (or,
+    /// without one, the first) in the accent color and the rest in fading tints; beside the pie, a
     /// row per slice with its share and its label, measured like any text.
     /// </summary>
     private void Pie()
@@ -68,16 +63,10 @@ public sealed partial class SlideLayouter
             _out.Diagnostics.Add(Diagnostic.Warning("KW202", "A slice is a share above zero; this one is left out.", p.Span));
         var points = series.Points.Where(p => p.Value > 0).ToList();
         var total = points.Sum(p => p.Value);
-        var highlight = _slide.Field("highlight")?.Plain.Trim();
-        if (highlight is not null && points.All(p => p.Label != highlight))
-        {
-            _out.Diagnostics.Add(Diagnostic.Warning("KW206", $"There is no slice `{highlight}` to highlight.", _slide.Field("highlight")!.Span,
-                "Slices: " + string.Join(", ", points.Select(p => $"`{p.Label}`")) + "."));
-            highlight = null;
-        }
-        Rgb Color(int i) => highlight is null
-            ? _p.Accent.Mix(_p.Bg, Math.Min(0.8f, 0.22f * i))
-            : points[i].Label == highlight ? _p.Accent : _p.Muted.Mix(_p.Bg, Math.Min(0.8f, 0.25f + 0.12f * i));
+        var anyKey = points.Any(p => p.Emphasis == Emphasis.Key);
+        Rgb Color(int i) => points[i].Emphasis == Emphasis.Key ? _p.Accent
+            : anyKey || points[i].Emphasis == Emphasis.Muted ? _p.Muted.Mix(_p.Bg, Math.Min(0.8f, 0.25f + 0.12f * i))
+            : _p.Accent.Mix(_p.Bg, Math.Min(0.8f, 0.22f * i));
 
         var height = AreaBottom - top;
         var d = MathF.Min(height, AreaWidth * 0.5f);
@@ -124,7 +113,7 @@ public sealed partial class SlideLayouter
         for (var i = 0; i < points.Count; i++)
         {
             _out.Elements.Add(new RectElement(x, y + (shareStyle.LineHeight - 18) / 2, 18, 18, Color(i), 3));
-            Draw(shares[i], x + 38 + shareW - shares[i].Width, y, points[i].Label == highlight ? _p.Accent : _p.Fg, points[i].Span);
+            Draw(shares[i], x + 38 + shareW - shares[i].Width, y, points[i].Emphasis == Emphasis.Key ? _p.Accent : _p.Fg, points[i].Span);
             Draw(labels[i], labelX, y + (shareStyle.LineHeight - labelStyle.LineHeight) / 2, _p.Fg, points[i].Span);
             y += rows[i] + gap;
             Check(y - gap, points[i].Span);
@@ -237,7 +226,7 @@ public sealed partial class SlideLayouter
     }
 
     private void Lines(List<Series> series, List<string> categories, double low, double high, double step, int decimals,
-        string? unit, (float X, float Y, float W, float H) area, Func<int, Rgb> color, string? highlight)
+        string? unit, (float X, float Y, float W, float H) area, Func<int, Rgb> color, IReadOnlySet<string> keys)
     {
         var labelStyle = Small with { Leading = 1.3f };
         var valueStyle = Small with { Bold = true };
@@ -269,8 +258,8 @@ public sealed partial class SlideLayouter
                 _out.Elements.Add(new EllipseElement(Xc(i), Y(p!.Value), s == 0 ? 8 : 6, color(s)));
                 Region(p.Span, Xc(i) - 8, Y(p.Value) - 8, 16, 16);
             }
-            // Values only where they matter: the last point, and the highlighted one.
-            foreach (var (i, p) in points.Where(t => t.i == points[^1].i || categories[t.i] == highlight))
+            // Values only where they matter: the last point, and the ones marked `@key`.
+            foreach (var (i, p) in points.Where(t => t.i == points[^1].i || keys.Contains(categories[t.i])))
             {
                 var value = TextLayout.Typeset(PlainPara(ValueText(p!.Value)), valueStyle, 300, Wrap.None, fonts);
                 var last = i == points[^1].i;

@@ -25,7 +25,10 @@ public sealed partial class SlideLayouter
         for (var k = 0; k < n; k++)
         {
             var x = AreaLeft + k * (w - notch + gap);
-            var fill = _p.Accent.Mix(_p.Bg, n == 1 ? 0 : 0.55f * k / (n - 1));
+            // Shades of the accent along the way; with a key, the key arrow alone in the accent.
+            var fill = items[k].Emphasis == Emphasis.Muted || (AnyKey && items[k].Emphasis != Emphasis.Key) ? _p.Muted.Mix(_p.Bg, 0.6f)
+                : AnyKey ? _p.Accent
+                : _p.Accent.Mix(_p.Bg, n == 1 ? 0 : 0.55f * k / (n - 1));
             var left = k == 0
                 ? new[] { (x, y0), (x, y0 + bandH) }
                 : [(x, y0), (x + notch, y0 + bandH / 2), (x, y0 + bandH)];
@@ -99,7 +102,10 @@ public sealed partial class SlideLayouter
 
         for (var k = 0; k < items.Count; k++)
         {
-            _out.Elements.Add(new EllipseElement(centers[k].X, centers[k].Y, radius, k == 0 ? _p.Accent : _p.Accent.Mix(_p.Muted, 0.35f + 0.3f * k)) { Alpha = 0.28f });
+            var tint = AnyKey || items[k].Emphasis == Emphasis.Muted
+                ? (items[k].Emphasis == Emphasis.Key ? _p.Accent : _p.Muted)
+                : k == 0 ? _p.Accent : _p.Accent.Mix(_p.Muted, 0.35f + 0.3f * k);
+            _out.Elements.Add(new EllipseElement(centers[k].X, centers[k].Y, radius, tint) { Alpha = 0.28f });
             Check(centers[k].Y + radius, items[k].Span);
         }
 
@@ -271,10 +277,11 @@ public sealed partial class SlideLayouter
         {
             var (item, label, text, _) = laid[k];
             var (x, y) = (centers[k].X - boxW / 2, centers[k].Y - boxH / 2);
-            _out.Elements.Add(new RectElement(x, y, boxW, boxH, _p.Surface, 10));
-            var ly = Draw(label, x + pad, y + pad, _p.Fg, item.Head.Span, centerIn: inner);
+            var key = item.Emphasis == Emphasis.Key;
+            _out.Elements.Add(new RectElement(x, y, boxW, boxH, key ? _p.Accent : _p.Surface, 10));
+            var ly = Draw(label, x + pad, y + pad, key ? _p.OnAccent : TextOf(item, _p.Fg), item.Head.Span, centerIn: inner);
             for (var t = 0; t < text.Count; t++)
-                ly = Draw(text[t], x + pad, ly + (t == 0 ? 6 : 8), _p.Muted, item.Body[t].Span, centerIn: inner);
+                ly = Draw(text[t], x + pad, ly + (t == 0 ? 6 : 8), key ? _p.OnAccent : _p.Muted, item.Body[t].Span, centerIn: inner);
             Region(item.Span, x, y, boxW, boxH);
             Check(y + boxH, item.Span);
         }

@@ -1,7 +1,27 @@
+using Kakiwari.Syntax;
+
 namespace Kakiwari.Language;
 
 /// <summary>A field: <c>keyword value</c> on one line, more lines indented under it.</summary>
 public sealed record FieldSpec(string Name, string Doc, bool Required = false);
+
+/// <summary>Where a mark may stand: at the end of which line.</summary>
+[Flags]
+public enum MarkPlace
+{
+    Slide = 1,
+    Item = 2,
+    Row = 4,
+    Tag = 8,
+    Field = 16,
+    Anywhere = Slide | Item | Row | Tag | Field,
+}
+
+/// <summary>
+/// A mark: <c>@name</c>, or <c>@name(arg)</c>, at the end of a line. Marks say what a line means (the one
+/// that matters, a side note, unfinished); the kind decides how that is drawn.
+/// </summary>
+public sealed record MarkSpec(string Name, string Doc, MarkPlace Places, bool TakesArg = false, string Example = "");
 
 /// <summary>The parts of a slide's content a kind draws. What a kind does not draw is kept, and reported as not shown.</summary>
 [Flags]
@@ -71,7 +91,7 @@ public static class Spec
         new("sub", "A smaller line under the point (statement, closing, cover, photo)."),
         new("body", "Paragraphs, a line each (more lines indented under it): beside a picture, over a list."),
         new("kicker", "A small line over the headline, its parts split by ` | `: the slide's place in a series, dates, a size. One line (KW302 if wider)."),
-        new("tags", "Labels under the headline, split by ` | `, each in a rounded box: `**公式** | Web API | 現役`. A label written `**…**` is filled with the accent."),
+        new("tags", "Labels under the headline, split by ` | `, each in a rounded box: `公式 | Web API | 現役 @key`. A label marked `@key` is filled with the accent."),
     ];
 
     public static readonly IReadOnlyList<FieldSpec> CommonFields =
@@ -87,7 +107,6 @@ public static class Spec
     private static readonly FieldSpec Focus = new("focus", "What to keep when the picture is cropped: `center` (the default), `top`, `bottom`, `left` or `right`.");
     private static readonly FieldSpec Center = new("center", "What the items share, or turn around: written at the middle.");
     private static readonly FieldSpec Unit = new("unit", "The unit of the values, shown over the axis: `億円`, `%`, `users`.");
-    private static readonly FieldSpec Highlight = new("highlight", "The category to show in the accent color, the others muted: the one the point is about.");
     private static readonly FieldSpec By = new("by", "Who said it, or who presents it.");
 
     public static readonly IReadOnlyList<string> Fits = ["contain", "cover"];
@@ -229,20 +248,20 @@ public static class Spec
             Example: "slide hierarchy/pyramid\n  point Each layer rests on the one below\n  - Insight\n  - Knowledge\n  - Data"),
 
         // ---- chart
-        new("chart", "column", "Vertical bars: values side by side. One series speaks through `highlight`; several get a legend.",
-            Shows.Items, [Unit, Highlight], MinItems: 1, MaxItems: 12, ItemDoc: Data,
-            Example: "slide chart/column\n  point Sales doubled in three years\n  unit $M\n  highlight 2026\n  - 2024 6.1\n  - 2025 8.4\n  - 2026 12.4"),
+        new("chart", "column", "Vertical bars: values side by side. Mark the bar the point is about `@key`; several series get a legend.",
+            Shows.Items, [Unit], MinItems: 1, MaxItems: 12, ItemDoc: Data,
+            Example: "slide chart/column\n  point Sales doubled in three years\n  unit $M\n  - 2024 6.1\n  - 2025 8.4\n  - 2026 12.4 @key"),
         new("chart", "bar", "Horizontal bars: long labels, a ranking.",
-            Shows.Items, [Unit, Highlight], MinItems: 1, MaxItems: 12, ItemDoc: Data,
-            Example: "slide chart/bar\n  point Most time goes to fixing layout\n  unit %\n  highlight Layout\n  - Layout 46\n  - Writing 31\n  - Review 23"),
+            Shows.Items, [Unit], MinItems: 1, MaxItems: 12, ItemDoc: Data,
+            Example: "slide chart/bar\n  point Most time goes to fixing layout\n  unit %\n  - Layout 46 @key\n  - Writing 31\n  - Review 23"),
         new("chart", "line", "A trend over time.",
-            Shows.Items, [Unit, Highlight], MinItems: 1, MaxItems: 24, ItemDoc: Data,
+            Shows.Items, [Unit], MinItems: 1, MaxItems: 24, ItemDoc: Data,
             Example: "slide chart/line\n  point Users grew every quarter\n  unit k\n  - Q1 12\n  - Q2 19\n  - Q3 31\n  - Q4 44"),
-        new("chart", "pie", "Shares of a whole: few slices, the largest first. The highlighted slice is in the accent color.",
-            Shows.Items, [Highlight], MinItems: 2, MaxItems: 6, ItemDoc: Data,
-            Example: "slide chart/pie\n  point Most time goes to fixing layout\n  highlight Layout\n  - Layout 46\n  - Writing 31\n  - Review 23"),
+        new("chart", "pie", "Shares of a whole: few slices, the largest first. The slice marked `@key` (or the first) is in the accent color.",
+            Shows.Items, null, MinItems: 2, MaxItems: 6, ItemDoc: Data,
+            Example: "slide chart/pie\n  point Most time goes to fixing layout\n  - Layout 46 @key\n  - Writing 31\n  - Review 23"),
         new("chart", "table", "Rows and columns. Written as `| a | b |` rows (the first is the header); without rows, the data or the items become the table.",
-            Shows.Rows | Shows.Items, [Unit, Highlight], MaxItems: 12, ItemDoc: "Rows, or " + Data + " Items that are not data become two columns: the label, and its text.",
+            Shows.Rows | Shows.Items, [Unit], MaxItems: 12, ItemDoc: "Rows, or " + Data + " Items that are not data become two columns: the label, and its text.",
             Example: "slide chart/table\n  point Only one of them measures\n  | Tool | Measures | Editable PPTX |\n  | Marp | no | no |\n  | Kakiwari | yes | yes |"),
 
         // ---- picture
@@ -264,6 +283,42 @@ public static class Spec
             Panel: false,
             Example: "slide layout/split\n  point A good slide is all three at once\n  widths 55 45\n  panel relation/venn\n    center Kakiwari\n    - Clear\n    - Measured\n    - Editable\n  panel text/plain\n    body Miss one and the slide fails.\n    - Unclear: not read\n    - Broken: not trusted"),
     ];
+
+    public static readonly IReadOnlyList<MarkSpec> Marks =
+    [
+        new("key", "The one that matters: the item, row or tag the point is about. Every kind draws it in the accent and quiets the rest: a filled card, the accent bar, the accent row, a filled tag.",
+            MarkPlace.Item | MarkPlace.Row | MarkPlace.Tag, Example: "- UiPathOrch 3.9 @key"),
+        new("muted", "A side note: drawn quiet, in the muted color (what has ended, what is there for reference).",
+            MarkPlace.Item | MarkPlace.Row | MarkPlace.Tag, Example: "- Orchestrator Manager @muted"),
+        new("todo", "Unfinished: shown in the preview and reported (KW212) until it is removed. The note in brackets says what is left.",
+            MarkPlace.Anywhere, TakesArg: true, Example: "- API の限界を知る @todo(例をもう 1 つ)"),
+    ];
+
+    public static MarkSpec? Mark(string name) => Marks.FirstOrDefault(m => m.Name == name);
+
+    private static readonly System.Text.RegularExpressions.Regex TrailingMarks =
+        new(@"(?:\s+@(?<name>[A-Za-z][\w-]*)(?:\((?<arg>[^)]*)\))?)+\s*$");
+
+    /// <summary>
+    /// The marks at the end of a line, and the line without them. A mark is <c>@name</c> or <c>@name(arg)</c>
+    /// after a space; `a@b.com` is text. <paramref name="start"/> is where <paramref name="text"/> starts in the source.
+    /// </summary>
+    public static (string Text, List<Mark> Marks) SplitMarks(string text, int start)
+    {
+        var m = TrailingMarks.Match(text);
+        if (!m.Success) return (text, []);
+        var marks = new List<Mark>();
+        var names = m.Groups["name"].Captures;
+        var args = m.Groups["arg"].Captures;
+        foreach (System.Text.RegularExpressions.Capture name in names)
+        {
+            var at = name.Index - 1;
+            var arg = args.FirstOrDefault(a => a.Index == name.Index + name.Length + 1);
+            var end = arg is null ? name.Index + name.Length : arg.Index + arg.Length + 1;
+            marks.Add(new Mark(name.Value, arg?.Value, new TextSpan(start + at, end - at)));
+        }
+        return (text[..m.Index], marks);
+    }
 
     /// <summary>A kind by its full name, <c>category/name</c>.</summary>
     public static KindSpec? Kind(string id) => Kinds.FirstOrDefault(k => k.Id == id);

@@ -24,10 +24,9 @@ slide layout/split
   widths 60 40
   panel chart/column
     unit 億円
-    highlight 2026
     - 2024 6.1
     - 2025 8.4
-    - 2026 12.4
+    - 2026 12.4 @key
       2026 12.4
   panel text/plain
     point 何が効いたか

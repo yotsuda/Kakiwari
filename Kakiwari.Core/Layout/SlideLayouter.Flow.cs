@@ -178,8 +178,8 @@ public sealed partial class SlideLayouter
         {
             var (x, y, w, h) = boxes[n];
             _out.Elements.Add(new RectElement(x, y, w, h, _p.Surface, 10));
-            _out.Elements.Add(new RectElement(x, y, 6, h, _p.Accent));
-            var ly = Draw(blocks[n].label, x + pad, y + pad, _p.Fg, nodes[n].Head.Span, centerIn: inner);
+            _out.Elements.Add(new RectElement(x, y, 6, h, AccentOf(nodes[n])));
+            var ly = Draw(blocks[n].label, x + pad, y + pad, nodes[n].Emphasis == Emphasis.Key ? _p.Accent : TextOf(nodes[n], _p.Fg), nodes[n].Head.Span, centerIn: inner);
             for (var t = 0; t < blocks[n].text.Count; t++)
                 ly = Draw(blocks[n].text[t], x + pad, ly + (t == 0 ? 6 : textStyle.Size * 0.35f), _p.Muted, nodes[n].Body[t].Span, centerIn: inner);
             Region(nodes[n].Span, x, y, w, h);

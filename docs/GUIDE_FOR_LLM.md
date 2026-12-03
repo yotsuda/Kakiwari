@@ -106,14 +106,33 @@ items are drawn as steps, arrows or overlapping sets.
 
 Two small lines frame a headline: `kicker` over it (parts split by ` | `: the slide's place in a
 series, dates, a size) and `tags` under it (labels split by ` | `, each in a rounded box; one
-written `**…**` is filled with the accent).
+marked `@key` is filled with the accent).
 
 ```kakiwari
 slide layout/split
   kicker 4 / 8 | 2021 – | 166MB | Windows
   point The migration tool to use when official support is required
-  tags Official, supported | Web API | **Active**
+  tags Official, supported | Web API | Active @key
   ...
+```
+
+Marks go at the end of a line, `@name` or `@name(note)`, and say what the line means; the kind
+decides how it is drawn:
+
+- `@key` on an item, a row or a tag: the one the point is about. A card is filled with the accent,
+  a step's number, a bar, a row, a slice or a level takes the accent and the others go quiet.
+- `@muted` on an item, a row or a tag: a side note, drawn quiet (what has ended, what is for reference).
+- `@todo(what is left)` on any line: unfinished. Reported (KW212) until it is removed, so a draft can
+  be written and finished later.
+
+```kakiwari
+slide list/cards
+  point Three things set it apart
+  - Measures @key
+    Real fonts, real widths
+  - Explains
+    Every finding says what to do
+  - Remembers @todo(a concrete example)
 ```
 
 Fields are `keyword value`; a line you break is a break the layout keeps. Inline: `**words**` in
@@ -142,8 +161,8 @@ slide hierarchy/tree
 ```
 
 Charts read the items as data: `- <label> <value>`, one per point. For several series, an item is
-a series and its points are bullets under it. `unit` names the unit; `highlight <label>` puts that
-one category in the accent color and mutes the rest, which is usually what the point is about.
+a series and its points are bullets under it. `unit` names the unit; the point marked `@key` is in
+the accent color and the rest are muted, which is usually what the point is about.
 `chart/table` shows the same data as a table; it also takes `| a | b |` rows (the first is the
 header), or makes items that are not data into two columns.
 
@@ -151,10 +170,9 @@ header), or makes items that are not data into two columns.
 slide chart/column
   point Sales doubled in three years
   unit $M
-  highlight 2026
   - 2024 6.1
   - 2025 8.4
-  - 2026 12.4
+  - 2026 12.4 @key
 ```
 
 Code goes in a ``` fence with its language (```csharp, ```python, ```ts, ```powershell,

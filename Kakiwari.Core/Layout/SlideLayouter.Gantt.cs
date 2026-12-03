@@ -70,13 +70,15 @@ public sealed partial class SlideLayouter
         {
             var (item, period, note, label, notes) = laid[i];
             var h = heights[i];
-            var ty = Draw(label, AreaLeft, rowTop + pad, _p.Fg, item.Head.Span);
+            var ty = Draw(label, AreaLeft, rowTop + pad, item.Emphasis == Emphasis.Key ? _p.Accent : TextOf(item, _p.Fg), item.Head.Span);
             for (var n = 0; n < notes.Count; n++) ty = Draw(notes[n], AreaLeft, ty, _p.Muted, note[n].Span);
 
             if (period is not null)
             {
+                // What runs on is in the accent; with a key, the key row alone.
                 var running = period.End is null;
-                var color = running ? _p.Accent : _p.Muted.Mix(_p.Bg, 0.25f);
+                var lit = item.Emphasis == Emphasis.Key || (running && !AnyKey && item.Emphasis != Emphasis.Muted);
+                var color = lit ? _p.Accent : _p.Muted.Mix(_p.Bg, 0.25f);
                 var end = period.End ?? last;
                 const float barH = 24;
                 var cy = rowTop + h / 2;

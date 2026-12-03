@@ -30,6 +30,21 @@ public sealed record Para(IReadOnlyList<Inline> Inlines, TextSpan Span, bool Bul
 public sealed record TextValue(IReadOnlyList<Para> Lines, TextSpan Span)
 {
     public string Plain => string.Join("\n", Lines.Select(l => l.Plain));
+
+    /// <summary>The marks at the end of the field's line.</summary>
+    public IReadOnlyList<Mark> Marks { get; init; } = [];
+}
+
+/// <summary><c>@name</c> or <c>@name(arg)</c> at the end of a line: what the line means, which the kind draws.</summary>
+public sealed record Mark(string Name, string? Arg, TextSpan Span);
+
+/// <summary>What <c>@key</c> and <c>@muted</c> say about an item, a row or a tag.</summary>
+public enum Emphasis { None, Key, Muted }
+
+public static class MarkList
+{
+    public static Emphasis EmphasisOf(IReadOnlyList<Mark> marks) =>
+        marks.Any(m => m.Name == "key") ? Emphasis.Key : marks.Any(m => m.Name == "muted") ? Emphasis.Muted : Emphasis.None;
 }
 
 /// <summary>
@@ -47,6 +62,10 @@ public sealed record Item(Para Head, IReadOnlyList<Para> Body, TextSpan Span)
 
     /// <summary>The name <c>edge</c> lines refer to: <c>#name</c> at the end of the head, or a one-word head itself.</summary>
     public string? Id { get; init; }
+
+    public IReadOnlyList<Mark> Marks { get; init; } = [];
+
+    public Emphasis Emphasis => MarkList.EmphasisOf(Marks);
 }
 
 /// <summary><c>edge a -> b label</c>: an arrow from node <see cref="From"/> to node <see cref="To"/>.</summary>
@@ -55,7 +74,7 @@ public sealed record Edge(string From, string To, Para? Label, TextSpan FromSpan
 /// <summary>One data series of a chart: its name and its points, each a category label and a value.</summary>
 public sealed record Series(Para Name, IReadOnlyList<DataPoint> Points, TextSpan Span);
 
-public sealed record DataPoint(string Label, double Value, TextSpan Span);
+public sealed record DataPoint(string Label, double Value, TextSpan Span, Emphasis Emphasis = Emphasis.None);
 
 public sealed record CodeListing(string Language, IReadOnlyList<string> Lines, IReadOnlyList<TextSpan> LineSpans, TextSpan Span);
 
@@ -80,6 +99,10 @@ public sealed class Slide
     /// <summary>The <c>- item</c> outline: what every kind but a few draws.</summary>
     public List<Item> Items { get; } = [];
     public List<List<Para>> Rows { get; } = [];
+    /// <summary>The marks after each row's last bar, row by row.</summary>
+    public List<IReadOnlyList<Mark>> RowMarks { get; } = [];
+    /// <summary>The marks at the end of the <c>slide</c> (or <c>panel</c>) line.</summary>
+    public List<Mark> Marks { get; } = [];
     public CodeListing? Code { get; set; }
     /// <summary>The arrows of a <c>flow</c>, between the nodes named by their ids.</summary>
     public List<Edge> Edges { get; } = [];

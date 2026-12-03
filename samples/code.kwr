@@ -40,7 +40,6 @@ slide text/code
   ```kakiwari
   slide chart/column
     point 売上は 3 年で 2 倍になった
-    highlight 2026
     - 2024 6.1
-    - 2026 12.4
+    - 2026 12.4 @key
   ```

@@ -273,7 +273,8 @@ public sealed class Binder
 
     private void BindSlide(SyntaxNode line, SyntaxToken keyword, SyntaxToken? value, Section? section)
     {
-        var words = (value?.Text ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var (header, headerMarks) = value is null ? ("", []) : Spec.SplitMarks(value.Text, value.Span.Start);
+        var words = header.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         var kindName = words.Length > 0 ? words[0] : "";
         var kind = Spec.Kind(kindName);
         if (kind is null)
@@ -288,6 +289,8 @@ public sealed class Binder
 
         string? id = words.Skip(1).FirstOrDefault(w => w.StartsWith('#'))?[1..];
         var slide = new Slide { Kind = kind, Node = line, Id = id, Index = _deck.Slides.Count, Section = section };
+        slide.Marks.AddRange(headerMarks);
+        CheckMarks(headerMarks, MarkPlace.Slide, "a `slide` line");
         _deck.Slides.Add(slide);
 
         if (kind.Name == "divider" && section is null)
@@ -326,7 +329,13 @@ public sealed class Binder
                     {
                         if (slide.Fields.ContainsKey(name!))
                             _diagnostics.Add(Diagnostic.Warning("KW208", $"`{name}` is given twice; the last one counts.", nameToken!.Span));
-                        slide.Fields[name!] = ReadValue(child);
+                        // The marks in `tags` belong to its labels, each to the one it ends.
+                        var value = ReadValue(child, marks: name != "tags");
+                        slide.Fields[name!] = value;
+                        CheckMarks(value.Marks, MarkPlace.Field, $"a `{name}` line");
+                        if (name == "tags" && child.TokenOf(SyntaxKind.ValueToken) is { } tagsToken)
+                            foreach (var part in TagParts(tagsToken.Text, tagsToken.Span.Start))
+                                CheckMarks(part.Marks, MarkPlace.Tag, "a tag");
                     }
                     else
                     {
@@ -336,11 +345,17 @@ public sealed class Binder
                     break;
 
                 case SyntaxKind.BulletLine:
-                    slide.Items.Add(ReadItem(child));
+                    var item = ReadItem(child);
+                    slide.Items.Add(item);
+                    CheckItemMarks(item);
                     break;
 
                 case SyntaxKind.TableRow:
-                    slide.Rows.Add(SplitRow(child.ChildTokens().First()));
+                    var rowToken = child.ChildTokens().First();
+                    var (rowText, rowMarks) = Spec.SplitMarks(rowToken.Text, rowToken.Span.Start);
+                    slide.Rows.Add(SplitRow(rowText, rowToken.Span.Start));
+                    slide.RowMarks.Add(rowMarks);
+                    CheckMarks(rowMarks, MarkPlace.Row, "a table row");
                     break;
 
                 case SyntaxKind.CodeBlock:
@@ -401,6 +416,55 @@ public sealed class Binder
                     $"`{field}` is one of: " + string.Join(", ", allowed) + "."));
             }
         }
+    }
+
+    /// <summary>
+    /// Marks are checked where they stand: an unknown one (KW201), one that does not belong on that line
+    /// (KW203), and `@todo`, reported until it is removed (KW212).
+    /// </summary>
+    private void CheckMarks(IReadOnlyList<Mark> marks, MarkPlace place, string where)
+    {
+        foreach (var mark in marks)
+        {
+            var spec = Spec.Mark(mark.Name);
+            if (spec is null)
+            {
+                var suggestion = Spec.Suggest(mark.Name, Spec.Marks.Select(m => m.Name));
+                _diagnostics.Add(Diagnostic.Error("KW201", $"There is no mark `@{mark.Name}`.", mark.Span,
+                    suggestion is not null ? $"Did you mean `@{suggestion}`?" : "Marks: " + string.Join(", ", Spec.Marks.Select(m => "@" + m.Name)) + "."));
+            }
+            else if (!spec.Places.HasFlag(place))
+            {
+                _diagnostics.Add(Diagnostic.Error("KW203", $"`@{mark.Name}` does not belong on {where}.", mark.Span, spec.Doc));
+            }
+            else if (mark.Name == "todo")
+            {
+                _diagnostics.Add(Diagnostic.Warning("KW212", mark.Arg is { Length: > 0 } note ? $"To do: {note}" : "Something is left to do here.", mark.Span,
+                    "Finish it and remove the `@todo`."));
+            }
+            if (spec is not null && spec.TakesArg is false && mark.Arg is not null)
+                _diagnostics.Add(Diagnostic.Error("KW206", $"`@{mark.Name}` takes nothing in brackets.", mark.Span, $"Write `@{mark.Name}`."));
+        }
+    }
+
+    private void CheckItemMarks(Item item)
+    {
+        CheckMarks(item.Marks, MarkPlace.Item, "an item");
+        foreach (var child in item.Children) CheckItemMarks(child);
+    }
+
+    /// <summary>The labels of a `tags` line, split at `|`, each with the marks at its end.</summary>
+    public static List<(string Text, List<Mark> Marks)> TagParts(string text, int start)
+    {
+        var parts = new List<(string, List<Mark>)>();
+        var at = 0;
+        foreach (var piece in text.Split('|', '｜'))
+        {
+            var (rest, marks) = Spec.SplitMarks(piece, start + at);
+            if (rest.Trim().Length > 0) parts.Add((rest.Trim(), marks));
+            at += piece.Length + 1;
+        }
+        return parts;
     }
 
     /// <summary>KW211: what the slide holds and its kind does not draw. Kept for the kind it was written for.</summary>
@@ -516,13 +580,19 @@ public sealed class Binder
     }
 
     /// <summary>The value after the keyword, then each indented line as one more line.</summary>
-    private static TextValue ReadValue(SyntaxNode line)
+    private static TextValue ReadValue(SyntaxNode line, bool marks = true)
     {
         var lines = new List<Para>();
-        if (line.TokenOf(SyntaxKind.ValueToken) is { } v) lines.Add(ParsePara(v.Text, v.Span));
+        List<Mark> found = [];
+        if (line.TokenOf(SyntaxKind.ValueToken) is { } v)
+        {
+            var (text, m) = marks ? Spec.SplitMarks(v.Text, v.Span.Start) : (v.Text, []);
+            found = m;
+            lines.Add(ParsePara(text, new TextSpan(v.Span.Start, text.Length)));
+        }
         lines.AddRange(ReadBody(line));
         var span = lines.Count > 0 ? TextSpan.FromBounds(lines[0].Span.Start, lines[^1].Span.End) : line.Span;
-        return new TextValue(lines, span);
+        return new TextValue(lines, span) { Marks = found };
     }
 
     private static List<Para> ReadBody(SyntaxNode line)
@@ -559,13 +629,20 @@ public sealed class Binder
     {
         var head = BulletPara(bullet) with { Bullet = false };
         string? id = null;
-        if (bullet.TokenOf(SyntaxKind.ValueToken) is { } v && ItemName.Match(v.Text) is { Success: true } m)
+        List<Mark> marks = [];
+        if (bullet.TokenOf(SyntaxKind.ValueToken) is { } v)
         {
-            id = m.Groups["name"].Value;
-            var label = v.Text[..m.Index].TrimEnd();
+            var (label, found) = Spec.SplitMarks(v.Text, v.Span.Start);
+            marks = found;
+            if (ItemName.Match(label) is { Success: true } m)
+            {
+                id = m.Groups["name"].Value;
+                label = label[..m.Index];
+            }
+            label = label.TrimEnd();
             head = ParsePara(label, new TextSpan(v.Span.Start, label.Length));
         }
-        else if (head.Plain.Length > 0 && !head.Plain.Contains(' ')) id = head.Plain;
+        if (id is null && head.Plain.Length > 0 && !head.Plain.Contains(' ')) id = head.Plain;
 
         var text = new List<Para>();
         var children = new List<Item>();
@@ -579,7 +656,7 @@ public sealed class Binder
                 text.AddRange(ReadBody(child));
             }
         }
-        return new Item(head, ReadBody(bullet), bullet.Span) { Id = id, Text = text, Children = children };
+        return new Item(head, ReadBody(bullet), bullet.Span) { Id = id, Text = text, Children = children, Marks = marks };
     }
 
     private static readonly System.Text.RegularExpressions.Regex ItemName = new(@"\s#(?<name>[\w-]+)$");
@@ -611,7 +688,7 @@ public sealed class Binder
                             nested ? "Under a series, one point per bullet: `- 2026 12.4`." : "A point is written `- <label> <value>`: `- 2026 12.4`."));
                     continue;
                 }
-                data.Add(new DataPoint(text[..cut].Trim(), value, item.Head.Span));
+                data.Add(new DataPoint(text[..cut].Trim(), value, item.Head.Span, item.Emphasis));
             }
             if (data.Count > 0) slide.Series.Add(new Series(name, data, span));
         }
@@ -667,7 +744,8 @@ public sealed class Binder
     private void BindPanel(Slide split, SyntaxNode line, SyntaxToken keyword)
     {
         var value = line.TokenOf(SyntaxKind.ValueToken);
-        var name = value?.Text.Split(' ', 2)[0] ?? "";
+        var (header, marks) = value is null ? ("", []) : Spec.SplitMarks(value.Text, value.Span.Start);
+        var name = header.Split(' ', 2)[0];
         var kind = Spec.Kind(name);
         if (kind is null || !kind.Panel)
         {
@@ -680,6 +758,8 @@ public sealed class Binder
             return;
         }
         var panel = new Slide { Kind = kind, Node = line, Index = split.Index, Section = split.Section };
+        panel.Marks.AddRange(marks);
+        CheckMarks(marks, MarkPlace.Slide, "a `panel` line");
         split.Panels.Add(panel);
         BindContent(panel, line, kind, panel: true);
     }
@@ -698,9 +778,9 @@ public sealed class Binder
         return v is null ? new Para([], bullet.Span, Bullet: true) : ParsePara(v.Text, v.Span) with { Bullet = true };
     }
 
-    private static List<Para> SplitRow(SyntaxToken row)
+    private static List<Para> SplitRow(string text, int rowStart)
     {
-        var text = row.Text;
+        text = text.TrimEnd();
         var cells = new List<Para>();
         var start = text.StartsWith('|') ? 1 : 0;
         while (start < text.Length)
@@ -711,7 +791,7 @@ public sealed class Binder
             var lead = raw.Length - raw.TrimStart().Length;
             var cell = raw.Trim();
             if (bar >= 0 || cell.Length > 0)
-                cells.Add(ParsePara(cell, new TextSpan(row.Span.Start + start + lead, cell.Length)));
+                cells.Add(ParsePara(cell, new TextSpan(rowStart + start + lead, cell.Length)));
             if (bar < 0) break;
             start = bar + 1;
         }
