@@ -71,6 +71,9 @@ public static class HtmlWriter
               #count { position: fixed; right: 16px; bottom: 12px; color: #fff; opacity: 0; font-size: 14px;
                        background: rgba(0,0,0,.5); padding: 4px 10px; border-radius: 12px; transition: opacity .3s; pointer-events: none; }
               #count.show { opacity: .85; }
+              #end { position: fixed; inset: 0; background: #000; display: none; z-index: 2; }
+              #end.on { display: block; }
+              body.overview #end { display: none; }
               body.overview { overflow: auto; }
               body.overview #deck { position: static; display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; padding: 16px; }
               body.overview .slide { display: block; width: 100%; cursor: pointer; outline: 1px solid #333; }
@@ -81,6 +84,7 @@ public static class HtmlWriter
             <main id="deck">
             {{slides}}</main>
             <div id="count"></div>
+            <div id="end"></div>
             <script>
             (() => {
               const slides = [...document.querySelectorAll('.slide')];
@@ -166,8 +170,14 @@ public static class HtmlWriter
                 playing.frame = requestAnimationFrame(frame);
               }
 
+              // Gone on past the last slide: a black screen; going back shows the last slide again.
+              const end = document.getElementById('end');
+              let ended = false;
+              function finish(on) { ended = on; end.classList.toggle('on', on); }
+
               function show(n, from, step) {
                 settle();
+                finish(false);
                 const onward = from === 'next' && n === i && (step ?? 0) === j + 1;
                 i = Math.max(0, Math.min(slides.length - 1, n));
                 j = Math.max(0, Math.min(steps[i].length - 1, step ?? 0));
@@ -181,8 +191,8 @@ public static class HtmlWriter
                 timer = setTimeout(() => count.classList.remove('show'), 1200);
                 if (document.body.classList.contains('overview')) slides[i].scrollIntoView({ block: 'nearest' });
               }
-              function next() { j + 1 < steps[i].length ? show(i, 'next', j + 1) : i + 1 < slides.length && show(i + 1); }
-              function prev() { j > 0 ? show(i, 'step', j - 1) : i > 0 && show(i - 1, null, steps[i - 1].length - 1); }
+              function next() { if (ended) return; j + 1 < steps[i].length ? show(i, 'next', j + 1) : i + 1 < slides.length ? show(i + 1) : finish(true); }
+              function prev() { if (ended) { finish(false); return; } j > 0 ? show(i, 'step', j - 1) : i > 0 && show(i - 1, null, steps[i - 1].length - 1); }
               function fromHash() { const n = parseInt(location.hash.slice(1), 10); return isNaN(n) ? 0 : n - 1; }
               document.addEventListener('keydown', e => {
                 if (e.key === 'ArrowRight' || e.key === 'ArrowDown' || e.key === ' ' || e.key === 'PageDown' || e.key === 'Enter') next();

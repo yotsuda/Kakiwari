@@ -14,7 +14,9 @@ public static class Ui
 
     public static string Next => Say("Next", "次");
     public static string Step(int step, int count) => Say($"step {step} / {count}", $"段 {step} / {count}");
-    public static string LastSlide => Say("(last slide)", "(最後のスライド)");
+    public static string LastSlide => Say("(last slide: next is a black screen)", "(最後のスライド。次は黒い画面)");
+    public static string Over => Say("(the end)", "(終わり)");
+    public static string EndOfShow => Say("End of the slides (← to go back)", "スライドショーの終わり（← で戻る）");
     public static string NoNotes => Say("(no notes)", "（ノートなし）");
     public static string BlackScreen => Say("Black screen (B to return)", "黒画面（B で戻る）");
     public static string WhiteScreen => Say("White screen (W to return)", "白画面（W で戻る）");

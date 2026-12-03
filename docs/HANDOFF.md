@@ -27,6 +27,7 @@
 - 本番用のビューア（kakiwari-show、Windows）: 発表者ビュー、進み具合、保存で即反映。VS Code の F5 で起動
   - 画面: 発表者ツールの「⇄ 画面を入れ替え」か S で、スライドショーと発表者ツールのモニタを交換（モニタ 1 台なら前面を切り替え）。3 台以上は M か「スライドショー: ディスプレイ n」で次のモニタへ。
     配置はモニタの組み合わせごとに `%LOCALAPPDATA%\Kakiwari\show-screens.txt` に覚える。既定は発表者を主モニタ、スライドを横長の別モニタ。抜き差しすると配置し直す
+  - 最後のスライドから送ると黒い画面（← で戻る）。HTML も同じ。タイマーは最初のクリックで始まる
 - VS Code 拡張: 色分け、プレビュー（スライドをドラッグで並べ替え、Ctrl+Z で戻せる）。開発時はサーバーを一時フォルダへ複製して起動する（ビルドがロックされない）
 - MCP サーバー（kakiwari-mcp）: readGuide / readDeck / proposeDeck / renderSlides / export（pptx・html・pdf）
 - 書体の同梱（fonts/、OFL）、コードの色分け、1 ファイルの HTML 書き出し

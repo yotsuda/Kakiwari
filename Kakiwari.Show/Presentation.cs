@@ -208,22 +208,40 @@ public sealed class Presentation
         Index = shown.FirstOrDefault(i => i >= index, shown[^1]);
         Step = Math.Clamp(step, 0, StepCount - 1);
         Blank = Blank.None;
+        Ended = false;
         Refresh();
     }
 
-    /// <summary>On: the next step of a built slide, else the next slide.</summary>
+    /// <summary>Gone on past the last slide: the room sees black, and going back shows the last slide again.</summary>
+    public bool Ended { get; private set; }
+
+    /// <summary>On: the next step of a built slide, else the next slide; past the last, the end (a black screen).</summary>
     public void Next()
     {
         // The talk starts with the first press on: the clock runs from there, whether it brings in a part
         // of the first slide or the next slide. Going back, or jumping by number, does not start it.
         if (!_clock.IsRunning) _clock.Start();
+        if (Ended) return;
         if (Step + 1 < StepCount) Go(Index, Step + 1);
         else if (NextShown(Index) is var next and >= 0) Go(next);
+        else
+        {
+            Ended = true;
+            Blank = Blank.Black;
+            Refresh();
+        }
     }
 
-    /// <summary>Back: the step before, else the previous slide whole.</summary>
+    /// <summary>Back: from the end, the last slide as it was left; else the step before, else the previous slide whole.</summary>
     public void Previous()
     {
+        if (Ended)
+        {
+            Ended = false;
+            Blank = Blank.None;
+            Refresh();
+            return;
+        }
         if (Step > 0) Go(Index, Step - 1);
         else if (Shown.LastOrDefault(i => i < Index, -1) is var previous and >= 0) Go(previous, int.MaxValue);
     }
@@ -285,10 +303,12 @@ public sealed class Presentation
                 if (Shown is [.., var last]) Go(last, int.MaxValue);
                 break;
             case Key.B or Key.OemPeriod:
+                Ended = false;   // B over the end shows the last slide again
                 Blank = Blank == Blank.Black ? Blank.None : Blank.Black;
                 Refresh();
                 break;
             case Key.W or Key.OemComma:
+                Ended = false;
                 Blank = Blank == Blank.White ? Blank.None : Blank.White;
                 Refresh();
                 break;

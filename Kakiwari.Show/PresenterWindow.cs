@@ -126,7 +126,7 @@ public sealed class PresenterWindow : Window
         {
             var next = _talk.NextShown(i);
             _next.Show(next >= 0 ? c.Slides[next] : null, c.Fonts, step: 0);
-            _nextLabel.Text = next >= 0 ? $"{Ui.Next}  {_talk.Page + 2}. {Label(c, next)}" : $"{Ui.Next}  {Ui.LastSlide}";
+            _nextLabel.Text = next >= 0 ? $"{Ui.Next}  {_talk.Page + 2}. {Label(c, next)}" : $"{Ui.Next}  {(_talk.Ended ? Ui.Over : Ui.LastSlide)}";
         }
 
         _point.Text = count > 0 ? Label(c, i) : "";
@@ -136,7 +136,7 @@ public sealed class PresenterWindow : Window
             : $"{_talk.Page + 1} / {c.Presented.Count}" + (_talk.StepCount > 1 ? $"  {Ui.Step(_talk.Step + 1, _talk.StepCount)}" : "");
 
         var errors = c.Diagnostics.Count(d => d.Severity == Severity.Error);
-        var blank = _talk.Blank switch { Blank.Black => Ui.BlackScreen + "  ", Blank.White => Ui.WhiteScreen + "  ", _ => "" };
+        var blank = _talk.Ended ? Ui.EndOfShow + "  " : _talk.Blank switch { Blank.Black => Ui.BlackScreen + "  ", Blank.White => Ui.WhiteScreen + "  ", _ => "" };
         _status.Text = blank + (errors > 0 ? Ui.Errors(errors) + "  " : "")
             + Ui.Keys;
         _status.Foreground = errors > 0 || _talk.Blank != Blank.None ? Warn : Dim;
