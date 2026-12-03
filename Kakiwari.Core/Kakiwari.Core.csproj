@@ -9,4 +9,8 @@
   <ItemGroup>
     <InternalsVisibleTo Include="Kakiwari.Tests" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- The faces every machine measures with, so a line breaks in the same place everywhere: Noto Sans JP and Cascadia Mono, both SIL Open Font License 1.1 (fonts/LICENSE-*.txt). -->
+    <Content Include="..\fonts\*.otf;..\fonts\*.ttf;..\fonts\*.txt" Link="fonts\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

@@ -1,0 +1,47 @@
+// コードの見本。フェンスの言語名で色分けが決まる。
+deck コードを見せる
+  audience 開発者
+  goal コードのスライドの書き方を知る
+  time 5m
+  look ink
+
+slide code
+  point 変わらないブロックは、前の木からそのまま受け取る
+  ```csharp
+  // 前回の木と同じテキストのブロックは、同じ緑ノードを使い回す
+  public static SyntaxTree Parse(string text, SyntaxTree? previous = null)
+  {
+      var (green, diagnostics) = Parser.Parse(text);
+      if (previous is null) return new SyntaxTree(green, diagnostics);
+      var reused = Reuse(green, previous.Green);   // 組版のキャッシュも生きる
+      return new SyntaxTree(reused, diagnostics);
+  }
+  ```
+
+slide compare
+  point 測ってから報告すれば、推測は要らない
+  side 見積もる
+    ```python
+    # 1 文字を 0.6 em と見積もる
+    width = len(text) * size * 0.6
+    if width > 1664:
+        print("たぶん、はみ出す")
+    ```
+  side 測る
+    ```python
+    # 実際のフォントで測る
+    width = font.measure(text, size)
+    if width > 1664:
+        report("KW301", width - 1664)
+    ```
+
+slide code
+  point スライドも、数行のコードになる
+  ```kakiwari
+  slide chart
+    point 売上は 3 年で 2 倍になった
+    highlight 2026
+    series 売上
+      2024 6.1
+      2026 12.4
+  ```

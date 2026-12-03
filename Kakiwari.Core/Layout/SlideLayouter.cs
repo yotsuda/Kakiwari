@@ -364,29 +364,67 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
     private void Code()
     {
         var top = Headline();
-        var code = _slide.Code;
-        if (code is null) return;
-        const float pad = 40;
-        var height = code.Lines.Count * Mono.LineHeight + 2 * pad;
-        _out.Elements.Add(new RectElement(Margin, top, ContentWidth, height, _p.Surface, 6));
+        if (_slide.Code is { } code) DrawCode(code, Margin, top, ContentWidth, Mono, 40);
+    }
+
+    /// <summary>Code inside an item (a card, a side of a compare): smaller, on the same surface.</summary>
+    private static readonly TextStyle ItemCode = new(24, Leading: 1.5f);
+
+    private const float ItemCodePad = 20;
+
+    private static float CodeHeight(CodeListing code, TextStyle style, float pad) => code.Lines.Count * style.LineHeight + 2 * pad;
+
+    /// <summary>
+    /// A code block on its surface, colored by the language its fence names. Lines never wrap; a line
+    /// too wide is reported. The whole block is one text box in the PPTX, its colors kept per run.
+    /// </summary>
+    private float DrawCode(CodeListing code, float x, float top, float width, TextStyle style, float pad)
+    {
+        var height = CodeHeight(code, style, pad);
+        _out.Elements.Add(new RectElement(x, top, width, height, _p.Surface, 6));
+        var lines = CodeHighlighter.Highlight(code.Lines, code.Language);
+        var boxLines = new List<IReadOnlyList<(string, FaceKind, Rgb)>>();
         var y = top + pad;
-        for (var i = 0; i < code.Lines.Count; i++)
+        var widest = 0f;
+        for (var i = 0; i < lines.Count; i++)
         {
-            var line = code.Lines[i];
-            var width = fonts.Measure(FaceKind.Mono, Mono.Size, line);
-            if (width > ContentWidth - 2 * pad)
+            var runs = new List<(string, FaceKind, Rgb)>();
+            var rx = x + pad;
+            foreach (var (text, kind) in lines[i])
             {
-                var chars = (int)MathF.Ceiling((width - (ContentWidth - 2 * pad)) / (Mono.Size * 0.6f));
-                _out.Diagnostics.Add(Diagnostic.Warning("KW302", $"This code line is {width - (ContentWidth - 2 * pad):0} px too wide (about {chars} characters).",
+                var fill = CodeColor(kind);
+                if (!string.IsNullOrWhiteSpace(text))
+                    _out.Elements.Add(new TextElement(rx, Baseline(y, style), text, style.Size, FaceKind.Mono, fill) { Boxed = true });
+                runs.Add((text, FaceKind.Mono, fill));
+                rx += fonts.Measure(FaceKind.Mono, style.Size, text);
+            }
+            boxLines.Add(runs);
+            var lineWidth = rx - (x + pad);
+            widest = MathF.Max(widest, lineWidth);
+            if (lineWidth > width - 2 * pad)
+            {
+                var over = lineWidth - (width - 2 * pad);
+                var chars = (int)MathF.Ceiling(over / (style.Size * 0.6f));
+                _out.Diagnostics.Add(Diagnostic.Warning("KW302", $"This code line is {over:0} px too wide (about {chars} characters).",
                     code.LineSpans[i], "Code does not wrap: break the line, or shorten names."));
             }
-            if (line.Length > 0)
-                _out.Elements.Add(new TextElement(Margin + pad, Baseline(y, Mono), line, Mono.Size, FaceKind.Mono, _p.Fg));
-            Check(y + Mono.LineHeight + pad, code.LineSpans[i]);
-            y += Mono.LineHeight;
+            Check(y + style.LineHeight + pad, code.LineSpans[i]);
+            y += style.LineHeight;
         }
-        Region(code.Span, Margin, top, ContentWidth, height);
+        _out.Elements.Add(new TextBox(x + pad, top + pad, MathF.Max(widest, 1), style.LineHeight, style.Size, false, boxLines));
+        Region(code.Span, x, top, width, height);
+        return top + height;
     }
+
+    /// <summary>Code colors from the look: keywords in the accent, comments muted, strings a tint between text and accent.</summary>
+    private Rgb CodeColor(CodeToken kind) => kind switch
+    {
+        CodeToken.Keyword => _p.Accent,
+        CodeToken.Number => _p.Accent,
+        CodeToken.Comment => _p.Muted,
+        CodeToken.String => _p.Fg.Mix(_p.Accent, 0.45f),
+        _ => _p.Fg,
+    };
 
     private void Image()
     {
@@ -939,7 +977,11 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
         for (var i = 0; i < paras.Count; i++)
         {
             if (i > 0) y += blocks[i].Style.Size * 0.35f;
-            if (paras[i].ImagePath is { } path)
+            if (paras[i].Code is { } code)
+            {
+                y = DrawCode(code, x, y, width, ItemCode, ItemCodePad);
+            }
+            else if (paras[i].ImagePath is { } path)
             {
                 if (LoadImage(path, paras[i].Span) is { } image)
                     PlaceImage(image, paras[i].Span, x, y, width, ItemImageHeight, cover: true, (0.5f, 0.5f), center: false);
@@ -961,7 +1003,8 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
     }
 
     private static float ParasHeight(IReadOnlyList<Para> paras, List<TextBlock> blocks) =>
-        paras.Zip(blocks).Sum(pb => pb.First.ImagePath is null ? pb.Second.Height : ItemImageHeight)
+        paras.Zip(blocks).Sum(pb => pb.First.Code is { } code ? CodeHeight(code, ItemCode, ItemCodePad)
+            : pb.First.ImagePath is null ? pb.Second.Height : ItemImageHeight)
         + Math.Max(0, blocks.Count - 1) * (blocks.Count > 0 ? blocks[0].Style.Size * 0.35f : 0);
 
     private List<TextBlock> Typeset(TextValue? value, TextStyle style, float width, Wrap wrap)

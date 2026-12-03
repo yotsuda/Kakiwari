@@ -348,10 +348,7 @@ public sealed class Binder
                         _diagnostics.Add(Diagnostic.Error("KW203", $"A `{kind.Name}` slide takes no code block.", child.Span, "Use `slide code`."));
                         break;
                     }
-                    var tokens = child.ChildTokens().ToList();
-                    var code = tokens.Where(t => t.Kind == SyntaxKind.CodeLineToken).ToList();
-                    slide.Code = new CodeListing(tokens[0].Text.TrimStart('`').Trim(),
-                        code.Select(t => t.Text).ToList(), code.Select(t => t.Span).ToList(), child.Span);
+                    slide.Code = ReadCode(child);
                     break;
             }
         }
@@ -492,6 +489,12 @@ public sealed class Binder
         foreach (var child in line.ChildNodes())
         {
             if (child.Kind == SyntaxKind.BulletLine) body.Add(BulletPara(child));
+            else if (child.Kind == SyntaxKind.CodeBlock)
+            {
+                var code = ReadCode(child);
+                body.Add(new Para([], child.Span) { Code = code });
+                continue;
+            }
             else if (child.ChildTokens().FirstOrDefault() is { } t)
             {
                 var image = ImageLine.Match(t.Text);
@@ -615,6 +618,14 @@ public sealed class Binder
     }
 
     private static readonly System.Text.RegularExpressions.Regex ImageLine = new(@"^!\[(?<alt>[^\]]*)\]\((?<src>[^)]+)\)$");
+
+    /// <summary>A ``` block: its language (after the fence) and its lines, as written.</summary>
+    private static CodeListing ReadCode(SyntaxNode block)
+    {
+        var tokens = block.ChildTokens().ToList();
+        var lines = tokens.Where(t => t.Kind == SyntaxKind.CodeLineToken).ToList();
+        return new CodeListing(tokens[0].Text.TrimStart('`').Trim(), lines.Select(t => t.Text).ToList(), lines.Select(t => t.Span).ToList(), block.Span);
+    }
 
     private static Para BulletPara(SyntaxNode bullet)
     {

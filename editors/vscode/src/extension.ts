@@ -60,7 +60,7 @@ function openPreview(context: vscode.ExtensionContext): void {
     if (!editor || editor.document.languageId !== 'kakiwari') return;
     const uri = editor.document.uri.toString();
     if (!preview) {
-        preview = new Preview(context, (line, target) => reveal(target, line), (order, target) => reorder(target, order));
+        preview = new Preview(context, (line, target) => reveal(target, line), (order, target) => reorder(target, order), fontsDir);
         preview.onDispose(() => { preview = undefined; });
     }
     preview.show(uri, latest.get(uri));
@@ -143,6 +143,7 @@ function serverPath(context: vscode.ExtensionContext): string | undefined {
     }
     const shadow = path.join(shadowRoot, `${process.pid}-${Date.now()}`);
     fs.cpSync(source, shadow, { recursive: true });
+    fontsDir = path.join(shadow, 'fonts');
 
     // The presentation viewer: shipped beside the server (so it was copied with it), or in development
     // the repository's own build.
@@ -155,6 +156,8 @@ function serverPath(context: vscode.ExtensionContext): string | undefined {
 }
 
 let showPath: string | undefined;
+/** The faces shipped beside the server; the preview loads them. */
+let fontsDir: string | undefined;
 
 /** Presents the deck in the viewer, from the slide the cursor is on. */
 async function present(): Promise<void> {

@@ -1,3 +1,5 @@
+import * as fs from 'fs';
+import * as path from 'path';
 import * as vscode from 'vscode';
 
 export interface PreviewSlide {
@@ -29,12 +31,17 @@ export class Preview {
 
     constructor(context: vscode.ExtensionContext,
         onReveal: (line: number, uri: string) => void,
-        onReorder: (order: number[], uri: string) => void) {
+        onReorder: (order: number[], uri: string) => void,
+        fontsDir?: string) {
         this.panel = vscode.window.createWebviewPanel('kakiwari.preview', 'Kakiwari', {
             viewColumn: vscode.ViewColumn.Beside,
             preserveFocus: true,
-        }, { enableScripts: true, retainContextWhenHidden: true });
-        this.panel.webview.html = html(nonce());
+        }, {
+            enableScripts: true,
+            retainContextWhenHidden: true,
+            localResourceRoots: fontsDir ? [vscode.Uri.file(fontsDir)] : [],
+        });
+        this.panel.webview.html = html(nonce(), this.panel.webview.cspSource, fontFaces(this.panel.webview, fontsDir));
         this.panel.webview.onDidReceiveMessage((m: { type: string; line: number; order: number[] }) => {
             if (m.type === 'reveal' && this.uri) onReveal(m.line, this.uri);
             if (m.type === 'reorder' && this.uri) onReorder(m.order, this.uri);
@@ -68,13 +75,34 @@ function nonce(): string {
     return Array.from({ length: 32 }, () => chars[Math.floor(Math.random() * chars.length)]).join('');
 }
 
-function html(nonce: string): string {
+/**
+ * The faces shipped with Kakiwari, loaded into the preview under the family names the SVG asks for:
+ * the preview then draws with the very files the layout measured with, installed on this machine or not.
+ */
+function fontFaces(webview: vscode.Webview, dir: string | undefined): string {
+    if (!dir || !fs.existsSync(dir)) return '';
+    const faces: [string, string, number][] = [
+        ['NotoSansJP-Regular.otf', 'Noto Sans JP', 400],
+        ['NotoSansJP-Bold.otf', 'Noto Sans JP', 700],
+        ['CascadiaMono-Regular.ttf', 'Cascadia Mono', 400],
+    ];
+    return faces
+        .filter(([file]) => fs.existsSync(path.join(dir, file)))
+        .map(([file, family, weight]) => {
+            const url = webview.asWebviewUri(vscode.Uri.file(path.join(dir, file)));
+            return `@font-face { font-family: '${family}'; font-weight: ${weight}; src: url('${url}'); }`;
+        })
+        .join('\n');
+}
+
+function html(nonce: string, cspSource: string, faces: string): string {
     return /* html */ `<!DOCTYPE html>
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'nonce-${nonce}';">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; font-src ${cspSource}; style-src 'unsafe-inline'; script-src 'nonce-${nonce}';">
 <style>
+${faces}
   body { margin: 0; padding: 0; background: var(--vscode-editor-background); color: var(--vscode-foreground);
          font-family: var(--vscode-font-family); font-size: 12px; }
   header { position: sticky; top: 0; z-index: 1; display: flex; gap: 12px; align-items: center; padding: 6px 12px;

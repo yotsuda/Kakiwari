@@ -20,6 +20,9 @@ public sealed record Para(IReadOnlyList<Inline> Inlines, TextSpan Span, bool Bul
     /// <summary>A line written <c>![alt](path)</c>: a picture in place of text. <see cref="Plain"/> is then the alt text.</summary>
     public string? ImagePath { get; init; }
 
+    /// <summary>A ``` fence inside an item: code in place of text.</summary>
+    public CodeListing? Code { get; init; }
+
     public string Plain => string.Concat(Inlines.Select(i => i.Text));
 }
 

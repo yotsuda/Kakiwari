@@ -106,11 +106,34 @@ public sealed class FontSet
         return (any, any.FamilyName);
     }
 
+    /// <summary>A bundled face first (the same on every machine), then an installed one.</summary>
     private static SKTypeface? Find(string family, SKFontStyle style)
     {
+        var bold = style.Weight >= (int)SKFontStyleWeight.SemiBold;
+        var bundled = Bundled.Where(f => string.Equals(f.FamilyName, family, StringComparison.OrdinalIgnoreCase)).ToList();
+        if (bundled.Count > 0)
+            return bundled.OrderBy(f => Math.Abs(f.FontStyle.Weight - (bold ? 700 : 400))).First();
         var face = SKFontManager.Default.MatchFamily(family, style);
         return face is not null && string.Equals(face.FamilyName, family, StringComparison.OrdinalIgnoreCase) ? face : null;
     }
+
+    /// <summary>
+    /// The folder of the faces shipped with Kakiwari: <c>KAKIWARI_FONTS</c> if set, else <c>fonts</c> beside
+    /// the program. The preview and the presentation viewer load the same files.
+    /// </summary>
+    public static string BundledDirectory =>
+        Environment.GetEnvironmentVariable("KAKIWARI_FONTS") is { Length: > 0 } dir ? dir : Path.Combine(AppContext.BaseDirectory, "fonts");
+
+    private static readonly Lazy<IReadOnlyList<SKTypeface>> s_bundled = new(() =>
+        Directory.Exists(BundledDirectory)
+            ? Directory.EnumerateFiles(BundledDirectory)
+                .Where(f => f.EndsWith(".otf", StringComparison.OrdinalIgnoreCase) || f.EndsWith(".ttf", StringComparison.OrdinalIgnoreCase))
+                .Select(f => SKTypeface.FromFile(f)) // not the method group: Select would pass the item's index as the face index
+                .Where(f => f is not null)
+                .ToList()
+            : []);
+
+    public static IReadOnlyList<SKTypeface> Bundled => s_bundled.Value;
 }
 
 /// <summary><see cref="Head"/> is the headline face, always bold.</summary>
