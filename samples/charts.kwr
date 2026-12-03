@@ -76,3 +76,29 @@ slide chart/table
     - 中部 2.5
     - 西日本 3.1
     - 九州 1.2
+
+slide chart/stacked
+  point 伸びは地方と APAC から来ている
+  unit 億円
+  - 関東
+    - 2024 11
+    - 2025 12
+    - 2026 13
+  - 地方
+    - 2024 4
+    - 2025 6
+    - 2026 8
+  - APAC @key
+    - 2024 1
+    - 2025 2
+    - 2026 5
+
+slide chart/waterfall @build
+  point 前期の 30 億円は、新規で増え解約で減って 36 億円になった
+  unit 億円
+  total 今期
+  - 前期 30
+  - 新規 9.5 @key @callout(APAC の大型受注 3 件)
+  - 解約 -4.0
+  - 単価改定 0.5
+

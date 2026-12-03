@@ -12,9 +12,9 @@
 試作 0.2。動くもの:
 
 - 構文（red-green、完全に戻せる、ブロック単位の再利用）、binder、組版、SVG/PNG/PDF/一覧画像
-- 型 30 種、名前は `分類/名前`（DESIGN 5.3g）: deck/{cover,divider,closing}, text/{statement,plain,quote,code},
-  list/{cards,stats}, process/{steps,chevron,cycle,timeline,gantt,flow,funnel}, relation/{venn,radial,matrix,compare},
-  hierarchy/{tree,pyramid}, chart/{column,bar,line,pie,table}, picture/{image,figure,photo}, layout/split
+- 型 33 種、名前は `分類/名前`（DESIGN 5.3g）: deck/{cover,divider,closing}, text/{statement,plain,quote,code},
+  list/{cards,stats}, process/{steps,chevron,cycle,timeline,gantt,flow,sequence,funnel}, relation/{venn,radial,matrix,compare},
+  hierarchy/{tree,pyramid}, chart/{column,bar,line,stacked,waterfall,pie,table}, picture/{image,figure,photo}, layout/split
 - すべての型が同じ中身（point, sub, body, `- 項目` の木, 表の行, コード, edge）を読む。描けない中身はエラーにせず KW211（情報）
 - layout/split: 1 枚を 2〜3 列に分け、各列に好きな型（panel）を置く
 - 型名の上で Ctrl+Shift+↑/↓ で全型を順に（端で止まる）、Ctrl+Shift+PgUp/PgDn で分類の先頭へ。プレビューの「⇄ 型」ギャラリーは分類の見出しつき
@@ -33,14 +33,15 @@
 - slide 行の CodeLens: 発表でのページ（`p. 3 / 12`、スライドに印刷される番号）。`@skip` は「skipped · not presented」
 - 画面の言葉は英語が元で、表示言語が日本語なら日本語（VS Code 拡張・CodeLens・HTML の再生。DESIGN 7）
 - 動きのテーマ: `deck` の `motion calm | lively | none`。部分の出方は型が決める（棒は軸から伸び、扇は開き、カードは浮き上がる）。HTML の再生と PPTX で動く（DESIGN 5.3）
-- テスト 286 件
-- 印（`@key`, `@muted`, `@todo(…)`, `@build`, `@build(focus)`, `@step(n)`, `@skip`, `@handout`, `@was(…)`）: 行の終わりに意味を書く（DESIGN 5.3i）。
+- テスト 306 件
+- 印（`@key`, `@muted`, `@todo(…)`, `@build`, `@build(focus)`, `@step(n)`, `@skip`, `@handout`, `@was(…)`, `@callout(…)`, `@at(…)`）: 行の終わりに意味を書く（DESIGN 5.3i）。
   動きは HTML の再生で → で進み、PPTX ではクリックで表示するアニメーションになる。`@skip` は発表しない予備のスライド（PPTX では非表示スライド）。
   プレビューには、段の番号（部分を点線で囲んで何回目のクリックで出るか）と `@todo` のメモを重ねる（見出しの「段・メモ」で消せる。スライドには描かれない）
 - サンプル: `samples/kakiwari.kwr`、`samples/acme/`（テンプレート）、`samples/images/`、`samples/diagrams.kwr`、`samples/charts.kwr`
 - 試用（docs/trials）: 新しい会話の AI が、ガイドと MCP だけで 3 本のデッキを書き、つまずいた所を記録した（2026-12-03）。
-  直したことは DESIGN 5.3j。残り: グラフ上の注釈、2 者のやりとりの図（シーケンス図）、積み上げ棒・滝グラフ、
-  matrix の位置を名前で書く、compare の「推す側」と前後の向きを分ける、1 枚に `@key` が 2 つのときの色分け（ユーザー未決定）
+  直したことは DESIGN 5.3j。試用で足りなかったもの（注釈、シーケンス図、積み上げ棒・滝グラフ、matrix の位置、
+  compare の推す側、2 つの `@key`）も作った。Kakiwari の機能は AI（書き手）が決めてよい（2026-12-03 ユーザー決定）。
+  次は、新しい会話で同じ 3 つのプロンプトを試して、直ったかを確かめる。
 
 ## 2. コマンド
 

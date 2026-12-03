@@ -109,3 +109,12 @@ slide process/flow
   edge compile -> error エラーあり
   edge compile -> write エラーなし
   edge error -> ai 直して再挑戦
+
+slide process/sequence @build
+  point 話し始める前に、3 回のあいさつで道をつなぐ
+  - ブラウザ #browser
+  - サーバー #server
+  edge browser -> server 「話せますか？」
+  edge server -> browser 「話せます。そちらは？」
+  edge browser -> server 「はい、始めましょう」
+

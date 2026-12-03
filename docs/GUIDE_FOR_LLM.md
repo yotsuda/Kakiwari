@@ -80,10 +80,10 @@ changing one word.
 | the frame of the talk                           | `deck/cover`, `deck/divider`, `deck/closing`             |
 | one claim, a quotation, a few paragraphs, code  | `text/statement`, `text/quote`, `text/plain`, `text/code` |
 | parallel ideas, a few figures                   | `list/cards`, `list/stats`                               |
-| things in order                                 | `process/steps`, `process/chevron`, `process/cycle`, `process/timeline`, `process/gantt`, `process/flow`, `process/funnel` |
+| things in order                                 | `process/steps`, `process/chevron`, `process/cycle`, `process/timeline`, `process/gantt`, `process/flow`, `process/sequence`, `process/funnel` |
 | how things stand to each other                  | `relation/venn`, `relation/radial`, `relation/matrix`, `relation/compare` |
 | what rests on or comes under what               | `hierarchy/tree`, `hierarchy/pyramid`                    |
-| numbers                                         | `chart/column`, `chart/bar`, `chart/line`, `chart/pie`, `chart/table` |
+| numbers                                         | `chart/column`, `chart/bar`, `chart/line`, `chart/stacked`, `chart/waterfall`, `chart/pie`, `chart/table` |
 | a picture                                       | `picture/image`, `picture/figure`, `picture/photo`       |
 | a diagram and the words about it                | `layout/split`                                           |
 
@@ -134,9 +134,15 @@ decides how it is drawn. A mark belongs to the line it marks: `@key` goes on the
 - `@key` on an item, a row or a tag: the one the point is about. A card is filled with the accent,
   a step's number, a bar, a row, a slice or a level takes the accent and the others go quiet.
   Use one per slide: in a `layout/split`, a key in each panel paints both in the same color, which
-  reads as "the same thing".
+  reads as "the same thing" (KW216).
 - `@was(107%)` on a `list/stats` figure: the value before, set small above it (`107% →`), so the
   audience reads the change and not only where it stands.
+- `@callout(what happened)` on a data point of a column, bar, line or waterfall chart: a few words
+  set beside it on the chart. One or two per chart; the rest goes in `note`.
+- `@at(tr)` on a `relation/matrix` item: its quadrant, `tl`, `tr`, `bl` or `br` (top = high on the
+  y-axis, right = high on the x-axis), so you place it by meaning instead of by order.
+- On `relation/compare`, `@key` on a side makes it the favored one; without it the second side is.
+  Keep the sides in their natural order (before, then after) and mark the one the point is for.
 - `@muted` on an item, a row or a tag: a side note, drawn quiet (what has ended, what is for reference).
 - `@todo(what is left)` on any line: unfinished. Reported (KW212) until it is removed, so a draft can
   be written and finished later.
@@ -196,7 +202,11 @@ line under it. Kakiwari places the boxes, draws the lines and measures every lab
 wide or too deep to read is reported (KW307). A `process/flow` joins its items in order; for
 branches, name items (`- API server #api`, a one-word label is its own name) and join them with
 `edge api -> db writes`. The boxes are placed in layers along the arrows, an edge that runs back
-goes round the outside, and a word too wide for its box is reported (KW315). A `process/gantt` puts
+goes round the outside, and a word too wide for its box is reported (KW315). For an exchange
+(a handshake, a request and its response, who tells whom what), use `process/sequence`: the items
+are the participants, side by side, and each `edge a -> b what is said` is a message, an arrow
+between their lifelines, top to bottom in the order written (`edge a -> a` is a loop: it works
+something out). Under `@build` the messages come one by one. A `process/gantt` puts
 periods on one axis: the first line under an item is its period (`2018 – 2021.9`; `2023.11 –` for
 one still running, drawn in the accent; `2018 – 2021.9 – 2026.6` adds a thin tail for the time it
 lingered), the lines after it a note under the label.
@@ -214,10 +224,15 @@ slide hierarchy/tree
 Charts read the items as data: `- <label> <value>`, one per point. For several series, an item is
 a series and its points are bullets under it. `unit` names the unit; the point marked `@key` is in
 the accent color and the rest are muted, which is usually what the point is about.
+`chart/stacked` cuts columns into parts (a series per part, its points under it, the total written
+over each column). `chart/waterfall` builds a total step by step: each item a part added (below
+zero, taken away), floating from where the last one ended, then the total (`total <label>`, or
+`total none`); the first item can be the starting amount. Use it for how an amount splits up,
+or how last year's figure became this year's.
 `chart/table` shows the same data as a table; it also takes `| a | b |` rows (the first is the
 header), or makes items that are not data into two columns. A value is shown as written (`2.0`
 stays `2.0`). A `chart/pie` always shows each slice's share of the total, as a percentage, whatever
-the values are: for amounts whose total matters, use `chart/bar` and say the total in the point.
+the values are: for amounts whose total matters, use `chart/waterfall`, which shows the parts and the total.
 `source` is set small under the slide: the source of the data, or how a measure is defined.
 
 ```kakiwari
