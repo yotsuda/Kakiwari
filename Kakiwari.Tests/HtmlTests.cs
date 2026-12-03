@@ -62,6 +62,17 @@ public class HtmlTests
         Assert.Contains("<html lang=\"en\">", HtmlWriter.Write(Compilation.Create("deck d\n  lang en\n\nslide text/statement\n  point 日本語\n")));
     }
 
+    [Theory]
+    [InlineData("column")]
+    [InlineData("bar")]
+    [InlineData("line")]
+    public void A_callout_is_set_beside_its_point(string kind)
+    {
+        var c = Compilation.Create($"slide chart/{kind}\n  point p\n  - Q1 4.2\n  - Q2 4.8 @callout(New onboarding)\n  - Q3 5.5\n");
+        Assert.DoesNotContain(c.Diagnostics, d => d.Severity is Severity.Error or Severity.Warning && d.Code != "KW401");
+        Assert.Contains(c.Slides[0].Elements, e => e is Kakiwari.Layout.TextElement { Text: "New onboarding" } || e is Kakiwari.Layout.TextElement t && t.Text.StartsWith("New", StringComparison.Ordinal));
+    }
+
     [Fact]
     public void The_story_marks_a_skipped_slide()
     {

@@ -148,7 +148,9 @@ public sealed partial class SlideLayouter
         ReportCrowdedLabels(labels, series);
         var labelH = labels.Max(l => l.Height);
         var unitH = unit is null ? 0 : Small.LineHeight + 8;
-        var plot = (X: left, Y: area.Y + unitH + valueStyle.LineHeight, W: area.X + area.W - left, H: area.H - unitH - valueStyle.LineHeight - labelH - 16);
+        var calloutW = MathF.Min(MathF.Max(slot * 1.6f, 260), 440);
+        var calloutH = CalloutRoom(series, calloutW);
+        var plot = (X: left, Y: area.Y + unitH + valueStyle.LineHeight + calloutH, W: area.X + area.W - left, H: area.H - unitH - valueStyle.LineHeight - calloutH - labelH - 16);
         if (plot.H < 120) { Overflow(120 - plot.H, _slide.HeaderSpan); return; }
 
         float Y(double v) => plot.Y + plot.H - (float)((v - low) / (high - low)) * plot.H;
@@ -173,6 +175,8 @@ public sealed partial class SlideLayouter
                     var vy = point.Value >= 0 ? y1 - value.Height - 4 : y2 + 4;
                     Draw(value, x + barW / 2 - value.Width / 2, vy, _p.Fg, point.Span);
                 }
+                if (point.Callout is not null)
+                    DrawCallout(point, calloutW, x + barW / 2, (showValues && point.Value >= 0 ? y1 - valueStyle.LineHeight - 4 : y1) - 8);
                 Region(point.Span, x, y1, barW, y2 - y1);
             }
             Draw(labels[c], plot.X + c * slot + 6, plot.Y + plot.H + 12, _p.Muted, null, centerIn: slot - 12);
@@ -189,7 +193,9 @@ public sealed partial class SlideLayouter
         var labelW = MathF.Min(area.W * 0.3f, categories.Max(c => TextLayout.NaturalWidth(PlainPara(c), labelStyle, fonts)) + 8);
         var valueW = series.SelectMany(s => s.Points).Max(v => TextLayout.NaturalWidth(PlainPara(ValueText(v)), valueStyle, fonts)) + 16;
         var unitH = unit is null ? 0 : Small.LineHeight + 8;
-        var plot = (X: area.X + labelW + 20, Y: area.Y + unitH, W: area.W - labelW - 20 - valueW, H: area.H - unitH - Small.LineHeight - 12);
+        // Callouts stand to the right of the values, in a column of their own.
+        var calloutW = series.Any(s => s.Points.Any(p => p.Callout is not null)) ? MathF.Min(area.W * 0.26f, 420) : 0;
+        var plot = (X: area.X + labelW + 20, Y: area.Y + unitH, W: area.W - labelW - 20 - valueW - (calloutW > 0 ? calloutW + 16 : 0), H: area.H - unitH - Small.LineHeight - 12);
         var row = plot.H / categories.Count;
         var minRow = Small.LineHeight * series.Count * 0.9f;
         if (row < minRow) Overflow((minRow - row) * categories.Count, _slide.Series[0].Span);
@@ -223,6 +229,11 @@ public sealed partial class SlideLayouter
                 _out.Elements.Add(new RectElement(x1, y + 2, MathF.Max(1, x2 - x1), barH - 4, color(s, categories[c])));
                 var value = TextLayout.Typeset(PlainPara(ValueText(point)), valueStyle, valueW, Wrap.None, fonts);
                 Draw(value, x2 + 8, y + barH / 2 - value.Height / 2, _p.Fg, point.Span);
+                if (point.Callout is not null)
+                {
+                    var note = TextLayout.Typeset(PlainPara(point.Callout), Small with { Leading = 1.3f }, calloutW, Wrap.Pretty, fonts);
+                    Draw(note, x2 + 8 + value.Width + 24, y + barH / 2 - note.Height / 2, _p.Fg, point.Span);
+                }
                 Region(point.Span, x1, y, x2 - x1, barH);
             }
         }
@@ -243,7 +254,9 @@ public sealed partial class SlideLayouter
         ReportCrowdedLabels(labels, series);
         var labelH = labels.Max(l => l.Height);
         var unitH = unit is null ? 0 : Small.LineHeight + 8;
-        var plot = (X: left, Y: area.Y + unitH + valueStyle.LineHeight, W: right - left, H: area.H - unitH - valueStyle.LineHeight - labelH - 16);
+        var calloutW = MathF.Min(MathF.Max(slot * 1.6f, 260), 440);
+        var calloutH = CalloutRoom(series, calloutW);
+        var plot = (X: left, Y: area.Y + unitH + valueStyle.LineHeight + calloutH, W: right - left, H: area.H - unitH - valueStyle.LineHeight - calloutH - labelH - 16);
         if (plot.H < 120) { Overflow(120 - plot.H, _slide.HeaderSpan); return; }
 
         float Y(double v) => plot.Y + plot.H - (float)((v - low) / (high - low)) * plot.H;
@@ -270,6 +283,12 @@ public sealed partial class SlideLayouter
                 var last = i == points[^1].i;
                 var (vx, vy) = last ? (Xc(i) + 14, Y(p.Value) - value.Height / 2) : (Xc(i) - value.Width / 2, Y(p.Value) - value.Height - 12);
                 Draw(value, vx, vy, s == 0 ? _p.Fg : _p.Muted, p.Span);
+            }
+            foreach (var (i, p) in points.Where(t => t.p!.Callout is not null))
+            {
+                using var part = Part(p!.Span);
+                var labelled = i == points[^1].i ? 0 : keys.Contains(categories[i]) ? valueStyle.LineHeight + 12 : 0;
+                DrawCallout(p, calloutW, Xc(i), Y(p.Value) - 14 - labelled);
             }
         }
         for (var c = 0; c < categories.Count; c++)
@@ -334,6 +353,22 @@ public sealed partial class SlideLayouter
     /// <summary>As many decimals as the axis step needs (2.5 needs one), and no more.</summary>
     private static int Decimals(double step) =>
         Math.Min(3, Math.Round(step, 3).ToString(CultureInfo.InvariantCulture).Split('.') is [_, var d] ? d.Length : 0);
+
+    /// <summary>A point's `@callout`, set in small type, balanced over at most <paramref name="width"/>.</summary>
+    private TextBlock CalloutBlock(DataPoint p, float width) =>
+        TextLayout.Typeset(PlainPara(p.Callout!), Small with { Leading = 1.3f }, width, Wrap.Balance, fonts);
+
+    /// <summary>The room above a plot that callouts set over its tallest marks need (0: none).</summary>
+    private float CalloutRoom(List<Series> series, float width) =>
+        series.SelectMany(s => s.Points).Where(p => p.Callout is not null).Select(p => CalloutBlock(p, width).Height + 10).DefaultIfEmpty(0).Max();
+
+    /// <summary>A callout centered over a point, its last line just above <paramref name="bottom"/>, kept inside the slide's area.</summary>
+    private void DrawCallout(DataPoint p, float width, float cx, float bottom)
+    {
+        var block = CalloutBlock(p, width);
+        var x = Math.Clamp(cx - block.Width / 2, AreaLeft, AreaRight - block.Width);
+        Draw(block, x, bottom - block.Height, _p.Fg, p.Span, centerIn: block.Width);
+    }
 
     /// <summary>A value as written: as many decimals as it was written with (343, 7.8, 2.0), not as many as the most precise one.</summary>
     private static string ValueText(DataPoint p) =>

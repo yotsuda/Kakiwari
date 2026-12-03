@@ -526,6 +526,8 @@ public sealed class Binder
             if (mark.Name == "at" && mark.Arg?.Trim() is not ("tl" or "tr" or "bl" or "br"))
                 _diagnostics.Add(Diagnostic.Error("KW206", "`@at` takes a quadrant: `@at(tl)`, `@at(tr)`, `@at(bl)` or `@at(br)`.", mark.Span,
                     "t / b: high or low on the y-axis; l / r: low or high on the x-axis."));
+            if (mark.Name == "callout" && string.IsNullOrWhiteSpace(mark.Arg))
+                _diagnostics.Add(Diagnostic.Error("KW206", "`@callout` takes the words to set beside the point: `@callout(新しい導入手順)`.", mark.Span));
             if (mark.Name == "was" && string.IsNullOrWhiteSpace(mark.Arg))
                 _diagnostics.Add(Diagnostic.Error("KW206", "`@was` takes the value before: `@was(107%)`.", mark.Span));
         }
@@ -793,7 +795,7 @@ public sealed class Binder
                             nested ? "Under a series, one point per bullet: `- 2026 12.4`." : "A point is written `- <label> <value>`: `- 2026 12.4`."));
                     continue;
                 }
-                data.Add(new DataPoint(text[..cut].Trim(), value, item.Head.Span, item.Emphasis) { Decimals = raw.Contains('.') ? raw.Length - raw.IndexOf('.') - 1 : 0 });
+                data.Add(new DataPoint(text[..cut].Trim(), value, item.Head.Span, item.Emphasis) { Decimals = raw.Contains('.') ? raw.Length - raw.IndexOf('.') - 1 : 0, Callout = item.Marks.FirstOrDefault(m => m.Name == "callout")?.Arg?.Trim() });
             }
             if (data.Count > 0) slide.Series.Add(new Series(name, data, span));
         }

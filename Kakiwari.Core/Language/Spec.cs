@@ -301,6 +301,8 @@ public static class Spec
             MarkPlace.Item | MarkPlace.Row | MarkPlace.Panel, TakesArg: true, Example: "- 結論 @step(0)"),
         new("skip", "Leave the slide out of the talk and of HTML and PDF; it stays in the file, faint in the sheet and the preview, and a hidden slide in PowerPoint. Pages are numbered without it.",
             MarkPlace.Slide, Example: "slide chart/table @skip"),
+        new("callout", "On a data point of `chart/column`, `chart/bar` or `chart/line`: a few words set beside it on the chart, what happened there (`Q2 4.8 @callout(新しい導入手順)`). One or two per chart; the rest goes in `note`.",
+            MarkPlace.Item, TakesArg: true, Example: "- Q2 4.8 @callout(オンボーディング刷新)"),
         new("at", "On a `relation/matrix` item: the quadrant it goes in, `tl`, `tr`, `bl` or `br` (top = high on the y-axis, right = high on the x-axis), so you place it by meaning instead of by order.",
             MarkPlace.Item, TakesArg: true, Example: "- 人が深く読む @at(tr)"),
         new("was", "On a `list/stats` figure: the value before, shown small above it (`107% →`), so the audience reads the change, not only where it stands.",

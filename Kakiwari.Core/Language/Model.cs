@@ -81,6 +81,9 @@ public sealed record DataPoint(string Label, double Value, TextSpan Span, Emphas
 {
     /// <summary>The digits written after the point (2.0: one), so the chart shows the values as written.</summary>
     public int Decimals { get; init; }
+
+    /// <summary><c>@callout(…)</c>: a few words set beside the point on the chart (what happened there).</summary>
+    public string? Callout { get; init; }
 }
 
 public sealed record CodeListing(string Language, IReadOnlyList<string> Lines, IReadOnlyList<TextSpan> LineSpans, TextSpan Span);
