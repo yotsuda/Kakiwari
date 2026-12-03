@@ -119,9 +119,31 @@ function fontFaces(webview: vscode.Webview, dir: string | undefined): string {
         .join('\n');
 }
 
+/** The words of the preview, in VS Code's display language (English unless a translation is bundled in l10n/). */
+function texts(): Record<string, string> {
+    const t = vscode.l10n.t;
+    return {
+        waiting: t('Waiting for the language server…'),
+        overlays: t('Steps · Notes'),
+        overlaysTitle: t('Show the click each part comes at and the @todo notes (they are not drawn on the slides)'),
+        galleryHelp: t('The same content laid out as other kinds. Choosing one changes one word of the slide line (Ctrl+Z undoes it).'),
+        close: t('Close (Esc)'),
+        galleryTitle: t('Kinds for slide {0}', '{0}'),
+        current: t(' (current)'),
+        switchTitle: t('Change the kind'),
+        switchLabel: t('⇄ Kind'),
+        skipped: t('@skip · not presented'),
+        stats: t('{0} slides · laid out {1} in {2} ms', '{0}', '{1}', '{2}'),
+        errors: t('{0} errors', '{0}'),
+        warnings: t('{0} warnings', '{0}'),
+    };
+}
+
 function html(nonce: string, cspSource: string, faces: string): string {
+    const words = texts();
+    const say = (key: string) => words[key].replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
     return /* html */ `<!DOCTYPE html>
-<html lang="ja">
+<html lang="${vscode.env.language}">
 <head>
 <meta charset="UTF-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; font-src ${cspSource}; style-src 'unsafe-inline'; script-src 'nonce-${nonce}';">
@@ -181,14 +203,17 @@ ${faces}
 </head>
 <body>
 <header>
-  <span class="stats" id="stats">Waiting for the language server…</span>
-  <button id="overlays" class="on" title="段の番号と @todo のメモを重ねる（スライドには描かれない）">段・メモ</button>
+  <span class="stats" id="stats">${say('waiting')}</span>
+  <button id="overlays" class="on" title="${say('overlaysTitle')}">${say('overlays')}</button>
   <button data-columns="1" class="on">1</button><button data-columns="2">2</button><button data-columns="3">3</button>
 </header>
 <main id="slides" data-columns="1"></main>
-<div id="gallery"><div class="bar"><b id="galleryTitle"></b><span>同じ中身を、型を変えて組んだもの。選ぶと slide 行の 1 語が変わります（Ctrl+Z で戻せます）。</span><button id="galleryClose">閉じる (Esc)</button></div><div class="grid" id="galleryGrid"></div></div>
+<div id="gallery"><div class="bar"><b id="galleryTitle"></b><span>${say('galleryHelp')}</span><button id="galleryClose">${say('close')}</button></div><div class="grid" id="galleryGrid"></div></div>
 <script nonce="${nonce}">
   const vscode = acquireVsCodeApi();
+  const T = ${JSON.stringify(words).replace(/</g, '\\u003c')};
+  const fill = (text, ...args) => text.replace(/\\{(\\d)\\}/g, (_, i) => args[Number(i)]);
+  const escape = text => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
   const main = document.getElementById('slides');
   const stats = document.getElementById('stats');
   let slides = [];
@@ -255,7 +280,7 @@ ${faces}
   document.getElementById('galleryClose').addEventListener('click', closeGallery);
   document.addEventListener('keydown', e => { if (e.key === 'Escape') closeGallery(); });
   function showGallery(slide, items) {
-    document.getElementById('galleryTitle').textContent = 'スライド ' + slide + ' の型';
+    document.getElementById('galleryTitle').textContent = fill(T.galleryTitle, slide);
     galleryGrid.innerHTML = '';
     let category = '';
     for (const item of items) {
@@ -270,7 +295,7 @@ ${faces}
       choice.className = 'choice' + (item.current ? ' current' : '');
       const badges = (item.errors ? '<span class="error">✗ ' + item.errors + '</span>' : '')
                    + (item.warnings ? '<span class="warning">⚠ ' + item.warnings + '</span>' : '');
-      choice.innerHTML = '<div class="frame"></div><div class="name"><span>' + item.kind + (item.current ? '（今の型）' : '') + '</span>' + badges + '</div>';
+      choice.innerHTML = '<div class="frame"></div><div class="name"><span>' + item.kind + (item.current ? escape(T.current) : '') + '</span>' + badges + '</div>';
       choice.querySelector('.frame').innerHTML = item.svg;
       choice.addEventListener('click', () => {
         if (!item.current) vscode.postMessage({ type: 'setKind', slide, kind: item.kind });
@@ -301,8 +326,8 @@ ${faces}
       const badges = (s.errors ? '<span class="error">✗ ' + s.errors + '</span>' : '')
                    + (s.warnings ? '<span class="warning">⚠ ' + s.warnings + '</span>' : '');
       el.querySelector('.label').innerHTML = '<span>' + (i + 1) + '</span><span>' + s.kind + '</span>'
-        + (s.skipped ? '<span class="skip">@skip · not presented</span>' : '') + badges
-        + (s.switchable ? '<button class="switch" title="型を切り替える">⇄ 型</button>' : '');
+        + (s.skipped ? '<span class="skip">' + escape(T.skipped) + '</span>' : '') + badges
+        + (s.switchable ? '<button class="switch" title="' + escape(T.switchTitle) + '">' + escape(T.switchLabel) + '</button>' : '');
       const sw = el.querySelector('.switch');
       if (sw) sw.addEventListener('click', e => { e.stopPropagation(); vscode.postMessage({ type: 'alternatives', slide: i + 1 }); });
       const frame = el.querySelector('.frame');
@@ -336,8 +361,8 @@ ${faces}
     });
     const errors = incoming.reduce((n, s) => n + s.errors, 0);
     const warnings = incoming.reduce((n, s) => n + s.warnings, 0);
-    stats.textContent = incoming.length + ' slides · laid out ' + message.laidOut + ' in ' + message.ms + ' ms'
-      + (errors ? ' · ' + errors + ' errors' : '') + (warnings ? ' · ' + warnings + ' warnings' : '');
+    stats.textContent = fill(T.stats, incoming.length, message.laidOut, message.ms)
+      + (errors ? ' · ' + fill(T.errors, errors) : '') + (warnings ? ' · ' + fill(T.warnings, warnings) : '');
     follow(cursorLine, false);
   }
 

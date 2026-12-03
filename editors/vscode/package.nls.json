@@ -1,0 +1,13 @@
+{
+  "description": "Slides an AI can typeset: write what each slide says, Kakiwari measures and lays it out.",
+  "command.openPreview": "Open Preview to the Side",
+  "command.showStory": "Show the Story (one point per slide)",
+  "command.exportPptx": "Export to PowerPoint (.pptx)",
+  "command.exportHtml": "Export to HTML (one file for any browser)",
+  "command.nextKind": "Next Kind (on a slide or panel line)",
+  "command.previousKind": "Previous Kind (on a slide or panel line)",
+  "command.nextCategory": "First Kind of the Next Category (on a slide or panel line)",
+  "command.previousCategory": "First Kind of this or the Previous Category (on a slide or panel line)",
+  "command.present": "Present (from the slide at the cursor)",
+  "config.serverPath": "The language server (kakiwari-lsp). Empty: the one shipped with the extension, or in development the repository's build."
+}

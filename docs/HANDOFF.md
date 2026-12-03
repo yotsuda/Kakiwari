@@ -29,7 +29,8 @@
 - MCP サーバー（kakiwari-mcp）: readGuide / readDeck / proposeDeck / renderSlides / export（pptx・html・pdf）
 - 書体の同梱（fonts/、OFL）、コードの色分け、1 ファイルの HTML 書き出し
 - slide 行の CodeLens: 発表でのページ（`p. 3 / 12`、スライドに印刷される番号）。`@skip` は「skipped · not presented」
-- テスト 259 件
+- 画面の言葉は英語が元で、表示言語が日本語なら日本語（VS Code 拡張・CodeLens・ビューア。DESIGN 7）
+- テスト 260 件
 - 印（`@key`, `@muted`, `@todo(…)`, `@build`, `@build(focus)`, `@step(n)`, `@skip`）: 行の終わりに意味を書く（DESIGN 5.3i）。
   動きはビューアと HTML で → で進み、PPTX ではクリックで表示するアニメーションになる。`@skip` は発表しない予備のスライド（PPTX では非表示スライド）。
   プレビューには、段の番号（部分を点線で囲んで何回目のクリックで出るか）と `@todo` のメモを重ねる（見出しの「段・メモ」で消せる。スライドには描かれない）

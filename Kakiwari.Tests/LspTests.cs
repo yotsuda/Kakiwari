@@ -65,11 +65,13 @@ public class LspTests
         Assert.Empty(slides[1].GetProperty("parts").EnumerateArray());
     }
 
-    [Fact]
-    public async Task Each_slide_line_shows_its_page()
+    [Theory]
+    [InlineData("en-US", "skipped · not presented")]
+    [InlineData("ja", "skip · 発表しない")]
+    public async Task Each_slide_line_shows_its_page_in_the_client_language(string locale, string skipped)
     {
         var (rpc, client) = Start();
-        await rpc.InvokeWithParameterObjectAsync<JsonElement>("initialize", new { capabilities = new { } });
+        await rpc.InvokeWithParameterObjectAsync<JsonElement>("initialize", new { capabilities = new { }, locale });
         const string uri = "file:///c:/decks/pages.kwr";
         await rpc.NotifyWithParameterObjectAsync("textDocument/didOpen", new
         {
@@ -77,7 +79,7 @@ public class LspTests
         });
         Take(client.Diagnostics);
         var lenses = (await rpc.InvokeWithParameterObjectAsync<JsonElement>("textDocument/codeLens", new { textDocument = new { uri } })).EnumerateArray().ToList();
-        Assert.Equal(["p. 1 / 2", "skipped · not presented", "p. 2 / 2"], lenses.Select(l => l.GetProperty("command").GetProperty("title").GetString()));
+        Assert.Equal(["p. 1 / 2", skipped, "p. 2 / 2"], lenses.Select(l => l.GetProperty("command").GetProperty("title").GetString()));
         Assert.Equal([0, 3, 6], lenses.Select(l => l.GetProperty("range").GetProperty("start").GetProperty("line").GetInt32()));
     }
 

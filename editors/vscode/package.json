@@ -1,7 +1,7 @@
 {
   "name": "kakiwari",
   "displayName": "Kakiwari",
-  "description": "Slides an AI can typeset: write what each slide says, Kakiwari measures and lays it out.",
+  "description": "%description%",
   "version": "0.1.0",
   "publisher": "yotsuda",
   "private": true,
@@ -15,6 +15,7 @@
     "onLanguage:kakiwari"
   ],
   "main": "./out/extension.js",
+  "l10n": "./l10n",
   "contributes": {
     "languages": [
       {
@@ -49,49 +50,49 @@
     "commands": [
       {
         "command": "kakiwari.openPreview",
-        "title": "Open Preview to the Side",
+        "title": "%command.openPreview%",
         "category": "Kakiwari",
         "icon": "$(open-preview)"
       },
       {
         "command": "kakiwari.showStory",
-        "title": "Show the Story (one point per slide)",
+        "title": "%command.showStory%",
         "category": "Kakiwari"
       },
       {
         "command": "kakiwari.exportPptx",
-        "title": "Export to PowerPoint (.pptx)",
+        "title": "%command.exportPptx%",
         "category": "Kakiwari",
         "icon": "$(export)"
       },
       {
         "command": "kakiwari.exportHtml",
-        "title": "Export to HTML (one file for any browser)",
+        "title": "%command.exportHtml%",
         "category": "Kakiwari"
       },
       {
         "command": "kakiwari.nextKind",
-        "title": "Next Kind (on a slide or panel line)",
+        "title": "%command.nextKind%",
         "category": "Kakiwari"
       },
       {
         "command": "kakiwari.previousKind",
-        "title": "Previous Kind (on a slide or panel line)",
+        "title": "%command.previousKind%",
         "category": "Kakiwari"
       },
       {
         "command": "kakiwari.nextCategory",
-        "title": "First Kind of the Next Category (on a slide or panel line)",
+        "title": "%command.nextCategory%",
         "category": "Kakiwari"
       },
       {
         "command": "kakiwari.previousCategory",
-        "title": "First Kind of this or the Previous Category (on a slide or panel line)",
+        "title": "%command.previousCategory%",
         "category": "Kakiwari"
       },
       {
         "command": "kakiwari.present",
-        "title": "Present (from the slide at the cursor)",
+        "title": "%command.present%",
         "category": "Kakiwari",
         "icon": "$(play)"
       }
@@ -158,7 +159,7 @@
         "kakiwari.server.path": {
           "type": "string",
           "default": "",
-          "description": "The language server (kakiwari-lsp). Empty: the one shipped with the extension, or in development the repository's build."
+          "description": "%config.serverPath%"
         }
       }
     }

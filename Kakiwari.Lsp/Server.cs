@@ -48,8 +48,22 @@ public sealed class Server(JsonRpc rpc)
 
     // ---- lifecycle --------------------------------------------------------------------------------
 
+    /// <summary>
+    /// The client's display language (LSP's <c>locale</c>, such as <c>ja</c> or <c>en-US</c>), for the few
+    /// words the server shows people directly (code lenses). Diagnostics stay English: they are read by AI authors too.
+    /// </summary>
+    private string _locale = "en";
+
+    private string Say(string english, string japanese) => _locale.StartsWith("ja", StringComparison.OrdinalIgnoreCase) ? japanese : english;
+
     [JsonRpcMethod("initialize")]
-    public object Initialize(JsonElement _) => new
+    public object Initialize(JsonElement p)
+    {
+        if (p.ValueKind == JsonValueKind.Object && p.TryGetProperty("locale", out var locale) && locale.GetString() is { Length: > 0 } l) _locale = l;
+        return Capabilities();
+    }
+
+    private static object Capabilities() => new
     {
         capabilities = new
         {
@@ -453,7 +467,7 @@ public sealed class Server(JsonRpc rpc)
             var lenses = new List<object>();
             foreach (var slide in c.Deck.Slides)
             {
-                var title = slide.Skipped ? "skipped · not presented" : $"p. {++page} / {pages}";
+                var title = slide.Skipped ? Say("skipped · not presented", "skip · 発表しない") : $"p. {++page} / {pages}";
                 lenses.Add(new { range = Range(text, slide.HeaderSpan), command = new { title, command = "" } });
             }
             return lenses;

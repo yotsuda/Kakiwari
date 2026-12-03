@@ -312,6 +312,14 @@ AI（私）がスライドを作るときの手順は、次の 5 段になる。
 - **editors/vscode**: 薄いクライアントとプレビュー（Webview）。TypeScript は VS Code の仕組み上必要なので使い、
   esbuild で 1 ファイルにまとめる。npm は開発時だけ使い、実行時に Node は要らない（動くのは VS Code 自身の中）。
 - ブラウザで測る案（Playwright）は捨てた。Node に依存し、測定がブラウザの都合に左右されるため。
+- **表示の言語**（2026-12-03、世界中で使ってもらうため）: 人が見る画面の言葉は英語を元にし、表示言語が日本語なら日本語で出す。
+  - VS Code 拡張: VS Code の標準の仕組み。コマンド名などは `package.nls.json` / `package.nls.ja.json`、
+    コードとプレビューの言葉は `vscode.l10n.t('英語')` と `l10n/bundle.l10n.ja.json`（鍵は英語の文そのもの）。
+    プレビューの言葉は拡張側で訳してから Webview に渡す。
+  - 言語サーバー: `initialize` の `locale` を見て、人に直接見せる少しの言葉（CodeLens）だけを訳す。
+  - ビューア（kakiwari-show）: OS の表示言語（`CurrentUICulture`）。言葉は `Ui.cs` に英語と日本語を並べて書く。
+  - 訳さないもの: 診断・ヒント・MCP・CLI・`GUIDE_FOR_LLM.md`（AI も読むので英語）、禁則文字や「2021年9月」の読み取り（日本語の文章を扱うための仕組み）。
+  - 言語を足すときは、`package.nls.<言語>.json`、`l10n/bundle.l10n.<言語>.json`、`Ui.cs` の列、サーバーの `Say` を足す。
 
 ## 8. 次にやること（未着手）
 

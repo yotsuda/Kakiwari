@@ -1,0 +1,31 @@
+using System.Globalization;
+
+namespace Kakiwari.Show;
+
+/// <summary>
+/// The viewer's words, in the system's display language: Japanese on a Japanese Windows, English
+/// elsewhere. Each word is written once in each language, side by side, so a new language is one more column.
+/// </summary>
+public static class Ui
+{
+    private static readonly bool Japanese = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "ja";
+
+    private static string Say(string english, string japanese) => Japanese ? japanese : english;
+
+    public static string Next => Say("Next", "次");
+    public static string Step(int step, int count) => Say($"step {step} / {count}", $"段 {step} / {count}");
+    public static string LastSlide => Say("(last slide)", "(最後のスライド)");
+    public static string NoNotes => Say("(no notes)", "（ノートなし）");
+    public static string BlackScreen => Say("Black screen (B to return)", "黒画面（B で戻る）");
+    public static string WhiteScreen => Say("White screen (W to return)", "白画面（W で戻る）");
+    public static string Errors(int count) => Say(count == 1 ? "1 error" : $"{count} errors", $"{count} 件のエラー");
+    public static string Keys => Say(
+        "→ next  ← back  number↵ go to  B black  W white  T timer  S swap  Esc quit",
+        "→ 次  ← 前  番号↵ 移動  B 黒  W 白  T 計時  S 入替  Esc 終了");
+    public static string Pace(int minutes, bool late, TimeSpan drift) => Say(
+        $"Plan {minutes} min · {(late ? "behind" : "ahead")} {(int)drift.TotalMinutes}:{drift.Seconds:00}",
+        $"予定 {minutes} 分 ・ {(late ? "遅れ" : "先行")} {(int)drift.TotalMinutes}:{drift.Seconds:00}");
+    public static string PaceNotStarted(int minutes) => Say(
+        $"Plan {minutes} min · the timer starts when you leave the cover",
+        $"予定 {minutes} 分 ・ 表紙から進むと計り始めます");
+}

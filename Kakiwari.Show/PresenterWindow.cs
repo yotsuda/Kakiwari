@@ -96,25 +96,25 @@ public sealed class PresenterWindow : Window
         if (moreSteps)
         {
             _next.Show(c.Slides[i], c.Fonts, step: _talk.Step + 1);
-            _nextLabel.Text = $"次  段 {_talk.Step + 2} / {_talk.StepCount}";
+            _nextLabel.Text = $"{Ui.Next}  {Ui.Step(_talk.Step + 2, _talk.StepCount)}";
         }
         else
         {
             var next = _talk.NextShown(i);
             _next.Show(next >= 0 ? c.Slides[next] : null, c.Fonts, step: 0);
-            _nextLabel.Text = next >= 0 ? $"次  {_talk.Page + 2}. {Label(c, next)}" : "次  (最後のスライド)";
+            _nextLabel.Text = next >= 0 ? $"{Ui.Next}  {_talk.Page + 2}. {Label(c, next)}" : $"{Ui.Next}  {Ui.LastSlide}";
         }
 
         _point.Text = count > 0 ? Label(c, i) : "";
-        _notes.Text = count > 0 && c.Deck.Slides[i].Field("note") is { } note ? note.Plain : "（ノートなし）";
+        _notes.Text = count > 0 && c.Deck.Slides[i].Field("note") is { } note ? note.Plain : Ui.NoNotes;
         _notes.Foreground = count > 0 && c.Deck.Slides[i].Field("note") is not null ? Ink : Dim;
         _position.Text = _talk.Typed.Length > 0 ? $"→ {_talk.Typed}"
-            : $"{_talk.Page + 1} / {c.Presented.Count}" + (_talk.StepCount > 1 ? $"  段 {_talk.Step + 1} / {_talk.StepCount}" : "");
+            : $"{_talk.Page + 1} / {c.Presented.Count}" + (_talk.StepCount > 1 ? $"  {Ui.Step(_talk.Step + 1, _talk.StepCount)}" : "");
 
         var errors = c.Diagnostics.Count(d => d.Severity == Severity.Error);
-        var blank = _talk.Blank switch { Blank.Black => "黒画面（B で戻る）  ", Blank.White => "白画面（W で戻る）  ", _ => "" };
-        _status.Text = blank + (errors > 0 ? $"{errors} 件のエラー  " : "")
-            + "→ 次  ← 前  番号↵ 移動  B 黒  W 白  T 計時  S 入替  Esc 終了";
+        var blank = _talk.Blank switch { Blank.Black => Ui.BlackScreen + "  ", Blank.White => Ui.WhiteScreen + "  ", _ => "" };
+        _status.Text = blank + (errors > 0 ? Ui.Errors(errors) + "  " : "")
+            + Ui.Keys;
         _status.Foreground = errors > 0 || _talk.Blank != Blank.None ? Warn : Dim;
         UpdateClock();
     }
@@ -133,12 +133,12 @@ public sealed class PresenterWindow : Window
             var drift = elapsed - due;
             var late = drift > TimeSpan.Zero;
             var abs = late ? drift : -drift;
-            _pace.Text = $"予定 {minutes} 分 ・ {(late ? "遅れ" : "先行")} {(int)abs.TotalMinutes}:{abs.Seconds:00}";
+            _pace.Text = Ui.Pace(minutes, late, abs);
             _pace.Foreground = late && abs > TimeSpan.FromSeconds(30) ? Behind : Ahead;
         }
         else
         {
-            _pace.Text = c.Deck.Minutes is { } m ? $"予定 {m} 分 ・ 表紙から進むと計り始めます" : "";
+            _pace.Text = c.Deck.Minutes is { } m ? Ui.PaceNotStarted(m) : "";
             _pace.Foreground = Dim;
         }
     }

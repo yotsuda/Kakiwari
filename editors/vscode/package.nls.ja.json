@@ -1,0 +1,13 @@
+{
+  "description": "AI が組めるスライド。各スライドで言うことを書けば、Kakiwari が測って組む。",
+  "command.openPreview": "プレビューを横に開く",
+  "command.showStory": "筋書きを見る（1 枚に 1 つの主張）",
+  "command.exportPptx": "PowerPoint に書き出す（.pptx）",
+  "command.exportHtml": "HTML に書き出す（どのブラウザでも開ける 1 ファイル）",
+  "command.nextKind": "次の型（slide 行・panel 行で）",
+  "command.previousKind": "前の型（slide 行・panel 行で）",
+  "command.nextCategory": "次の分類の先頭の型（slide 行・panel 行で）",
+  "command.previousCategory": "この分類か前の分類の先頭の型（slide 行・panel 行で）",
+  "command.present": "発表する（カーソルのあるスライドから）",
+  "config.serverPath": "言語サーバー（kakiwari-lsp）。空なら拡張に同梱のもの、開発中はリポジトリのビルド。"
+}

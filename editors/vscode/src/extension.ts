@@ -15,7 +15,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     const server = serverPath(context);
     if (!server) {
         void vscode.window.showErrorMessage(
-            'Kakiwari: the language server (kakiwari-lsp) was not found. Build Kakiwari.Lsp, or set kakiwari.server.path.');
+            vscode.l10n.t('Kakiwari: the language server (kakiwari-lsp) was not found. Build Kakiwari.Lsp, or set kakiwari.server.path.'));
         return;
     }
 
@@ -96,7 +96,7 @@ async function stepKind(step: number, by: 'kind' | 'category'): Promise<void> {
     // Pressed again before the server saw the last change: the answer is for a word no longer there.
     if (answer.from !== at.kind || editor.document.version !== version) return;
     if (answer.end) {
-        vscode.window.setStatusBarMessage(`Kakiwari: ${at.kind} is the ${answer.end} kind`, 2000);
+        vscode.window.setStatusBarMessage(answer.end === 'first' ? vscode.l10n.t('Kakiwari: {0} is the first kind', at.kind) : vscode.l10n.t('Kakiwari: {0} is the last kind', at.kind), 2000);
         return;
     }
     const next = answer.kind;
@@ -135,7 +135,7 @@ async function reorder(uri: string, order: number[]): Promise<void> {
     if (!client) return;
     const result = await client.sendRequest<{ text?: string; error?: string }>('kakiwari/reorder', { uri, order });
     if (result.error || result.text === undefined) {
-        void vscode.window.showErrorMessage(`Kakiwari: ${result.error ?? 'the slides could not be reordered.'}`);
+        void vscode.window.showErrorMessage(result.error ? `Kakiwari: ${result.error}` : vscode.l10n.t('Kakiwari: the slides could not be reordered.'));
         return;
     }
     const document = await vscode.workspace.openTextDocument(vscode.Uri.parse(uri));
@@ -179,19 +179,21 @@ async function exportAs(format: 'pptx' | 'html'): Promise<void> {
     const editor = vscode.window.activeTextEditor;
     if (!editor || editor.document.languageId !== 'kakiwari' || !client) return;
     if (editor.document.isUntitled) {
-        void vscode.window.showWarningMessage('Kakiwari: save the deck first; the .pptx is written beside it.');
+        void vscode.window.showWarningMessage(vscode.l10n.t('Kakiwari: save the deck first; the .{0} is written beside it.', format));
         return;
     }
     const result = await client.sendRequest<{ path?: string; slides?: number; errors?: number; error?: string }>(
         'kakiwari/export', { uri: editor.document.uri.toString(), format });
     if (result.error || !result.path) {
-        void vscode.window.showErrorMessage(`Kakiwari: ${result.error ?? 'the export failed.'}`);
+        void vscode.window.showErrorMessage(result.error ? `Kakiwari: ${result.error}` : vscode.l10n.t('Kakiwari: the export failed.'));
         return;
     }
-    const note = result.errors ? ` (${result.errors} error(s) still in the deck)` : '';
-    const choice = await vscode.window.showInformationMessage(
-        `Kakiwari: wrote ${path.basename(result.path)}, ${result.slides} slides${note}.`, 'Open');
-    if (choice === 'Open') await vscode.env.openExternal(vscode.Uri.file(result.path));
+    const open = vscode.l10n.t('Open');
+    const message = result.errors
+        ? vscode.l10n.t('Kakiwari: wrote {0}, {1} slides ({2} error(s) still in the deck).', path.basename(result.path), result.slides ?? 0, result.errors)
+        : vscode.l10n.t('Kakiwari: wrote {0}, {1} slides.', path.basename(result.path), result.slides ?? 0);
+    const choice = await vscode.window.showInformationMessage(message, open);
+    if (choice === open) await vscode.env.openExternal(vscode.Uri.file(result.path));
 }
 
 /** A message leaves out the SVG of a slide that did not change: fill it in from the one before. */
@@ -241,11 +243,11 @@ async function present(): Promise<void> {
     const editor = vscode.window.activeTextEditor;
     if (!editor || editor.document.languageId !== 'kakiwari') return;
     if (!showPath) {
-        void vscode.window.showErrorMessage('Kakiwari: the presentation viewer (kakiwari-show) is not installed. It runs on Windows.');
+        void vscode.window.showErrorMessage(vscode.l10n.t('Kakiwari: the presentation viewer (kakiwari-show) is not installed. It runs on Windows.'));
         return;
     }
     if (editor.document.isUntitled) {
-        void vscode.window.showWarningMessage('Kakiwari: save the deck first.');
+        void vscode.window.showWarningMessage(vscode.l10n.t('Kakiwari: save the deck first.'));
         return;
     }
     if (editor.document.isDirty) await editor.document.save();
@@ -258,6 +260,6 @@ async function present(): Promise<void> {
     // The viewer shipped without faces of its own: it uses the server's (KAKIWARI_FONTS).
     const env = fontsDir && fs.existsSync(fontsDir) ? { ...process.env, KAKIWARI_FONTS: fontsDir } : process.env;
     const child = spawn(showPath, [editor.document.uri.fsPath, String(start)], { detached: true, stdio: 'ignore', env });
-    child.on('error', e => void vscode.window.showErrorMessage(`Kakiwari: could not start the viewer: ${e.message}`));
+    child.on('error', e => void vscode.window.showErrorMessage(vscode.l10n.t('Kakiwari: could not start the viewer: {0}', e.message)));
     child.unref();
 }
