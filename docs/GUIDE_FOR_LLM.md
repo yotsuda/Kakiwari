@@ -70,6 +70,9 @@ all points in one grammar. A point fits in two lines (KW311).
 | dated events: a history, a plan      | `timeline`  |
 | a hierarchy: an organization, a breakdown | `tree` |
 | boxes joined by arrows: a system     | `flow`      |
+| steps as arrows pointing on          | `chevron`   |
+| sets that overlap                    | `venn`      |
+| one idea and what surrounds it       | `radial`    |
 | stages that repeat                   | `cycle`     |
 | where things stand on two questions  | `matrix`    |
 | layers that build on each other      | `pyramid`   |
@@ -86,6 +89,23 @@ Plus `cover`, `divider` (opens the current section) and `closing` (the ask, on t
 `list` exists, but it is the last resort: a list is usually cards, steps or a table.
 
 ## 4. Fill in the content
+
+Diagrams (cards, steps, chevron, cycle, radial, venn, pyramid, funnel, tree, matrix, timeline,
+compare, number) all take the same outline: a `- bullet` is an item, the lines indented under it
+are its text, and in a tree the bullets under it are its children. So trying another kind is
+changing one word on the `slide` line; the content stays as it is.
+
+```kakiwari
+slide chevron
+  point Three moves, in order
+  - Write
+    the point first
+  - Measure
+    with the real fonts
+  - Fix
+    what it finds
+```
+
 
 Fields are `keyword value`. Items (`card`, `stat`, `step`, `side`) carry their text on the
 lines indented under them; a line you break is a break the layout keeps, and `- ` makes a

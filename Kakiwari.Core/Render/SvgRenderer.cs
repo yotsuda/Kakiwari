@@ -52,7 +52,7 @@ public static class SvgRenderer
                     break;
                 case EllipseElement c:
                     sb.Append(CultureInfo.InvariantCulture,
-                        $"<circle cx=\"{F(c.Cx)}\" cy=\"{F(c.Cy)}\" r=\"{F(c.R)}\" fill=\"{c.Fill.Hex}\"/>");
+                        $"<circle cx=\"{F(c.Cx)}\" cy=\"{F(c.Cy)}\" r=\"{F(c.R)}\" fill=\"{c.Fill.Hex}\"{(c.Alpha < 1 ? $" fill-opacity=\"{F(c.Alpha)}\"" : "")}/>");
                     break;
                 case TextElement t when outlineText:
                     var gx = t.X;

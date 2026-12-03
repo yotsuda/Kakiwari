@@ -303,7 +303,9 @@ public sealed class Binder
             {
                 case SyntaxKind.KeywordLine:
                     var (name, nameToken) = FieldName(child);
-                    if (name == kind.Item)
+                    // On a diagram the item word of any diagram is an item (a `card` stays a card under
+                    // `slide cycle`): changing the kind never needs the items rewritten.
+                    if (name == kind.Item || (Spec.TakesOutline(kind) && Spec.OutlineItemWords.Contains(name!) && fields.All(f => f.Name != name)))
                     {
                         var head = child.TokenOf(SyntaxKind.ValueToken) is { } h ? ParsePara(h.Text, h.Span) : new Para([], nameToken!.Span);
                         slide.Items.Add(kind.Name switch
@@ -333,6 +335,14 @@ public sealed class Binder
 
                 case SyntaxKind.BulletLine:
                     if (kind.Bullets) slide.Bullets.Add(BulletPara(child));
+                    else if (Spec.TakesOutline(kind))
+                    {
+                        // The outline form, the same for every diagram: a bullet is an item, the lines
+                        // under it its text (in a tree, the bullets under it its children). So the kind
+                        // can be changed by one word and the content stays as it is.
+                        var head = BulletPara(child) with { Bullet = false };
+                        slide.Items.Add(kind.Name == "tree" ? ReadNode(child, head) : new Item(kind.Item!, head, ReadBody(child), child.Span));
+                    }
                     else _diagnostics.Add(Diagnostic.Error("KW203", $"A `{kind.Name}` slide takes no bullets of its own.", child.Span,
                         kind.Item is not null ? $"Put the bullets under a `{kind.Item}`." : "Use `slide list`, or better `cards`."));
                     break;
@@ -525,7 +535,7 @@ public sealed class Binder
                 var start = token.Span.End - label.Length;
                 children.Add(ReadNode(child, ParsePara(label, new TextSpan(start, label.Length))));
             }
-            else if (child.Kind == SyntaxKind.BulletLine) body.Add(BulletPara(child));
+            else if (child.Kind == SyntaxKind.BulletLine) children.Add(ReadNode(child, BulletPara(child) with { Bullet = false }));
             else body.Add(ParsePara(token.Text, token.Span));
         }
         return new Item("node", head, body, line.Span) { Children = children };

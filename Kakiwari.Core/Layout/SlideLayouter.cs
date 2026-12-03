@@ -82,6 +82,9 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
             case "timeline": Timeline(); break;
             case "tree": Tree(); break;
             case "cycle": Cycle(); break;
+            case "chevron": Chevron(); break;
+            case "venn": Venn(); break;
+            case "radial": Radial(); break;
             case "flow": Flow(); break;
             case "chart": Chart(); break;
             case "matrix": Matrix(); break;

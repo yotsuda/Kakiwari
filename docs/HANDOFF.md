@@ -12,7 +12,8 @@
 試作 0.2。動くもの:
 
 - 構文（red-green、完全に戻せる、ブロック単位の再利用）、binder、組版、SVG/PNG/PDF/一覧画像
-- 型 23 種: cover, divider, statement, number, chart, cards, steps, compare, list, table, quote, code,
+- 型 26 種（chevron・venn・radial を追加）。図の型は共通の箇条書きで書け、1 語で型を変えられる（プレビューの「⇄ 型」ギャラリー）
+- 旧: 型 23 種: cover, divider, statement, number, chart, cards, steps, compare, list, table, quote, code,
   image, figure, photo, timeline, tree, flow, cycle, matrix, pyramid, funnel, closing
 - スライド単位の編集（DeckEditor、MCP の proposeDeck の `slides`）
 - 編集できる PPTX の書き出し（CLI の build、VS Code の「Export to PowerPoint」）
@@ -24,7 +25,7 @@
 - VS Code 拡張: 色分け、プレビュー（スライドをドラッグで並べ替え、Ctrl+Z で戻せる）。開発時はサーバーを一時フォルダへ複製して起動する（ビルドがロックされない）
 - MCP サーバー（kakiwari-mcp）: readGuide / readDeck / proposeDeck / renderSlides / export（pptx・html・pdf）
 - 書体の同梱（fonts/、OFL）、コードの色分け、1 ファイルの HTML 書き出し
-- テスト 105 件（PPTX は Open XML の検証器にかける）
+- テスト 122 件（PPTX は Open XML の検証器にかける）
 - サンプル: `samples/kakiwari.kwr`、`samples/acme/`（テンプレート）、`samples/images/`、`samples/diagrams.kwr`、`samples/charts.kwr`
 
 ## 2. コマンド

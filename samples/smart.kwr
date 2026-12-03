@@ -1,0 +1,53 @@
+// SmartArt のような図。どれも同じ箇条書きで書け、型の 1 語を変えるだけで別の図になる。
+deck 箇条書きから図へ
+  audience Kakiwari で資料を作る人
+  goal 型を切り替えて、合う図を選べるようになる
+  time 5m
+  look paper
+
+slide chevron
+  point 書く、測る、直すの 3 手で 1 枚ができる
+  - 書く
+    point と型を決める
+  - 測る
+    実際のフォントで組む
+  - 直す
+    指摘どおりに削る
+
+slide venn
+  point よい資料は、3 つを同時に満たす
+  center Kakiwari
+  - 伝わる
+    1 枚に 1 つの主張
+  - 崩れない
+    測って保証する
+  - 渡せる
+    PPTX と HTML
+
+slide radial
+  point すべては、測った組版から出ていく
+  center 測った組版
+  - プレビュー
+  - PDF
+  - PPTX
+  - HTML
+  - ビューア
+
+slide pyramid
+  point 同じ箇条書きでも、型を変えれば違う図になる
+  - 書く
+    point と型を決める
+  - 測る
+    実際のフォントで組む
+  - 直す
+    指摘どおりに削る
+
+slide tree
+  point 箇条書きの入れ子は、そのまま木になる
+  - Kakiwari
+    - 言語
+      - 構文木
+      - 意味づけ
+    - 組版
+      - 和文
+      - 図

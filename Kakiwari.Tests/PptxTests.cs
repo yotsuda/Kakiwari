@@ -16,6 +16,7 @@ public class PptxTests
         "diagrams.kwr",
         "charts.kwr",
         "code.kwr",
+        "smart.kwr",
     };
 
     private static MemoryStream Export(string relative, out Compilation compilation)

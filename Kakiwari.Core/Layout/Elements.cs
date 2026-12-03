@@ -32,7 +32,11 @@ public sealed record LineElement(float X1, float Y1, float X2, float Y2, Rgb Str
 /// <summary>A filled polygon: the bands of a pyramid or a funnel.</summary>
 public sealed record PolygonElement(IReadOnlyList<(float X, float Y)> Points, Rgb Fill) : Element;
 
-public sealed record EllipseElement(float Cx, float Cy, float R, Rgb Fill) : Element;
+public sealed record EllipseElement(float Cx, float Cy, float R, Rgb Fill) : Element
+{
+    /// <summary>Below 1 the circle lets what is under it show through: the overlaps of a Venn diagram.</summary>
+    public float Alpha { get; init; } = 1;
+}
 
 /// <summary>One run of text in one style, its left end at <see cref="X"/> and its baseline at <see cref="Baseline"/>.</summary>
 public sealed record TextElement(float X, float Baseline, string Text, float Size, FaceKind Face, Rgb Fill) : Element

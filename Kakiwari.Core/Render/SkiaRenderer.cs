@@ -45,7 +45,7 @@ public static class SkiaRenderer
                     break;
                 case EllipseElement c:
                     paint.Style = SKPaintStyle.Fill;
-                    paint.Color = Color(c.Fill);
+                    paint.Color = Color(c.Fill).WithAlpha((byte)Math.Round(c.Alpha * 255));
                     canvas.DrawCircle(c.Cx, c.Cy, c.R, paint);
                     break;
                 case TextElement t:

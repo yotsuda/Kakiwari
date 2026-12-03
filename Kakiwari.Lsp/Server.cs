@@ -130,6 +130,42 @@ public sealed class Server(JsonRpc rpc)
         return error is null ? new { text, version = doc.Version } : new { error };
     }
 
+    /// <summary>
+    /// The slide laid out as each diagram kind it could become, as the preview's layout gallery shows them:
+    /// the deck is compiled with only that slide's kind changed (from the open compilation, so the other
+    /// slides come from the cache), and the slide is drawn. What each would report comes with it.
+    /// </summary>
+    [JsonRpcMethod("kakiwari/alternatives")]
+    public object Alternatives(JsonElement p)
+    {
+        if (!_documents.TryGetValue(p.GetProperty("uri").GetString()!, out var doc) || doc.Compilation is not { } c)
+            return Array.Empty<object>();
+        var index = p.GetProperty("slide").GetInt32() - 1;
+        if (index < 0 || index >= c.Deck.Slides.Count || !Spec.TakesOutline(c.Deck.Slides[index].Kind)) return Array.Empty<object>();
+
+        var slide = c.Deck.Slides[index];
+        var kindToken = slide.Node.TokenOf(SyntaxKind.ValueToken)!;
+        var kindSpan = new TextSpan(kindToken.Span.Start, slide.Kind.Name.Length);
+        var text = c.Tree.Text.Text;
+        var result = new List<object>();
+        foreach (var kind in Spec.OutlineKinds)
+        {
+            var changed = kind == slide.Kind.Name
+                ? c
+                : Compilation.Create(text[..kindSpan.Start] + kind + text[kindSpan.End..], doc.Path, c);
+            var layout = changed.Slides[index];
+            result.Add(new
+            {
+                kind,
+                current = kind == slide.Kind.Name,
+                svg = SvgRenderer.Render(layout, changed.Fonts),
+                errors = changed.Diagnostics.Count(d => d.Severity == Severity.Error && slide.Node.FullSpan.Contains(d.Span.Start)),
+                warnings = layout.Diagnostics.Count(d => d.Severity == Severity.Warning),
+            });
+        }
+        return result;
+    }
+
     /// <summary>Writes the deck as <c>format</c> (pptx, html, pdf) beside it, or at <c>path</c>; answers where, or why not.</summary>
     [JsonRpcMethod("kakiwari/export")]
     public object Export(JsonElement p)
@@ -192,6 +228,7 @@ public sealed class Server(JsonRpc rpc)
             {
                 index = i,
                 kind = slide.Kind.Name,
+                switchable = Spec.TakesOutline(slide.Kind),
                 svg = changed ? svg : null,
                 startLine = source.GetLinePosition(span.Start).Line,
                 endLine = source.GetLinePosition(span.End).Line,

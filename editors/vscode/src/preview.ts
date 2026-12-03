@@ -10,6 +10,16 @@ export interface PreviewSlide {
     endLine: number;
     errors: number;
     warnings: number;
+    switchable?: boolean;
+}
+
+/** One kind a diagram slide could become, drawn, as the layout gallery shows it. */
+export interface Alternative {
+    kind: string;
+    current: boolean;
+    svg: string;
+    errors: number;
+    warnings: number;
 }
 
 export interface PreviewMessage {
@@ -32,6 +42,8 @@ export class Preview {
     constructor(context: vscode.ExtensionContext,
         onReveal: (line: number, uri: string) => void,
         onReorder: (order: number[], uri: string) => void,
+        onAlternatives: (slide: number, uri: string) => Promise<Alternative[]>,
+        onSetKind: (slide: number, kind: string, uri: string) => void,
         fontsDir?: string) {
         this.panel = vscode.window.createWebviewPanel('kakiwari.preview', 'Kakiwari', {
             viewColumn: vscode.ViewColumn.Beside,
@@ -42,9 +54,14 @@ export class Preview {
             localResourceRoots: fontsDir ? [vscode.Uri.file(fontsDir)] : [],
         });
         this.panel.webview.html = html(nonce(), this.panel.webview.cspSource, fontFaces(this.panel.webview, fontsDir));
-        this.panel.webview.onDidReceiveMessage((m: { type: string; line: number; order: number[] }) => {
+        this.panel.webview.onDidReceiveMessage(async (m: { type: string; line: number; order: number[]; slide: number; kind: string }) => {
             if (m.type === 'reveal' && this.uri) onReveal(m.line, this.uri);
             if (m.type === 'reorder' && this.uri) onReorder(m.order, this.uri);
+            if (m.type === 'alternatives' && this.uri) {
+                const items = await onAlternatives(m.slide, this.uri);
+                void this.panel.webview.postMessage({ type: 'alternatives', slide: m.slide, items });
+            }
+            if (m.type === 'setKind' && this.uri) onSetKind(m.slide, m.kind, this.uri);
         }, undefined, context.subscriptions);
     }
 
@@ -121,6 +138,21 @@ ${faces}
   .slide.has-error .frame { outline: 3px solid var(--vscode-errorForeground); }
   .slide svg { width: 100%; height: auto; display: block; }
   .slide.dragging { opacity: .35; }
+  .slide .switch { margin-left: auto; background: none; color: inherit; border: 1px solid var(--vscode-panel-border);
+                   border-radius: 3px; padding: 0 6px; cursor: pointer; font: inherit; opacity: .9; }
+  .slide .switch:hover { background: var(--vscode-toolbar-hoverBackground); }
+  #gallery { position: fixed; inset: 0; z-index: 5; display: none; overflow: auto; padding: 16px;
+             background: color-mix(in srgb, var(--vscode-editor-background) 94%, transparent); }
+  #gallery.open { display: block; }
+  #gallery .bar { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; font-size: 13px; }
+  #gallery .bar button { margin-left: auto; }
+  #gallery .grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+  #gallery .choice { cursor: pointer; }
+  #gallery .choice .frame { outline: 1px solid var(--vscode-panel-border); line-height: 0; }
+  #gallery .choice:hover .frame { outline: 2px solid var(--vscode-focusBorder); }
+  #gallery .choice.current .frame { outline: 3px solid var(--vscode-focusBorder); }
+  #gallery .choice .name { display: flex; gap: 8px; margin-top: 4px; }
+  #gallery .choice svg { width: 100%; height: auto; display: block; }
   .slide.drop-before::after, .slide.drop-after::after { content: ""; position: absolute; background: var(--vscode-focusBorder); border-radius: 2px; }
   main[data-columns="1"] .slide.drop-before::after { left: 0; right: 0; top: -11px; height: 5px; }
   main[data-columns="1"] .slide.drop-after::after { left: 0; right: 0; bottom: -11px; height: 5px; }
@@ -134,6 +166,7 @@ ${faces}
   <button data-columns="1" class="on">1</button><button data-columns="2">2</button><button data-columns="3">3</button>
 </header>
 <main id="slides" data-columns="1"></main>
+<div id="gallery"><div class="bar"><b id="galleryTitle"></b><span>同じ中身を、型を変えて組んだもの。選ぶと slide 行の 1 語が変わります（Ctrl+Z で戻せます）。</span><button id="galleryClose">閉じる (Esc)</button></div><div class="grid" id="galleryGrid"></div></div>
 <script nonce="${nonce}">
   const vscode = acquireVsCodeApi();
   const main = document.getElementById('slides');
@@ -188,6 +221,32 @@ ${faces}
     });
   }
 
+  // The layout gallery: the same content laid out as each diagram kind; choosing one changes the
+  // slide line's kind (one word, an ordinary edit).
+  const gallery = document.getElementById('gallery');
+  const galleryGrid = document.getElementById('galleryGrid');
+  const closeGallery = () => gallery.classList.remove('open');
+  document.getElementById('galleryClose').addEventListener('click', closeGallery);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeGallery(); });
+  function showGallery(slide, items) {
+    document.getElementById('galleryTitle').textContent = 'スライド ' + slide + ' の型';
+    galleryGrid.innerHTML = '';
+    for (const item of items) {
+      const choice = document.createElement('div');
+      choice.className = 'choice' + (item.current ? ' current' : '');
+      const badges = (item.errors ? '<span class="error">✗ ' + item.errors + '</span>' : '')
+                   + (item.warnings ? '<span class="warning">⚠ ' + item.warnings + '</span>' : '');
+      choice.innerHTML = '<div class="frame"></div><div class="name"><span>' + item.kind + (item.current ? '（今の型）' : '') + '</span>' + badges + '</div>';
+      choice.querySelector('.frame').innerHTML = item.svg;
+      choice.addEventListener('click', () => {
+        if (!item.current) vscode.postMessage({ type: 'setKind', slide, kind: item.kind });
+        closeGallery();
+      });
+      galleryGrid.appendChild(choice);
+    }
+    gallery.classList.add('open');
+  }
+
   function render(message) {
     const incoming = message.slides;
     while (main.children.length > incoming.length) main.lastElementChild.remove();
@@ -206,7 +265,10 @@ ${faces}
       el.classList.toggle('has-error', s.errors > 0);
       const badges = (s.errors ? '<span class="error">✗ ' + s.errors + '</span>' : '')
                    + (s.warnings ? '<span class="warning">⚠ ' + s.warnings + '</span>' : '');
-      el.querySelector('.label').innerHTML = '<span>' + (i + 1) + '</span><span>' + s.kind + '</span>' + badges;
+      el.querySelector('.label').innerHTML = '<span>' + (i + 1) + '</span><span>' + s.kind + '</span>' + badges
+        + (s.switchable ? '<button class="switch" title="型を切り替える">⇄ 型</button>' : '');
+      const sw = el.querySelector('.switch');
+      if (sw) sw.addEventListener('click', e => { e.stopPropagation(); vscode.postMessage({ type: 'alternatives', slide: i + 1 }); });
       if (s.svg) el.querySelector('.frame').innerHTML = s.svg;
     });
     const errors = incoming.reduce((n, s) => n + s.errors, 0);
@@ -232,6 +294,7 @@ ${faces}
     if (m.type === 'reset') { main.innerHTML = ''; }
     else if (m.type === 'preview') render(m.message);
     else if (m.type === 'cursor') follow(m.line, true);
+    else if (m.type === 'alternatives' && m.items.length > 0) showGallery(m.slide, m.items);
   });
 </script>
 </body>

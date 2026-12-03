@@ -34,7 +34,7 @@
       "patterns": [{ "include": "#inline" }]
     },
     "item": {
-      "begin": "^(\\s+)(card|stat|step|side|event|node|stage|quadrant|level|edge|series)\\b",
+      "begin": "^(\\s+)(card|stat|step|side|event|node|stage|quadrant|level|edge|series|set|spoke)\\b",
       "end": "$",
       "beginCaptures": { "2": { "name": "storage.type.item.kakiwari" } },
       "contentName": "entity.name.function.kakiwari",

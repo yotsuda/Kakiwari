@@ -4,7 +4,7 @@ import { spawn } from 'child_process';
 import * as path from 'path';
 import * as vscode from 'vscode';
 import { LanguageClient, LanguageClientOptions, ServerOptions } from 'vscode-languageclient/node';
-import { Preview, PreviewMessage } from './preview';
+import { Alternative, Preview, PreviewMessage } from './preview';
 
 let client: LanguageClient | undefined;
 let preview: Preview | undefined;
@@ -61,7 +61,12 @@ function openPreview(context: vscode.ExtensionContext): void {
     if (!editor || editor.document.languageId !== 'kakiwari') return;
     const uri = editor.document.uri.toString();
     if (!preview) {
-        preview = new Preview(context, (line, target) => reveal(target, line), (order, target) => reorder(target, order), fontsDir);
+        preview = new Preview(context,
+            (line, target) => reveal(target, line),
+            (order, target) => reorder(target, order),
+            (slide, target) => client!.sendRequest<Alternative[]>('kakiwari/alternatives', { uri: target, slide }),
+            (slide, kind, target) => setKind(target, slide, kind),
+            fontsDir);
         preview.onDispose(() => { preview = undefined; });
     }
     preview.show(uri, latest.get(uri));
@@ -80,6 +85,19 @@ async function reorder(uri: string, order: number[]): Promise<void> {
     if (document.getText() === result.text) return;
     const edit = new vscode.WorkspaceEdit();
     edit.replace(document.uri, new vscode.Range(document.positionAt(0), document.positionAt(document.getText().length)), result.text);
+    await vscode.workspace.applyEdit(edit);
+}
+
+/** The gallery's choice: the kind word on the slide's `slide` line, replaced (one edit, Ctrl+Z undoes it). */
+async function setKind(uri: string, slide: number, kind: string): Promise<void> {
+    const start = latest.get(uri)?.slides[slide - 1]?.startLine;
+    if (start === undefined) return;
+    const document = await vscode.workspace.openTextDocument(vscode.Uri.parse(uri));
+    const line = document.lineAt(start).text;
+    const match = /^(\s*slide\s+)(\S+)/.exec(line);
+    if (!match) return;
+    const edit = new vscode.WorkspaceEdit();
+    edit.replace(document.uri, new vscode.Range(start, match[1].length, start, match[1].length + match[2].length), kind);
     await vscode.workspace.applyEdit(edit);
 }
 

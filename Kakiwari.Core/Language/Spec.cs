@@ -134,6 +134,20 @@ public static class Spec
             Edges: true,
             Example: "slide flow\n  point A request passes three services\n  node web Browser\n  node api API server\n    checks the token\n  node db Database\n  edge web -> api\n  edge api -> db writes"),
 
+        new("chevron", "A process as arrows pointing on: few steps with short labels, the text under each.",
+            [Point], Item: "step", ItemDoc: "`step <label>` (or `- <label>`), a line or two under it.", MinItems: 2, MaxItems: 6,
+            Example: "slide chevron\n  point Three moves, in order\n  - Write\n    the point first\n  - Measure\n  - Fix"),
+
+        new("venn", "Two or three sets that overlap: what they share is the point, written at the center.",
+            [Point, new("center", "What the sets share, written where they overlap.")],
+            Item: "set", ItemDoc: "`set <label>` (or `- <label>`), a line or two under it.", MinItems: 2, MaxItems: 3,
+            Example: "slide venn\n  point A good slide is all three at once\n  center Kakiwari\n  - Clear\n  - Measured\n  - Editable"),
+
+        new("radial", "One idea at the center and what surrounds it: parts, stakeholders, consequences.",
+            [Point, new("center", "The hub. Without it, the first item is the hub.")],
+            Item: "spoke", ItemDoc: "`spoke <label>` (or `- <label>`), a line under it.", MinItems: 2, MaxItems: 8,
+            Example: "slide radial\n  point Everything turns on the measured layout\n  center Measured layout\n  - Preview\n  - PDF\n  - PPTX\n  - Viewer"),
+
         new("cycle", "Stages that repeat: each leads to the next, the last back to the first.",
             [Point], Item: "stage", ItemDoc: "`stage <label>`, a line or two under it.", MinItems: 3, MaxItems: 6,
             Example: "slide cycle\n  point Every edit goes round the same loop\n  stage Write\n  stage Measure\n  stage Fix"),
@@ -189,6 +203,19 @@ public static class Spec
     ];
 
     public static KindSpec? Kind(string name) => Kinds.FirstOrDefault(k => k.Name == name);
+
+    /// <summary>
+    /// The kinds that take the outline form (<c>- item</c>, text indented under it): every diagram whose items
+    /// are a label and some text. Between these the kind can be changed by one word, the content kept;
+    /// the VS Code preview offers them side by side. Charts (data) and flows (named edges) do not.
+    /// </summary>
+    public static readonly IReadOnlyList<string> OutlineKinds =
+        ["cards", "steps", "chevron", "cycle", "radial", "venn", "pyramid", "funnel", "tree", "matrix", "timeline", "compare", "number"];
+
+    public static bool TakesOutline(KindSpec kind) => OutlineKinds.Contains(kind.Name);
+
+    /// <summary>The item words of the diagram kinds; any of them is an item on any diagram.</summary>
+    public static IReadOnlyList<string> OutlineItemWords => Kinds.Where(TakesOutline).Select(k => k.Item!).Distinct().ToList();
 
     public static IEnumerable<FieldSpec> FieldsOf(KindSpec kind) => kind.Fields.Concat(CommonFields);
 

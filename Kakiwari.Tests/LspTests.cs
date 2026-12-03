@@ -88,11 +88,27 @@ public class LspTests
         var refused = await rpc.InvokeWithParameterObjectAsync<JsonElement>("kakiwari/reorder", new { uri = Uri, order = new[] { 1 } });
         Assert.Contains("missing 2", refused.GetProperty("error").GetString());
 
+        // The layout gallery: a diagram slide comes back drawn as every diagram kind; other slides offer none.
+        await rpc.NotifyWithParameterObjectAsync("textDocument/didChange", new
+        {
+            textDocument = new { uri = Uri, version = 3 },
+            contentChanges = new[] { new { text = Text + "\nslide cards\n  point three\n  - A\n  - B\n  - C\n" } },
+        });
+        Take(client.Diagnostics);
+        Take(client.Previews);
+        var alternatives = await rpc.InvokeWithParameterObjectAsync<JsonElement>("kakiwari/alternatives", new { uri = Uri, slide = 3 });
+        var kinds = alternatives.EnumerateArray().Select(a => a.GetProperty("kind").GetString()!).ToList();
+        Assert.Equal(Kakiwari.Language.Spec.OutlineKinds, kinds);
+        Assert.Single(alternatives.EnumerateArray(), a => a.GetProperty("current").GetBoolean() && a.GetProperty("kind").GetString() == "cards");
+        Assert.All(alternatives.EnumerateArray(), a => Assert.StartsWith("<svg", a.GetProperty("svg").GetString()));
+        var statement = await rpc.InvokeWithParameterObjectAsync<JsonElement>("kakiwari/alternatives", new { uri = Uri, slide = 1 });
+        Assert.Equal(0, statement.GetArrayLength());
+
         var target = Path.Combine(Path.GetTempPath(), $"kakiwari-{Guid.NewGuid():N}.pptx");
         try
         {
             var export = await rpc.InvokeWithParameterObjectAsync<JsonElement>("kakiwari/export", new { uri = Uri, format = "pptx", path = target });
-            Assert.Equal(2, export.GetProperty("slides").GetInt32());
+            Assert.Equal(3, export.GetProperty("slides").GetInt32());
             Assert.True(new FileInfo(target).Length > 0);
         }
         finally

@@ -112,7 +112,8 @@ public static class PptxWriter
 
                 case EllipseElement c:
                     Shape("Oval", c.Cx - c.R, c.Cy - c.R, 2 * c.R, 2 * c.R,
-                        "<a:prstGeom prst=\"ellipse\"><a:avLst/></a:prstGeom>" + Solid(c.Fill) + "<a:ln><a:noFill/></a:ln>");
+                        "<a:prstGeom prst=\"ellipse\"><a:avLst/></a:prstGeom>"
+                        + (c.Alpha < 1 ? $"<a:solidFill>{Color(c.Fill, c.Alpha)}</a:solidFill>" : Solid(c.Fill)) + "<a:ln><a:noFill/></a:ln>");
                     break;
 
                 case PolygonElement p:
