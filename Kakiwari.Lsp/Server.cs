@@ -453,7 +453,7 @@ public sealed class Server(JsonRpc rpc)
             var lenses = new List<object>();
             foreach (var slide in c.Deck.Slides)
             {
-                var title = slide.Skipped ? "skip（発表しない）" : $"p. {++page} / {pages}";
+                var title = slide.Skipped ? "skipped · not presented" : $"p. {++page} / {pages}";
                 lenses.Add(new { range = Range(text, slide.HeaderSpan), command = new { title, command = "" } });
             }
             return lenses;

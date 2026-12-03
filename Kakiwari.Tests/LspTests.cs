@@ -77,7 +77,7 @@ public class LspTests
         });
         Take(client.Diagnostics);
         var lenses = (await rpc.InvokeWithParameterObjectAsync<JsonElement>("textDocument/codeLens", new { textDocument = new { uri } })).EnumerateArray().ToList();
-        Assert.Equal(["p. 1 / 2", "skip（発表しない）", "p. 2 / 2"], lenses.Select(l => l.GetProperty("command").GetProperty("title").GetString()));
+        Assert.Equal(["p. 1 / 2", "skipped · not presented", "p. 2 / 2"], lenses.Select(l => l.GetProperty("command").GetProperty("title").GetString()));
         Assert.Equal([0, 3, 6], lenses.Select(l => l.GetProperty("range").GetProperty("start").GetProperty("line").GetInt32()));
     }
 

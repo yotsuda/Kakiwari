@@ -301,7 +301,7 @@ ${faces}
       const badges = (s.errors ? '<span class="error">✗ ' + s.errors + '</span>' : '')
                    + (s.warnings ? '<span class="warning">⚠ ' + s.warnings + '</span>' : '');
       el.querySelector('.label').innerHTML = '<span>' + (i + 1) + '</span><span>' + s.kind + '</span>'
-        + (s.skipped ? '<span class="skip">@skip（発表しない）</span>' : '') + badges
+        + (s.skipped ? '<span class="skip">@skip · not presented</span>' : '') + badges
         + (s.switchable ? '<button class="switch" title="型を切り替える">⇄ 型</button>' : '');
       const sw = el.querySelector('.switch');
       if (sw) sw.addEventListener('click', e => { e.stopPropagation(); vscode.postMessage({ type: 'alternatives', slide: i + 1 }); });
