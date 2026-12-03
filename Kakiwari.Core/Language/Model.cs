@@ -74,7 +74,11 @@ public sealed record Edge(string From, string To, Para? Label, TextSpan FromSpan
 /// <summary>One data series of a chart: its name and its points, each a category label and a value.</summary>
 public sealed record Series(Para Name, IReadOnlyList<DataPoint> Points, TextSpan Span);
 
-public sealed record DataPoint(string Label, double Value, TextSpan Span, Emphasis Emphasis = Emphasis.None);
+public sealed record DataPoint(string Label, double Value, TextSpan Span, Emphasis Emphasis = Emphasis.None)
+{
+    /// <summary>The digits written after the point (2.0: one), so the chart shows the values as written.</summary>
+    public int Decimals { get; init; }
+}
 
 public sealed record CodeListing(string Language, IReadOnlyList<string> Lines, IReadOnlyList<TextSpan> LineSpans, TextSpan Span);
 

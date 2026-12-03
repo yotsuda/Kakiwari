@@ -59,7 +59,8 @@ public static class Report
         sb.AppendLine(deck.Title.Length > 0 ? deck.Title : "(untitled)");
         foreach (var key in new[] { "audience", "goal", "time" })
             if (deck.Brief.TryGetValue(key, out var v)) sb.AppendLine($"  {key}: {v.Plain}");
-        sb.AppendLine($"  {deck.Slides.Count} slides, look {deck.Theme.Name}");
+        var skipped = deck.Slides.Count(s => s.Skipped);
+        sb.AppendLine($"  {deck.Slides.Count} slides{(skipped > 0 ? $" ({deck.Slides.Count - skipped} presented, {skipped} skipped)" : "")}, look {deck.Theme.Name}");
 
         Section? section = null;
         foreach (var slide in deck.Slides)
@@ -80,7 +81,7 @@ public static class Report
                 _ => slide.Field("point")?.Plain,
             } ?? "(no point)";
             var errors = c.Slides[slide.Index].Diagnostics.Count(d => d.Severity == Severity.Error);
-            var mark = errors > 0 ? $"  ✗{errors}" : "";
+            var mark = (slide.Skipped ? "  (skip: not presented)" : "") + (errors > 0 ? $"  ✗{errors}" : "");
             sb.AppendLine($"  {slide.Index + 1,2} {slide.Kind.Id,-18} {text.Replace("\n", " / ")}{mark}");
         }
         return sb.ToString();

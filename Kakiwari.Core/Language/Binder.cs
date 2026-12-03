@@ -754,7 +754,7 @@ public sealed class Binder
                             nested ? "Under a series, one point per bullet: `- 2026 12.4`." : "A point is written `- <label> <value>`: `- 2026 12.4`."));
                     continue;
                 }
-                data.Add(new DataPoint(text[..cut].Trim(), value, item.Head.Span, item.Emphasis));
+                data.Add(new DataPoint(text[..cut].Trim(), value, item.Head.Span, item.Emphasis) { Decimals = raw.Contains('.') ? raw.Length - raw.IndexOf('.') - 1 : 0 });
             }
             if (data.Count > 0) slide.Series.Add(new Series(name, data, span));
         }

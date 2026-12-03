@@ -24,6 +24,25 @@ public class HtmlTests
     }
 
     [Fact]
+    public void A_chart_shows_each_value_as_written()
+    {
+        // The trial: 2.0 beside 3.5 and 2.5 came out as "2".
+        var c = Compilation.Create("slide chart/bar\n  point p\n  - 営業 3.5\n  - CS 2.0\n  - APAC 2.5\n  - 本社 1200\n");
+        var texts = c.Slides[0].Elements.OfType<Kakiwari.Layout.TextElement>().Select(t => t.Text).ToList();
+        Assert.Contains("2.0", texts);
+        Assert.Contains("1,200", texts);
+    }
+
+    [Fact]
+    public void The_story_marks_a_skipped_slide()
+    {
+        var c = Compilation.Create("slide text/statement\n  point A\n\nslide text/statement @skip\n  point B\n");
+        var story = Report.Story(c);
+        Assert.Contains("1 presented, 1 skipped", story);
+        Assert.Contains("B  (skip", story);
+    }
+
+    [Fact]
     public void The_preview_svg_keeps_text_as_text()
     {
         var c = Compilation.Create("slide text/statement\n  point A claim");
