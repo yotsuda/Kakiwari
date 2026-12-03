@@ -68,6 +68,37 @@ public class SmartTests
         Assert.Contains(c.Slides[0].Elements, e => e is TextElement t && t.Text == "Both");
     }
 
+    [Theory]
+    [InlineData(3, "Kakiwari")]
+    [InlineData(3, "共通の芯")]
+    [InlineData(2, "Both of them")]
+    public void The_shared_words_stand_inside_every_circle(int sets, string center)
+    {
+        var items = string.Concat(Enumerable.Range(1, sets).Select(i => $"  - Set {i}\n"));
+        var c = Compile($"slide venn\n  point p\n  center {center}\n{items}");
+        Assert.DoesNotContain(c.Diagnostics, d => d.Code == "KW307");
+        var circles = c.Slides[0].Elements.OfType<EllipseElement>().ToList();
+        var words = c.Slides[0].Elements.OfType<TextElement>().Where(t => center.Contains(t.Text.Trim())).ToList();
+        Assert.NotEmpty(words);
+        foreach (var t in words)
+        {
+            var width = c.Fonts.Measure(t.Face, t.Size, t.Text);
+            // The four corners of the run's box (ascent above the baseline, a little below it).
+            var corners = new[] { (t.X, t.Baseline - t.Size * 0.88f), (t.X + width, t.Baseline - t.Size * 0.88f), (t.X, t.Baseline + t.Size * 0.12f), (t.X + width, t.Baseline + t.Size * 0.12f) };
+            foreach (var circle in circles)
+            foreach (var (x, y) in corners)
+                Assert.True((x - circle.Cx) * (x - circle.Cx) + (y - circle.Cy) * (y - circle.Cy) <= circle.R * circle.R,
+                    $"'{t.Text}' leaves a circle at ({x:0}, {y:0})");
+        }
+    }
+
+    [Fact]
+    public void Shared_words_too_long_for_any_overlap_are_reported()
+    {
+        var c = Compile("slide venn\n  point p\n  center Supercalifragilisticexpialidocious\n  - A\n  - B\n  - C\n");
+        Assert.Contains(c.Diagnostics, d => d.Code == "KW307" && d.Message.Contains("share"));
+    }
+
     [Fact]
     public void Chevrons_point_on()
     {
