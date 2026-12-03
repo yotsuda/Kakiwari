@@ -32,6 +32,6 @@ public static class Ui
         $"Plan {minutes} min · {(late ? "behind" : "ahead")} {(int)drift.TotalMinutes}:{drift.Seconds:00}",
         $"予定 {minutes} 分 ・ {(late ? "遅れ" : "先行")} {(int)drift.TotalMinutes}:{drift.Seconds:00}");
     public static string PaceNotStarted(int minutes) => Say(
-        $"Plan {minutes} min · the timer starts when you leave the cover",
-        $"予定 {minutes} 分 ・ 表紙から進むと計り始めます");
+        $"Plan {minutes} min · the timer starts at the first click",
+        $"予定 {minutes} 分 ・ 最初のクリックで計り始めます");
 }

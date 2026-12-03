@@ -208,13 +208,15 @@ public sealed class Presentation
         Index = shown.FirstOrDefault(i => i >= index, shown[^1]);
         Step = Math.Clamp(step, 0, StepCount - 1);
         Blank = Blank.None;
-        if (!_clock.IsRunning && Page > 0) _clock.Start();  // the clock starts when the talk leaves the cover
         Refresh();
     }
 
     /// <summary>On: the next step of a built slide, else the next slide.</summary>
     public void Next()
     {
+        // The talk starts with the first press on: the clock runs from there, whether it brings in a part
+        // of the first slide or the next slide. Going back, or jumping by number, does not start it.
+        if (!_clock.IsRunning) _clock.Start();
         if (Step + 1 < StepCount) Go(Index, Step + 1);
         else if (NextShown(Index) is var next and >= 0) Go(next);
     }
