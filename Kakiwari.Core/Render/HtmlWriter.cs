@@ -94,8 +94,15 @@ public static class HtmlWriter
               // fades in over the one before. Nothing moves for a reader who asked for less motion.
               const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
               const ns = 'http://www.w3.org/2000/svg';
-              const ease = p => 1 - Math.pow(1 - p, 3);
-              const back = p => 1 + 2.4 * Math.pow(p - 1, 3) + 1.4 * Math.pow(p - 1, 2);
+              // The same timing curves as the viewer (Transition.Ease and Back): CSS cubic Béziers, solved for x by bisection.
+              const bezier = (x1, y1, x2, y2) => p => {
+                const at = (a, b, t) => 3 * a * (1 - t) * (1 - t) * t + 3 * b * (1 - t) * t * t + t * t * t;
+                let lo = 0, hi = 1, t = p;
+                for (let n = 0; n < 30; n++) { t = (lo + hi) / 2; if (at(x1, x2, t) < p) lo = t; else hi = t; }
+                return at(y1, y2, t);
+              };
+              const ease = bezier(0.4, 0, 0.2, 1);
+              const back = bezier(0.45, 0, 0.3, 1.3);
               let playing = null;
               // The part of the slide a sweep has uncovered: from the angle 'from' through 'deg', clockwise from twelve o'clock.
               function wedge(cx, cy, from, deg) {
@@ -146,7 +153,7 @@ public static class HtmlWriter
                   for (const it of items) {
                     const p = Math.min(1, Math.max(0, (ms - it.delay) / it.dur)), t = ease(p);
                     if (it.fx === 'fade') it.g.style.opacity = t;
-                    else if (it.fx === 'rise') { it.g.style.opacity = Math.min(1, p * 2); it.g.setAttribute('transform', 'translate(0 ' + (1 - (it.over ? back(p) : t)) * it.rise + ')'); }
+                    else if (it.fx === 'rise') { it.g.style.opacity = ease(Math.min(1, p * 1.6)); it.g.setAttribute('transform', 'translate(0 ' + (1 - (it.over ? back(p) : t)) * it.rise + ')'); }
                     else if (it.fx === 'wipe-up') rect(it.shape, it.x, it.y + it.h * (1 - t), it.w, it.h * t);
                     else if (it.fx === 'wipe-right') rect(it.shape, it.x, it.y, it.w * t, it.h);
                     else if (it.fx === 'wipe-down') rect(it.shape, it.x, it.y, it.w, it.h * t);

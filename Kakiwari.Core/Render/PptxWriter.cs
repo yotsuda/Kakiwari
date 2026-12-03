@@ -394,15 +394,17 @@ public static class PptxWriter
         var groups = new Dictionary<int, int>();
         var builds = new StringBuilder();
         var sequence = new StringBuilder();
+        // Smooth start and end (PowerPoint's own easing), close to the viewer's curve.
+        const string Smooth = " accel=\"40000\" decel=\"60000\"";
         string Target(int spid) => $"<p:tgtEl><p:spTgt spid=\"{spid}\"/></p:tgtEl>";
         string Visibility(int spid, bool show, int delay) =>
             $"<p:set><p:cBhvr><p:cTn id=\"{id++}\" dur=\"1\" fill=\"hold\"><p:stCondLst><p:cond delay=\"{delay}\"/></p:stCondLst></p:cTn>"
             + $"{Target(spid)}<p:attrNameLst><p:attrName>style.visibility</p:attrName></p:attrNameLst></p:cBhvr>"
             + $"<p:to><p:strVal val=\"{(show ? "visible" : "hidden")}\"/></p:to></p:set>";
         string Filter(int spid, bool show, Effect e) =>
-            $"<p:animEffect transition=\"{(show ? "in" : "out")}\" filter=\"{e.Filter}\"><p:cBhvr><p:cTn id=\"{id++}\" dur=\"{e.Duration}\"/>{Target(spid)}</p:cBhvr></p:animEffect>";
+            $"<p:animEffect transition=\"{(show ? "in" : "out")}\" filter=\"{e.Filter}\"><p:cBhvr><p:cTn id=\"{id++}\" dur=\"{e.Duration}\"{Smooth}/>{Target(spid)}</p:cBhvr></p:animEffect>";
         string Coordinate(int spid, string name, string from, string to, Effect e) =>
-            $"<p:anim calcmode=\"lin\" valueType=\"num\"><p:cBhvr additive=\"base\"><p:cTn id=\"{id++}\" dur=\"{e.Duration}\" decel=\"100000\" fill=\"hold\"/>"
+            $"<p:anim calcmode=\"lin\" valueType=\"num\"><p:cBhvr additive=\"base\"><p:cTn id=\"{id++}\" dur=\"{e.Duration}\"{Smooth} fill=\"hold\"/>"
             + $"{Target(spid)}<p:attrNameLst><p:attrName>{name}</p:attrName></p:attrNameLst></p:cBhvr>"
             + $"<p:tavLst><p:tav tm=\"0\"><p:val><p:strVal val=\"{from}\"/></p:val></p:tav><p:tav tm=\"100000\"><p:val><p:strVal val=\"{to}\"/></p:val></p:tav></p:tavLst></p:anim>";
 

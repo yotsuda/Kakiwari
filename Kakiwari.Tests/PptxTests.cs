@@ -1,5 +1,6 @@
 using DocumentFormat.OpenXml.Packaging;
 using DocumentFormat.OpenXml.Validation;
+using Kakiwari.Layout;
 using Kakiwari.Render;
 
 namespace Kakiwari.Tests;
@@ -112,8 +113,8 @@ public class PptxTests
         }
         var calm = Reveal("calm");
         Assert.Contains("filter=\"wipe(up)\"", calm);        // the columns grow from their axis
-        Assert.Contains("dur=\"675\"", calm);                // the key takes longer
-        Assert.Contains("#ppt_y+0.0222", calm);              // the cards float in
+        Assert.Contains($"dur=\"{(int)(Motion.Calm.Duration * Motion.Calm.KeyFactor)}\"", calm);   // the key takes longer
+        Assert.Contains("#ppt_y+" + (Motion.Calm.Rise / 1080).ToString("0.####", System.Globalization.CultureInfo.InvariantCulture), calm);   // the cards float in
         var none = Reveal("none");
         Assert.DoesNotContain("animEffect", none);           // everything appears at once
         Assert.Contains("presetID=\"1\"", none);

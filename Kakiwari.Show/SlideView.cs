@@ -22,6 +22,7 @@ public sealed class SlideView : SKElement
     private Motion? _motion;
     private readonly System.Diagnostics.Stopwatch _since = new();
     private bool _moving;
+    private readonly SkiaRenderer.PictureCache _pictures = new();
 
     /// <param name="step">The step of a built slide to draw.</param>
     /// <param name="motion">
@@ -32,6 +33,10 @@ public sealed class SlideView : SKElement
     {
         var onward = motion is not null && slide is not null && _slide is not null && blank == Blank.None
             && slide.Index == _slide.Index && step == _step + 1 && Transition.Length(slide, step, motion) > 0;
+        if (!ReferenceEquals(slide, _slide))
+        {
+            _pictures.Dispose();   // the recorded elements belong to the slide that was on screen
+        }
         _slide = slide;
         _fonts = fonts;
         _blank = blank;
@@ -72,7 +77,7 @@ public sealed class SlideView : SKElement
         canvas.ClipRect(SKRect.Create(SlideLayout.Width, SlideLayout.Height));
         if (_moving && _motion is not null)
         {
-            if (!SkiaRenderer.PaintMoving(canvas, _slide, _fonts, _step, _since.Elapsed.TotalMilliseconds, _motion)) StopMoving();
+            if (!SkiaRenderer.PaintMoving(canvas, _slide, _fonts, _step, _since.Elapsed.TotalMilliseconds, _motion, _pictures)) StopMoving();
         }
         else SkiaRenderer.Paint(canvas, _slide, _fonts, _slide.Steps.Count > 0 ? _step : null);
         canvas.Restore();

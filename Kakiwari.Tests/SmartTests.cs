@@ -193,20 +193,20 @@ public class SmartTests
         var layout = Compile("slide chart/column @build\n  point p\n  - a 1\n  - b 2 @key\n").Slides[0];
         var arrivals = Transition.Entering(layout, 2, Motion.Calm);
         Assert.NotEmpty(arrivals);
-        Assert.All(arrivals, a => Assert.Equal(675, a.Duration));                  // the key, 1.5 × 450 ms
-        Assert.Equal(675, Transition.Length(layout, 2, Motion.Calm));
+        Assert.All(arrivals, a => Assert.Equal((int)(Motion.Calm.Duration * Motion.Calm.KeyFactor), a.Duration));   // the key takes longer
+        Assert.Equal((int)(Motion.Calm.Duration * Motion.Calm.KeyFactor), Transition.Length(layout, 2, Motion.Calm));
         // At the click a column is not yet uncovered; half way it is partly; at the end it stands as laid out.
         var start = Transition.Frame(layout, 2, 0, Motion.Calm).Where(f => arrivals.Any(a => ReferenceEquals(a.Element, f.Element))).ToList();
         Assert.All(start, f => Assert.Equal(0, f.Pose.Clip!.Value.H, 0.01));
         var middle = Transition.Frame(layout, 2, 300, Motion.Calm).First(f => ReferenceEquals(f.Element, arrivals[0].Element)).Pose;
         Assert.InRange(middle.Clip!.Value.H, 1, arrivals[0].Part.H + 12);
-        Assert.All(Transition.Frame(layout, 2, 700, Motion.Calm), f => Assert.Equal(Pose.Still, f.Pose));
-        Assert.Equal(layout.Steps[2], Transition.Frame(layout, 2, 700, Motion.Calm).Select(f => f.Element));
+        Assert.All(Transition.Frame(layout, 2, 2000, Motion.Calm), f => Assert.Equal(Pose.Still, f.Pose));
+        Assert.Equal(layout.Steps[2], Transition.Frame(layout, 2, 2000, Motion.Calm).Select(f => f.Element));
         // Without movement nothing takes time.
         Assert.Equal(0, Transition.Length(layout, 2, Motion.None));
         // Lively: parts of one click follow one another.
         var together = Compile("slide list/cards @build\n  point p\n  - a @step(1)\n  - b @step(1)\n").Slides[0];
-        Assert.Equal([0, 110], Transition.Entering(together, 1, Motion.Lively).Select(a => a.Delay).Distinct());
+        Assert.Equal([0, Motion.Lively.Stagger], Transition.Entering(together, 1, Motion.Lively).Select(a => a.Delay).Distinct());
     }
 
     [Fact]
@@ -214,7 +214,7 @@ public class SmartTests
     {
         var layout = Compile("slide process/steps @build(focus)\n  point p\n  - a\n  - b\n").Slides[0];
         Assert.Equal(BuildMode.Focus, layout.Build);
-        Assert.Equal(300, Transition.Length(layout, 1, Motion.Calm));
+        Assert.Equal(Motion.Calm.Crossfade, Transition.Length(layout, 1, Motion.Calm));
         var frame = Transition.Frame(layout, 1, 150, Motion.Calm).ToList();
         Assert.Equal(layout.Steps[0].Count + layout.Steps[1].Count, frame.Count);
         Assert.All(frame.Skip(layout.Steps[0].Count), f => Assert.InRange(f.Pose.Alpha, 0.01f, 0.99f));

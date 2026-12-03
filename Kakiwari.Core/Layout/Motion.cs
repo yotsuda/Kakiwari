@@ -49,8 +49,8 @@ public enum BuildMode { None, Reveal, Focus }
 /// <param name="Crossfade">How long the accent takes to move under <c>@build(focus)</c>, in milliseconds.</param>
 public sealed record Motion(string Name, string Doc, int Duration, float KeyFactor, int Stagger, bool Overshoot, float Rise, int Crossfade)
 {
-    public static readonly Motion Calm = new("calm", "Short and quiet: parts settle into place, the key a little slower.", 450, 1.5f, 0, false, 24, 300);
-    public static readonly Motion Lively = new("lively", "More spirit: parts on the same click follow one another, rise further and settle with a small bounce; the key takes its time.", 600, 1.8f, 110, true, 64, 240);
+    public static readonly Motion Calm = new("calm", "Unhurried and quiet: parts glide into place, the key a little slower.", 700, 1.4f, 0, false, 28, 500);
+    public static readonly Motion Lively = new("lively", "More spirit: parts on the same click follow one another, rise further and settle with a small bounce; the key takes its time.", 900, 1.6f, 160, true, 64, 450);
     public static readonly Motion None = new("none", "No movement: each step appears at once.", 0, 1, 0, false, 0, 0);
 
     public static readonly IReadOnlyList<Motion> All = [Calm, Lively, None];
@@ -142,7 +142,7 @@ public static class Transition
         return part.Entrance switch
         {
             Entrance.Fade => new Pose(t, 0, null, null),
-            Entrance.Rise => new Pose(Math.Min(1, (float)p * 2), (1 - (float)(motion.Overshoot ? Back(p) : Ease(p))) * motion.Rise, null, null),
+            Entrance.Rise => new Pose((float)Ease(p * 1.6),(1 - (float)(motion.Overshoot ? Back(p) : Ease(p))) * motion.Rise, null, null),
             Entrance.WipeUp => new Pose(1, 0, (x, y + h * (1 - t), w, h * t), null),
             Entrance.WipeRight => new Pose(1, 0, (x, y, w * t, h), null),
             Entrance.WipeDown => new Pose(1, 0, (x, y, w, h * t), null),
@@ -153,14 +153,30 @@ public static class Transition
         };
     }
 
-    /// <summary>Ease out (cubic): quick to start, gentle to land.</summary>
-    public static double Ease(double p) => 1 - Math.Pow(1 - Math.Clamp(p, 0, 1), 3);
+    /// <summary>
+    /// Ease in and out (CSS <c>cubic-bezier(0.4, 0, 0.2, 1)</c>): starts from rest, so the first frames do
+    /// not jump, moves most in the middle, and lands softly.
+    /// </summary>
+    public static double Ease(double p) => Bezier(0.4, 0, 0.2, 1, p);
 
-    /// <summary>Ease out with a small overshoot past the end, then back.</summary>
-    public static double Back(double p)
+    /// <summary>From rest, a little past the end, and back (<c>cubic-bezier(0.45, 0, 0.3, 1.3)</c>).</summary>
+    public static double Back(double p) => Bezier(0.45, 0, 0.3, 1.3, p);
+
+    /// <summary>
+    /// A CSS cubic Bézier timing curve through (0, 0), (x1, y1), (x2, y2), (1, 1): the y where x is
+    /// <paramref name="p"/>. The HTML's script computes the same curve, so the browser moves as the viewer does.
+    /// </summary>
+    public static double Bezier(double x1, double y1, double x2, double y2, double p)
     {
-        const double c1 = 1.4, c3 = c1 + 1;
         p = Math.Clamp(p, 0, 1);
-        return 1 + c3 * Math.Pow(p - 1, 3) + c1 * Math.Pow(p - 1, 2);
+        static double At(double a, double b, double t) => 3 * a * (1 - t) * (1 - t) * t + 3 * b * (1 - t) * t * t + t * t * t;
+        // Solve x(t) = p by bisection (x rises monotonically for these curves), then read y(t).
+        double lo = 0, hi = 1, t = p;
+        for (var i = 0; i < 30; i++)
+        {
+            t = (lo + hi) / 2;
+            if (At(x1, x2, t) < p) lo = t; else hi = t;
+        }
+        return At(y1, y2, t);
     }
 }

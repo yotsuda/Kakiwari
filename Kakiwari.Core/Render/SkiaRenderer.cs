@@ -23,14 +23,32 @@ public static class SkiaRenderer
     /// slide, its parts part-way in as <paramref name="motion"/> moves them (see <see cref="Transition"/>).
     /// Answers whether anything is still moving.
     /// </summary>
-    public static bool PaintMoving(SKCanvas canvas, SlideLayout slide, FontSet fonts, int step, double ms, Motion motion)
+    /// <param name="cache">
+    /// Each element recorded once and replayed after: a frame then costs no text shaping and no image
+    /// decoding, so a movement keeps up with the screen. Keep one per slide on screen.
+    /// </param>
+    public static bool PaintMoving(SKCanvas canvas, SlideLayout slide, FontSet fonts, int step, double ms, Motion motion, PictureCache? cache = null)
     {
         using var paint = new SKPaint { IsAntialias = true };
         paint.Color = Color(slide.Background);
         canvas.DrawRect(0, 0, SlideLayout.Width, SlideLayout.Height, paint);
-        foreach (var (e, pose) in Transition.Frame(slide, step, ms, motion))
+        void Draw(Element e)
         {
-            if (pose == Pose.Still) { PaintElement(canvas, e, fonts, paint); continue; }
+            if (cache is null) PaintElement(canvas, e, fonts, paint);
+            else canvas.DrawPicture(cache.Get(e, fonts));
+        }
+        // Elements that move alike (one part, or a whole focus step fading in) are drawn as one group: one
+        // clip, one offset, and one translucent layer the size of what they cover. A layer per element, the
+        // size of the slide, made a frame many times slower than the screen.
+        var frame = Transition.Frame(slide, step, ms, motion).ToList();
+        for (var start = 0; start < frame.Count;)
+        {
+            var pose = frame[start].Pose;
+            var end = start + 1;
+            while (end < frame.Count && frame[end].Pose == pose) end++;
+            var group = frame.Skip(start).Take(end - start).Select(f => f.Element).ToList();
+            start = end;
+            if (pose == Pose.Still) { foreach (var e in group) Draw(e); continue; }
             if (pose.Alpha <= 0) continue;
             canvas.Save();
             if (pose.Clip is var (cx, cy, cw, ch)) canvas.ClipRect(SKRect.Create(cx, cy, cw, ch));
@@ -48,14 +66,52 @@ public static class SkiaRenderer
             if (pose.Alpha < 1)
             {
                 using var layer = new SKPaint { Color = SKColors.White.WithAlpha((byte)Math.Round(pose.Alpha * 255)) };
-                canvas.SaveLayer(layer);
-                PaintElement(canvas, e, fonts, paint);
+                canvas.SaveLayer(Cover(group), layer);
+                foreach (var e in group) Draw(e);
                 canvas.Restore();
             }
-            else PaintElement(canvas, e, fonts, paint);
+            else foreach (var e in group) Draw(e);
             canvas.Restore();
         }
         return ms < Transition.Length(slide, step, motion);
+    }
+
+    /// <summary>
+    /// A rectangle sure to hold what the elements draw: their boxes, with room for a run's width (only
+    /// estimated in <see cref="Element.Box"/>; here taken as wide as full-width characters) and for strokes.
+    /// </summary>
+    private static SKRect Cover(IEnumerable<Element> elements)
+    {
+        var rect = SKRect.Empty;
+        foreach (var e in elements)
+        {
+            var (x, y, w, h) = e is TextElement t ? (t.X, t.Baseline - t.Size * 1.2f, t.Text.Length * t.Size * 1.2f, t.Size * 1.6f) : e.Box;
+            var box = SKRect.Create(x, y, w, h);
+            box.Inflate(24, 24);
+            rect = rect.IsEmpty ? box : SKRect.Union(rect, box);
+        }
+        return rect;
+    }
+
+    /// <summary>Elements recorded as pictures, by the element itself (not by value: two equal runs are two places).</summary>
+    public sealed class PictureCache : IDisposable
+    {
+        private readonly Dictionary<Element, SKPicture> _pictures = new(ReferenceEqualityComparer.Instance);
+
+        public SKPicture Get(Element e, FontSet fonts)
+        {
+            if (_pictures.TryGetValue(e, out var picture)) return picture;
+            using var recorder = new SKPictureRecorder();
+            var canvas = recorder.BeginRecording(SKRect.Create(-SlideLayout.Width, -SlideLayout.Height, 3 * SlideLayout.Width, 3 * SlideLayout.Height));
+            using (var paint = new SKPaint { IsAntialias = true }) PaintElement(canvas, e, fonts, paint);
+            return _pictures[e] = recorder.EndRecording();
+        }
+
+        public void Dispose()
+        {
+            foreach (var p in _pictures.Values) p.Dispose();
+            _pictures.Clear();
+        }
     }
 
     private static void PaintElement(SKCanvas canvas, Element e, FontSet fonts, SKPaint paint)
