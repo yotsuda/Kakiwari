@@ -301,6 +301,8 @@ public static class Spec
             MarkPlace.Item | MarkPlace.Row | MarkPlace.Panel, TakesArg: true, Example: "- 結論 @step(0)"),
         new("skip", "Leave the slide out of the talk and of HTML and PDF; it stays in the file, faint in the sheet and the preview, and a hidden slide in PowerPoint. Pages are numbered without it.",
             MarkPlace.Slide, Example: "slide chart/table @skip"),
+        new("was", "On a `list/stats` figure: the value before, shown small above it (`107% →`), so the audience reads the change, not only where it stands.",
+            MarkPlace.Item, TakesArg: true, Example: "- 118% @was(107%)"),
         new("handout", "For the printed handout only: left out of the talk (and of HTML), a hidden slide in PowerPoint, but kept in the PDF. Use it for supplements the audience reads afterwards; `@skip` is for spares you may show if asked.",
             MarkPlace.Slide, Example: "slide text/plain @handout"),
     ];

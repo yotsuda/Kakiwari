@@ -43,6 +43,18 @@ public class HtmlTests
     }
 
     [Fact]
+    public void A_figure_can_show_the_value_before_it()
+    {
+        var c = Compilation.Create("slide list/stats\n  point p\n  - 118% @was(107%)\n    NRR\n  - 4.1 倍\n    LTV / CAC\n");
+        Assert.DoesNotContain(c.Diagnostics, d => d.Code.StartsWith("KW2", StringComparison.Ordinal));
+        var texts = c.Slides[0].Elements.OfType<Kakiwari.Layout.TextElement>().ToList();
+        var before = Assert.Single(texts, t => t.Text.StartsWith("107%", StringComparison.Ordinal));
+        Assert.True(before.Baseline < texts.First(t => t.Text == "118%").Baseline);
+        // The figures stand on one line, with or without a value before them.
+        Assert.Equal(texts.First(t => t.Text == "118%").Baseline, texts.First(t => t.Text.StartsWith("4.1", StringComparison.Ordinal)).Baseline);
+    }
+
+    [Fact]
     public void The_story_marks_a_skipped_slide()
     {
         var c = Compilation.Create("slide text/statement\n  point A\n\nslide text/statement @skip\n  point B\n");

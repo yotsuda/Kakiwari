@@ -443,17 +443,24 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
                     "Shorten the figure (move the unit into the label), or use fewer stats."));
             }
             var label = item.Body.Select(p => TextLayout.Typeset(p, Body, colW, Wrap.Pretty, fonts)).ToList();
-            return (item, value, label, height: value.Height + 12 + Sum(label));
+            // `@was(107%)`: where the figure came from, small above it, so the change is read.
+            var was = item.Marks.FirstOrDefault(m => m.Name == "was") is { Arg: { Length: > 0 } before } mark
+                ? (Block: TextLayout.Typeset(Plain(before.Trim() + " →", mark.Span), Sub, colW, Wrap.None, fonts), mark.Span)
+                : ((TextBlock Block, TextSpan Span)?)null;
+            return (item, value, label, was, height: value.Height + 12 + Sum(label));
         }).ToList();
 
-        var height = columns.Max(c => c.height);
+        // The figures stand on one line: if any has a value before, every column leaves room for one.
+        var wasH = columns.Any(c => c.was is not null) ? Sub.LineHeight + 4 : 0;
+        var height = columns.Max(c => c.height) + wasH;
         var y0 = MathF.Max(top, top + (AreaBottom - top - height) / 2);
         for (var i = 0; i < columns.Count; i++)
         {
-            var (item, value, label, _) = columns[i];
+            var (item, value, label, was, _) = columns[i];
             using var part = Part(item.Span);
             var x = AreaLeft + i * (colW + gap);
-            var y = Draw(value, x, y0, AccentOf(item), item.Head.Span);
+            if (was is { } w) Draw(w.Block, x, y0, _p.Muted, w.Span);
+            var y = Draw(value, x, y0 + wasH, AccentOf(item), item.Head.Span);
             y = DrawParas(item.Body, label, x, y + 12, colW, _p.Muted);
             Region(item.Span, x, y0, colW, y - y0);
         }
