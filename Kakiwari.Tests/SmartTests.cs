@@ -93,6 +93,15 @@ public class SmartTests
     }
 
     [Fact]
+    public void The_shared_words_keep_the_large_size_and_the_circles_make_room()
+    {
+        var c = Compile("slide venn\n  point p\n  center Kakiwari\n  - A\n  - B\n  - C\n");
+        var word = c.Slides[0].Elements.OfType<TextElement>().Single(t => t.Text == "Kakiwari");
+        Assert.Equal(SlideLayouter.Sub.Size, word.Size);
+        Assert.DoesNotContain(c.Diagnostics, d => d.Code == "KW307");
+    }
+
+    [Fact]
     public void Shared_words_too_long_for_any_overlap_are_reported()
     {
         var c = Compile("slide venn\n  point p\n  center Supercalifragilisticexpialidocious\n  - A\n  - B\n  - C\n");

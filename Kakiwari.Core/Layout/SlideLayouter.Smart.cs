@@ -73,13 +73,26 @@ public sealed partial class SlideLayouter
         }
 
         var center = _slide.Field("center");
-        var spreads = center is null ? [0.62f] : new[] { 0.62f, 0.56f, 0.5f, 0.45f, 0.4f };
+        // The shared words are the point of the diagram: their size comes first. At each size the circles
+        // move closer until the words fit; only when the closest circles cannot hold them is the size lowered.
+        // The smallest size is the last resort, and is pointed out.
+        var spreads = new[] { 0.62f, 0.56f, 0.5f, 0.45f, 0.4f, 0.36f };
         var (radius, centers) = Geometry(spreads[0]);
         (List<TextBlock> Blocks, float Y)? shared = null;
-        foreach (var s in spreads)
+        var lastResort = false;
+        if (center is not null)
         {
-            (radius, centers) = Geometry(s);
-            if (center is not null && FitShared(center, centers, radius, cx) is { } fit) { shared = fit; break; }
+            var sizes = new[] { Sub with { Bold = true, Leading = 1.25f }, Body with { Bold = true, Leading = 1.25f }, Small with { Bold = true, Leading = 1.25f } };
+            foreach (var style in sizes)
+            {
+                foreach (var s in spreads)
+                {
+                    (radius, centers) = Geometry(s);
+                    if (FitShared(center, centers, radius, cx, style) is { } fit) { shared = fit; break; }
+                }
+                if (shared is not null) { lastResort = style.Size == Small.Size; break; }
+            }
+            if (shared is null) (radius, centers) = Geometry(spreads[0]);
         }
         var gx = centers.Average(c => c.X);
         var gy = centers.Average(c => c.Y);
@@ -94,10 +107,20 @@ public sealed partial class SlideLayouter
         var room = radius * 0.9f;
         for (var k = 0; k < items.Count; k++)
         {
-            // Away from the middle, into the part of the circle that belongs to this set alone.
+            // In the middle of the part of the circle that belongs to this set alone: along the line out from
+            // the middle of the diagram, between where it leaves the other circles and this circle's edge.
             var (dx, dy) = (centers[k].X - gx, centers[k].Y - gy);
             var d = MathF.Max(1, MathF.Sqrt(dx * dx + dy * dy));
-            var (lx, ly) = (centers[k].X + dx / d * radius * 0.45f, centers[k].Y + dy / d * radius * 0.45f);
+            var (ux, uy) = (dx / d, dy / d);
+            var own = 0f;
+            for (var t = 0f; t <= radius; t += 2)
+            {
+                var (px, py) = (centers[k].X + ux * t, centers[k].Y + uy * t);
+                var inOther = centers.Where((_, j) => j != k).Any(c => (px - c.X) * (px - c.X) + (py - c.Y) * (py - c.Y) < radius * radius);
+                if (!inOther) { own = t; break; }
+            }
+            var at = (own + radius) / 2;
+            var (lx, ly) = (centers[k].X + ux * at, centers[k].Y + uy * at);
             var label = TextLayout.Typeset(items[k].Head, labelStyle, room, Wrap.Balance, fonts);
             var body = items[k].Body.Select(p => TextLayout.Typeset(p, Small, room, Wrap.Pretty, fonts)).ToList();
             var h = label.Height + (body.Count > 0 ? 8 + ParasHeight(items[k].Body, body) : 0);
@@ -115,6 +138,9 @@ public sealed partial class SlideLayouter
             if (shared is var (blocks, sy))
             {
                 DrawCentered(blocks, cx, sy, center.Span);
+                if (lastResort)
+                    _out.Diagnostics.Add(Diagnostic.Info("KW307", "What the sets share fits the overlap only in small type.", center.Span,
+                        "A word or two reads larger: shorten `center`."));
             }
             else
             {
@@ -132,9 +158,9 @@ public sealed partial class SlideLayouter
     /// The shared words laid out inside the region where every circle overlaps, or nothing if they do not
     /// fit. The region is measured: at each height the room across is what lies inside all the circles, and
     /// every line must fit the room at its own top and bottom. The words stand in the middle of the region's
-    /// height (on the vertical through <paramref name="gx"/>). They may take more lines, then the smaller size.
+    /// height (on the vertical through <paramref name="gx"/>), in the given size; they may take more lines.
     /// </summary>
-    private (List<TextBlock> Blocks, float Y)? FitShared(TextValue center, (float X, float Y)[] centers, float r, float gx)
+    private (List<TextBlock> Blocks, float Y)? FitShared(TextValue center, (float X, float Y)[] centers, float r, float gx, TextStyle style)
     {
         const float inset = 10;
         (float Left, float Right) Across(float y)
@@ -155,7 +181,6 @@ public sealed partial class SlideLayouter
         var bottom = centers.Min(c => c.Y + MathF.Sqrt(MathF.Max(0, r * r - (gx - c.X) * (gx - c.X))));
         var middle = (top + bottom) / 2;
 
-        foreach (var style in new[] { Body with { Bold = true, Leading = 1.25f }, Small with { Bold = true, Leading = 1.25f } })
         {
             var width = Across(middle).Right - Across(middle).Left;
             for (var attempt = 0; attempt < 6 && width > style.Size; attempt++, width *= 0.8f)
