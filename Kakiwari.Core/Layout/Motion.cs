@@ -49,8 +49,8 @@ public enum BuildMode { None, Reveal, Focus }
 /// <param name="Crossfade">How long the accent takes to move under <c>@build(focus)</c>, in milliseconds.</param>
 public sealed record Motion(string Name, string Doc, int Duration, float KeyFactor, int Stagger, bool Overshoot, float Rise, int Crossfade)
 {
-    public static readonly Motion Calm = new("calm", "Unhurried and quiet: parts glide into place, the key a little slower.", 700, 1.4f, 0, false, 28, 500);
-    public static readonly Motion Lively = new("lively", "More spirit: parts on the same click follow one another, rise further and settle with a small bounce; the key takes its time.", 900, 1.6f, 160, true, 64, 450);
+    public static readonly Motion Calm = new("calm", "Unhurried and quiet: parts glide into place, the key a little slower.", 800, 1.4f, 0, false, 28, 600);
+    public static readonly Motion Lively = new("lively", "More spirit: parts on the same click follow one another, rise further and settle with a small bounce; the key takes its time.", 1050, 1.6f, 180, true, 64, 550);
     public static readonly Motion None = new("none", "No movement: each step appears at once.", 0, 1, 0, false, 0, 0);
 
     public static readonly IReadOnlyList<Motion> All = [Calm, Lively, None];
