@@ -27,6 +27,20 @@ public sealed class PresenterWindow : Window
     private readonly TextBlock _clock = Text(24, Dim);
     private readonly TextBlock _status = Text(15, Dim);
     private readonly TextBlock _nextLabel = Text(20, Dim);
+    private readonly Button _swap = ScreenButton();
+    private readonly Button _move = ScreenButton();
+
+    private static Button ScreenButton() => new()
+    {
+        Focusable = false,
+        Padding = new Thickness(12, 6, 12, 6),
+        FontSize = 16,
+        Foreground = Ink,
+        Background = new SolidColorBrush(Color.FromRgb(0x2A, 0x2F, 0x37)),
+        BorderBrush = new SolidColorBrush(Color.FromRgb(0x3A, 0x41, 0x4B)),
+        VerticalAlignment = VerticalAlignment.Center,
+        Cursor = System.Windows.Input.Cursors.Hand,
+    };
 
     public PresenterWindow(Presentation talk)
     {
@@ -75,6 +89,16 @@ public sealed class PresenterWindow : Window
             block.VerticalAlignment = VerticalAlignment.Center;
             bar.Children.Add(block);
         }
+        // The screens: swap the slides and this window (S), and with three monitors or more, move the slides (M).
+        // The buttons never take the keyboard's focus, so Space and Enter keep going on to the next slide.
+        _swap.Click += (_, _) => _talk.SwapScreens();
+        _move.Click += (_, _) => _talk.MoveSlides();
+        foreach (var button in new[] { _move, _swap })
+        {
+            DockPanel.SetDock(button, Dock.Right);
+            button.Margin = new Thickness(12, 0, 0, 0);
+            bar.Children.Add(button);
+        }
         _status.VerticalAlignment = VerticalAlignment.Center;
         DockPanel.SetDock(_status, Dock.Right);
         bar.Children.Add(_status);
@@ -116,6 +140,10 @@ public sealed class PresenterWindow : Window
         _status.Text = blank + (errors > 0 ? Ui.Errors(errors) + "  " : "")
             + Ui.Keys;
         _status.Foreground = errors > 0 || _talk.Blank != Blank.None ? Warn : Dim;
+
+        _swap.Content = _talk.MultiMonitor ? Ui.SwapScreens : _talk.PresenterInFront ? Ui.ShowSlides : Ui.ShowPresenter;
+        _move.Visibility = _talk.CanMoveSlides ? Visibility.Visible : Visibility.Collapsed;
+        if (_talk.SlidesMonitor is { } monitor) _move.Content = Ui.SlidesOn(monitor.Number, monitor.Bounds.Width, monitor.Bounds.Height);
         UpdateClock();
     }
 

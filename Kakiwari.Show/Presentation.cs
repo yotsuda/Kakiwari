@@ -22,7 +22,6 @@ public sealed class Presentation
     private readonly AudienceWindow _audience;
     private readonly PresenterWindow _presenter;
     private List<Monitors.Monitor> _monitors = Monitors.All();
-    private bool _swapped;
 
     private readonly bool _windowed;
 
@@ -52,6 +51,12 @@ public sealed class Presentation
         _watcher.Changed += changed;
         _watcher.Created += changed;
         _watcher.Renamed += (s, e) => changed(s, e);
+
+        // Displays change while Windows settles them: wait a moment, then place the windows again.
+        var displays = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(800) };
+        displays.Tick += (_, _) => { displays.Stop(); OnDisplaysChanged(); };
+        Microsoft.Win32.SystemEvents.DisplaySettingsChanged += (_, _) =>
+            Application.Current.Dispatcher.BeginInvoke(() => { displays.Stop(); displays.Start(); });
     }
 
     public Compilation Compilation { get; private set; }
@@ -75,24 +80,66 @@ public sealed class Presentation
         _audience.Activate();
     }
 
-    /// <summary>The audience on the second monitor and the presenter on the first; with one monitor, the audience alone (P swaps).</summary>
+    // ---- screens -----------------------------------------------------------------------------------
+
+    /// <summary>The monitor the slides are on and the one the presenter is on, by their display numbers (several monitors).</summary>
+    private (int Audience, int Presenter) _screens;
+
+    /// <summary>With one monitor (or windowed): which window is in front, the presenter's or the slides.</summary>
+    private bool _swapped;
+
+    /// <summary>Several monitors: the slides and the presenter each fill their own.</summary>
+    public bool MultiMonitor => !_windowed && _monitors.Count >= 2;
+    public bool CanMoveSlides => MultiMonitor && _monitors.Count >= 3;
+
+    /// <summary>The monitor the slides are shown on, or none with one monitor.</summary>
+    internal Monitors.Monitor? SlidesMonitor => MultiMonitor ? _monitors.FirstOrDefault(m => m.Number == _screens.Audience) : null;
+
+    /// <summary>With one monitor or windowed: whether the presenter's window is the one in front.</summary>
+    public bool PresenterInFront => _swapped;
+
+    /// <summary>
+    /// Where the windows go: the saved arrangement for this set of monitors, if there is one; else the
+    /// presenter on the primary monitor and the slides on another, a landscape one if there is.
+    /// </summary>
+    private (int Audience, int Presenter) Arrangement()
+    {
+        if (Settings.Load(Monitors.Signature(_monitors)) is var (a, p)
+            && _monitors.Any(m => m.Number == a) && _monitors.Any(m => m.Number == p) && a != p)
+            return (a, p);
+        var presenter = _monitors[0];
+        var audience = _monitors.Skip(1).FirstOrDefault(m => m.Landscape) ?? _monitors[1];
+        return (audience.Number, presenter.Number);
+    }
+
+    /// <summary>
+    /// Puts the windows where the arrangement says. Several monitors: each fills its own. One monitor:
+    /// both fill it and one is in front. Windowed (for rehearsing): two ordinary windows, side by side.
+    /// </summary>
     private void Place()
     {
         if (_windowed)
         {
             _audience.WindowStyle = WindowStyle.SingleBorderWindow;
             _audience.ResizeMode = ResizeMode.CanResize;
-            (_audience.Width, _audience.Height, _audience.Left, _audience.Top) = (960, 560, 40, 40);
-            (_presenter.Width, _presenter.Height, _presenter.Left, _presenter.Top) = (1280, 760, 120, 120);
+            var (slides, speaker) = _swapped ? ((Window)_presenter, (Window)_audience) : (_audience, _presenter);
+            (_audience.Width, _audience.Height) = (960, 560);
+            (_presenter.Width, _presenter.Height) = (1280, 760);
+            (slides.Left, slides.Top) = (40, 40);
+            (speaker.Left, speaker.Top) = (120, 120);
+            speaker.Activate();
+            _presenter.Render();
             return;
         }
         _monitors = Monitors.All();
         if (_monitors.Count >= 2)
         {
-            var (audience, presenter) = _swapped ? (_monitors[0], _monitors[1]) : (_monitors[1], _monitors[0]);
+            if (_screens == default || !_monitors.Any(m => m.Number == _screens.Audience) || !_monitors.Any(m => m.Number == _screens.Presenter))
+                _screens = Arrangement();
+            _audience.Visibility = Visibility.Visible;
             _presenter.Visibility = Visibility.Visible;
-            Monitors.Fill(_audience, audience);
-            Monitors.Fill(_presenter, presenter);
+            Monitors.Fill(_audience, _monitors.First(m => m.Number == _screens.Audience));
+            Monitors.Fill(_presenter, _monitors.First(m => m.Number == _screens.Presenter));
         }
         else
         {
@@ -103,6 +150,44 @@ public sealed class Presentation
             shown.Visibility = Visibility.Visible;
             shown.Activate();
         }
+        _presenter.Render();
+    }
+
+    /// <summary>
+    /// The slides and the presenter change places: with several monitors they swap monitors (and the
+    /// choice is kept for this set of monitors); with one, the other window comes to the front.
+    /// </summary>
+    public void SwapScreens()
+    {
+        if (MultiMonitor)
+        {
+            _screens = (_screens.Presenter, _screens.Audience);
+            Settings.Save(Monitors.Signature(_monitors), _screens.Audience, _screens.Presenter);
+        }
+        else _swapped = !_swapped;
+        Place();
+        Refresh();
+    }
+
+    /// <summary>Three monitors or more: the slides go to the next one (skipping the presenter's), and the choice is kept.</summary>
+    public void MoveSlides()
+    {
+        if (!CanMoveSlides) return;
+        var others = _monitors.Where(m => m.Number != _screens.Presenter).ToList();
+        var at = others.FindIndex(m => m.Number == _screens.Audience);
+        _screens = (others[(at + 1) % others.Count].Number, _screens.Presenter);
+        Settings.Save(Monitors.Signature(_monitors), _screens.Audience, _screens.Presenter);
+        Place();
+        Refresh();
+    }
+
+    /// <summary>A projector plugged in or out mid-talk: the windows follow, on the arrangement saved for the new set.</summary>
+    private void OnDisplaysChanged()
+    {
+        if (_windowed) return;
+        _screens = default;
+        Place();
+        Refresh();
     }
 
     /// <summary>Where the slide on screen stands in the talk (slides marked <c>@skip</c> are not in it), from 0.</summary>
@@ -210,9 +295,10 @@ public sealed class Presentation
                 _presenter.UpdateClock();
                 break;
             case Key.P or Key.S:
-                _swapped = !_swapped;
-                Place();
-                Refresh();
+                SwapScreens();
+                break;
+            case Key.M:
+                MoveSlides();
                 break;
             case Key.Escape when _typed.Length > 0:
                 _typed = "";
