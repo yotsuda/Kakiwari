@@ -81,6 +81,31 @@ public class DeckEditorTests
     }
 
     [Fact]
+    public void Reorder_takes_the_new_order_as_present_numbers()
+    {
+        var (text, error) = DeckEditor.Reorder(Deck, [3, 1, 2]);
+        Assert.Null(error);
+        Assert.Equal(["three", "one", "two"], Points(text!));
+        Assert.StartsWith("deck d", text);
+        // The section heading travels with "two", the slide right after it.
+        Assert.True(text!.IndexOf("section Middle", StringComparison.Ordinal) < text.IndexOf("point two", StringComparison.Ordinal));
+        Assert.True(text.IndexOf("section Middle", StringComparison.Ordinal) > text.IndexOf("point one", StringComparison.Ordinal));
+        Assert.Equal("Middle", Compilation.Create(text).Deck.Slides[2].Section?.Title);
+        Assert.Equal(text, Syntax.SyntaxTree.Parse(text).ToFullString());
+    }
+
+    [Theory]
+    [InlineData(new[] { 1, 2 }, "missing 3")]
+    [InlineData(new[] { 1, 1, 2 }, "repeated 1")]
+    [InlineData(new[] { 1, 2, 3, 4 }, "no such slide 4")]
+    public void Reorder_refuses_an_order_that_drops_or_repeats_a_slide(int[] order, string message)
+    {
+        var (text, error) = DeckEditor.Reorder(Deck, order);
+        Assert.Null(text);
+        Assert.Contains(message, error);
+    }
+
+    [Fact]
     public void The_result_still_parses_back_to_itself()
     {
         var text = Apply(Deck, new SlideOp("move", 2, To: 1), new SlideOp("insert", 1, "slide statement\n  point new"), new SlideOp("delete", 4));

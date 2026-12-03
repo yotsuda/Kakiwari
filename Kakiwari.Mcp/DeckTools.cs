@@ -56,7 +56,8 @@ public static class DeckTools
     [McpServerTool(Name = "kakiwari_proposeDeck", Destructive = false)]
     [Description(
         "Writes or changes a deck, checked first. Give `text` (the whole deck) for a new deck or a rewrite; `slides` to replace, insert, "
-        + "delete or move whole slides by their numbers (the usual way to change a deck); or `edits` for a small change inside a slide, "
+        + "delete or move whole slides by their numbers (the usual way to change a deck); `order` to put all slides in a new order at once; "
+        + "or `edits` for a small change inside a slide, "
         + "each `old` copied from the deck as kakiwari_readDeck shows it. The result is compiled and measured; if it has any error "
         + "(an overflow, an unknown word, a missing point...), NOTHING is written and the errors come back with their lines and fixes: "
         + "fix them and call again. Otherwise the deck is written and the answer gives the warnings left, the story, and a picture "
@@ -66,6 +67,7 @@ public static class DeckTools
         [Description("The whole new text of the deck. Leave out to give `edits` instead.")] string? text = null,
         [Description("Changes to the deck as it is on disk, applied in order.")] DeckEdit[]? edits = null,
         [Description("Changes by whole slides, applied in order after `edits`: replace, insert, delete or move a slide by its number. The easiest way to rewrite a slide.")] DeckSlideOp[]? slides = null,
+        [Description("A new order for all the slides, as the numbers kakiwari_readDeck shows, e.g. [1, 4, 2, 3]: every number exactly once. A section heading moves with the slide right after it. Not together with `slides`.")] int[]? order = null,
         [Description("Return the picture of every slide (default true).")] bool sheet = true)
     {
         string proposed;
@@ -73,10 +75,18 @@ public static class DeckTools
         {
             proposed = text;
         }
-        else if (edits is { Length: > 0 } || slides is { Length: > 0 })
+        else if (edits is { Length: > 0 } || slides is { Length: > 0 } || order is { Length: > 0 })
         {
             if (!File.Exists(path)) return [Text($"No deck at {path} to edit. Give `text` to create it.")];
+            if (order is { Length: > 0 } && slides is { Length: > 0 })
+                return [Text("Nothing written: give `order` or `slides`, not both; their slide numbers would disagree.")];
             proposed = File.ReadAllText(path);
+            if (order is { Length: > 0 })
+            {
+                var (reordered, error) = DeckEditor.Reorder(proposed, order);
+                if (error is not null) return [Text($"Nothing written: {error}")];
+                proposed = reordered!;
+            }
             foreach (var edit in edits ?? [])
             {
                 var count = Count(proposed, edit.Old);
@@ -93,7 +103,7 @@ public static class DeckTools
         }
         else
         {
-            return [Text("Give `text` (the whole deck), `slides` or `edits`.")];
+            return [Text("Give `text` (the whole deck), `slides`, `order` or `edits`.")];
         }
 
         var compilation = Compilation.Create(proposed, path);

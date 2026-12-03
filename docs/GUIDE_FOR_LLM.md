@@ -143,8 +143,9 @@ about 260 characters).
 ## Changing a deck
 
 With the MCP tools, change a deck by whole slides: `kakiwari_proposeDeck` with `slides`
-(`replace`, `insert`, `delete`, `move`, by the numbers the story shows). Use `edits` only for
-a small change inside one slide.
+(`replace`, `insert`, `delete`, `move`, by the numbers the story shows), or `order` to put all
+slides in a new order at once (`[1, 4, 2, 3]`, every number once). Use `edits` only for a small
+change inside one slide.
 
 ## 5. Check, and fix what it measured
 

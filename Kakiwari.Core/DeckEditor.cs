@@ -92,6 +92,52 @@ public static class DeckEditor
         return (result.TrimEnd('\r', '\n') + "\n", null);
     }
 
+    /// <summary>
+    /// Puts the slides in a new order, given as their present numbers: <c>[1, 4, 2, 3]</c>. Every number
+    /// must appear exactly once, so a slide is never dropped by a slip. A <c>section</c> line travels
+    /// with the slide right after it, so moving a section's first slide moves the section's heading too.
+    /// Whatever stands before the first slide (the deck, a theme) and after the last stays where it is.
+    /// </summary>
+    public static (string? Text, string? Error) Reorder(string text, IReadOnlyList<int> order)
+    {
+        var tree = SyntaxTree.Parse(text);
+        var nodes = tree.Root.ChildNodes().ToList();
+        var tail = tree.Root.ChildTokens().Last().Green.ToFullString();
+        string Word(SyntaxNode n) => n.TokenOf(SyntaxKind.KeywordToken)?.Text ?? "";
+
+        var prefix = new List<string>();
+        var units = new List<List<string>>();
+        var pending = new List<string>();
+        var i = 0;
+        for (; i < nodes.Count && Word(nodes[i]) is not ("slide" or "section"); i++) prefix.Add(nodes[i].ToFullString());
+        for (; i < nodes.Count; i++)
+        {
+            pending.Add(EndWithBlankLine(nodes[i].ToFullString()));
+            if (Word(nodes[i]) == "slide")
+            {
+                units.Add(pending);
+                pending = [];
+            }
+        }
+
+        var count = units.Count;
+        if (order.Count != count || order.Distinct().Count() != count || order.Any(n => n < 1 || n > count))
+        {
+            var missing = Enumerable.Range(1, count).Except(order).ToList();
+            var repeated = order.GroupBy(n => n).Where(g => g.Count() > 1).Select(g => g.Key).ToList();
+            var outside = order.Where(n => n < 1 || n > count).Distinct().ToList();
+            var problems = new List<string>();
+            if (missing.Count > 0) problems.Add("missing " + string.Join(", ", missing));
+            if (repeated.Count > 0) problems.Add("repeated " + string.Join(", ", repeated));
+            if (outside.Count > 0) problems.Add("no such slide " + string.Join(", ", outside));
+            return (null, $"`order` must list every slide number from 1 to {count} exactly once ({string.Join("; ", problems)}). To remove a slide, use a `delete` in `slides`.");
+        }
+
+        if (prefix.Count > 0) prefix[^1] = EndWithBlankLine(prefix[^1]);
+        var result = string.Concat(prefix) + string.Concat(order.Select(n => string.Concat(units[n - 1]))) + string.Concat(pending) + tail;
+        return (result.TrimEnd('\r', '\n') + "\n", null);
+    }
+
     private const string NewTextProblem =
         "`text` must be one or more whole slides (or sections), each starting at the left edge with `slide` or `section`.";
 

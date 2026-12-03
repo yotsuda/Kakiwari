@@ -54,6 +54,23 @@ public class McpTests : IDisposable
     }
 
     [Fact]
+    public void Slides_can_be_replaced_and_reordered_by_number()
+    {
+        DeckTools.ProposeDeck(Deck, text: Good + "\nslide statement\n  point Second\n\nslide statement\n  point Third\n", sheet: false).ToList();
+
+        var replaced = Text(DeckTools.ProposeDeck(Deck, slides: [new DeckSlideOp("replace", 2, "slide quote\n  point A quotation\n  by Someone")], sheet: false));
+        Assert.StartsWith("Written", replaced);
+        var reordered = Text(DeckTools.ProposeDeck(Deck, order: [3, 1, 2], sheet: false));
+        Assert.StartsWith("Written", reordered);
+        Assert.Equal(["Third", "A short claim", "A quotation"], Compilation.Create(File.ReadAllText(Deck)).Deck.Slides.Select(s => s.Field("point")!.Plain));
+
+        var before = File.ReadAllText(Deck);
+        Assert.Contains("missing", Text(DeckTools.ProposeDeck(Deck, order: [1, 2])));
+        Assert.Contains("not both", Text(DeckTools.ProposeDeck(Deck, order: [1, 2, 3], slides: [new DeckSlideOp("delete", 1)])));
+        Assert.Equal(before, File.ReadAllText(Deck));
+    }
+
+    [Fact]
     public void Read_and_export_work_on_the_written_deck()
     {
         DeckTools.ProposeDeck(Deck, text: Good, sheet: false).ToList();
