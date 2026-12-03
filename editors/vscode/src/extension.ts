@@ -36,8 +36,10 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
         vscode.commands.registerCommand('kakiwari.exportPptx', () => exportAs('pptx')),
         vscode.commands.registerCommand('kakiwari.exportHtml', () => exportAs('html')),
         vscode.commands.registerCommand('kakiwari.present', present),
-        vscode.commands.registerCommand('kakiwari.nextKind', () => cycleKind(1)),
-        vscode.commands.registerCommand('kakiwari.previousKind', () => cycleKind(-1)),
+        vscode.commands.registerCommand('kakiwari.nextKind', () => stepKind(1, 'kind')),
+        vscode.commands.registerCommand('kakiwari.previousKind', () => stepKind(-1, 'kind')),
+        vscode.commands.registerCommand('kakiwari.nextCategory', () => stepKind(1, 'category')),
+        vscode.commands.registerCommand('kakiwari.previousCategory', () => stepKind(-1, 'category')),
         vscode.window.onDidChangeTextEditorSelection(e => {
             if (e.textEditor.document.languageId === 'kakiwari') {
                 preview?.follow(e.textEditor.document.uri.toString(), e.selections[0].active.line);
@@ -80,23 +82,25 @@ function updateOnKind(editor: vscode.TextEditor | undefined): void {
 }
 
 /**
- * The next or previous kind of the same category, in place (the server knows the order). Every kind
- * reads the same content, so only the drawing changes. An ordinary edit, so Ctrl+Z takes it back.
+ * Another kind, in place: the next or previous one (Ctrl+Shift+Up/Down), or the head of a category
+ * (Ctrl+Shift+PgUp/PgDn). The server knows the order; the list has ends, where nothing changes. Every
+ * kind reads the same content, so only the drawing changes. An ordinary edit, so Ctrl+Z takes it back.
  */
-async function cycleKind(step: number): Promise<void> {
+async function stepKind(step: number, by: 'kind' | 'category'): Promise<void> {
     const editor = vscode.window.activeTextEditor;
     const at = editor ? kindAt(editor) : undefined;
     if (!editor || !client || !at) return;
     const version = editor.document.version;
-    const answer = await client.sendRequest<{ kind?: string; from?: string }>('kakiwari/nextKind',
-        { uri: editor.document.uri.toString(), line: at.range.start.line, step });
-    const next = answer.kind;
+    const answer = await client.sendRequest<{ kind?: string; end?: 'first' | 'last'; from?: string }>('kakiwari/nextKind',
+        { uri: editor.document.uri.toString(), line: at.range.start.line, step, by });
     // Pressed again before the server saw the last change: the answer is for a word no longer there.
-    if (next && answer.from !== at.kind) return;
-    if (!next || editor.document.version !== version) {
-        if (!next) vscode.window.setStatusBarMessage('Kakiwari: no other kind in this category', 2000);
+    if (answer.from !== at.kind || editor.document.version !== version) return;
+    if (answer.end) {
+        vscode.window.setStatusBarMessage(`Kakiwari: ${at.kind} is the ${answer.end} kind`, 2000);
         return;
     }
+    const next = answer.kind;
+    if (!next) return;
     const offset = Math.min(editor.selection.active.character - at.range.start.character, next.length);
     const ok = await editor.edit(b => b.replace(at.range, next), { undoStopBefore: true, undoStopAfter: true });
     if (ok) {

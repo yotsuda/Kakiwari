@@ -95,30 +95,37 @@ public class LspTests
             new { textDocument = new { uri = SplitUri }, position = new { line = 4, character = 5 } });
         Assert.Contains("center", vennWords.EnumerateArray().Select(i => i.GetProperty("label").GetString()));
 
-        // Ctrl+Shift+Up/Down: round the kinds of the category, in order, back to the start.
+        // Ctrl+Shift+Up/Down step along all kinds and stop at the ends; Ctrl+Shift+PgUp/PgDn go to the head of a category.
         const string cyclingUri = "file:///c:/decks/cycle.kwr";
-        var deckText = "slide process/steps\n  point p\n  - A\n  - B\n  - C\n";
-        await rpc.NotifyWithParameterObjectAsync("textDocument/didOpen",
-            new { textDocument = new { uri = cyclingUri, languageId = "kakiwari", version = 1, text = deckText } });
-        Take(client.Diagnostics);
-        Take(client.Previews);
-        var seen = new List<string> { "process/steps" };
-        for (var version = 2; version < 20; version++)
+        var version = 1;
+        async Task<JsonElement> StepFrom(string kind, int step, string by)
         {
-            var next = await rpc.InvokeWithParameterObjectAsync<JsonElement>("kakiwari/nextKind", new { uri = cyclingUri, line = 0, step = 1 });
-            Assert.Equal(seen[^1], next.GetProperty("from").GetString());
-            var kind = next.GetProperty("kind").GetString()!;
-            if (kind == seen[0]) break;
-            seen.Add(kind);
-            deckText = $"slide {kind}" + deckText[deckText.IndexOf('\n')..];
-            await rpc.NotifyWithParameterObjectAsync("textDocument/didChange",
-                new { textDocument = new { uri = cyclingUri, version }, contentChanges = new[] { new { text = deckText } } });
+            var text = $"slide {kind}\n  point p\n  - A\n  - B\n  - C\n";
+            if (version == 1)
+                await rpc.NotifyWithParameterObjectAsync("textDocument/didOpen",
+                    new { textDocument = new { uri = cyclingUri, languageId = "kakiwari", version, text } });
+            else
+                await rpc.NotifyWithParameterObjectAsync("textDocument/didChange",
+                    new { textDocument = new { uri = cyclingUri, version }, contentChanges = new[] { new { text } } });
+            version++;
             Take(client.Diagnostics);
             Take(client.Previews);
+            var answer = await rpc.InvokeWithParameterObjectAsync<JsonElement>("kakiwari/nextKind", new { uri = cyclingUri, line = 0, step, by });
+            Assert.Equal(kind, answer.GetProperty("from").GetString());
+            return answer;
         }
-        Assert.Equal(Kakiwari.Language.Spec.InCategory("process").Select(k => k.Id), seen);
-        var back = await rpc.InvokeWithParameterObjectAsync<JsonElement>("kakiwari/nextKind", new { uri = cyclingUri, line = 0, step = -1 });
-        Assert.Equal(seen[^2], back.GetProperty("kind").GetString());
+        static string? KindOf(JsonElement a) => a.TryGetProperty("kind", out var k) ? k.GetString() : null;
+        static string? EndOf(JsonElement a) => a.TryGetProperty("end", out var e) ? e.GetString() : null;
+        Assert.Equal("process/chevron", KindOf(await StepFrom("process/steps", 1, "kind")));
+        Assert.Equal("relation/venn", KindOf(await StepFrom("process/funnel", 1, "kind")));      // across the category
+        Assert.Equal("first", EndOf(await StepFrom("deck/cover", -1, "kind")));
+        Assert.Equal("last", EndOf(await StepFrom("layout/split", 1, "kind")));
+        Assert.Equal("relation/venn", KindOf(await StepFrom("process/cycle", 1, "category")));
+        Assert.Equal("process/steps", KindOf(await StepFrom("process/cycle", -1, "category"))); // the head of this one
+        Assert.Equal("list/cards", KindOf(await StepFrom("process/steps", -1, "category")));    // already there: the one before
+        Assert.Equal("deck/cover", KindOf(await StepFrom("deck/closing", -1, "category")));
+        Assert.Equal("first", EndOf(await StepFrom("deck/cover", -1, "category")));
+        Assert.Equal("last", EndOf(await StepFrom("layout/split", 1, "category")));
 
         var symbols = await rpc.InvokeWithParameterObjectAsync<JsonElement>("textDocument/documentSymbol",
             new { textDocument = new { uri = Uri } });

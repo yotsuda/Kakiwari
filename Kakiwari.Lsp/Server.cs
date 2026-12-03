@@ -113,10 +113,13 @@ public sealed class Server(JsonRpc rpc)
     }
 
     /// <summary>
-    /// The kind Ctrl+Shift+Up/Down steps to from the kind word on <c>line</c> (a `slide` or `panel` line):
-    /// the next (or previous) kind of the same category, round to the first. Every kind reads the same
-    /// content, so the step changes only how it is drawn. Answers the kind, and the word it was computed
-    /// from (the client checks it is still there).
+    /// The kind a key steps to from the kind word on <c>line</c> (a `slide` or `panel` line), along the
+    /// kinds in the language's order (a panel's: those a panel can be). <c>by</c> is <c>kind</c>
+    /// (Ctrl+Shift+Up/Down: the next or previous kind, across categories) or <c>category</c>
+    /// (Ctrl+Shift+PgUp/PgDn: the head of the next category; back, the head of this one, or of the one
+    /// before when already there). The list has ends: past them there is no kind, and the answer says
+    /// which end. Every kind reads the same content, so a step changes only how it is drawn. Answers
+    /// also the word it was computed from (the client checks it is still there).
     /// </summary>
     [JsonRpcMethod("kakiwari/nextKind")]
     public object NextKind(JsonElement p)
@@ -126,12 +129,25 @@ public sealed class Server(JsonRpc rpc)
         var lineText = LineText(c.Tree.Text, p.GetProperty("line").GetInt32());
         var m = System.Text.RegularExpressions.Regex.Match(lineText, @"^\s*(slide|panel) +(\S+)");
         if (!m.Success || Spec.Kind(m.Groups[2].Value) is not { } current) return new { };
-        var list = Spec.InCategory(current.Category).Where(k => m.Groups[1].Value == "slide" || k.Panel).Select(k => k.Id).ToList();
-        if (list.Count < 2) return new { };
-        var step = p.GetProperty("step").GetInt32() < 0 ? -1 : 1;
-        var at = list.IndexOf(current.Id);
-        return new { kind = list[((at + step) % list.Count + list.Count) % list.Count], from = current.Id };
+        var list = Spec.Kinds.Where(k => m.Groups[1].Value == "slide" || k.Panel).ToList();
+        var at = list.IndexOf(current);
+        if (at < 0) return new { };
+        var forward = p.GetProperty("step").GetInt32() > 0;
+        var byCategory = p.TryGetProperty("by", out var by) && by.GetString() == "category";
+
+        int target;
+        if (!byCategory) target = at + (forward ? 1 : -1);
+        else if (forward) target = list.FindIndex(at, k => k.Category != current.Category);
+        else
+        {
+            var head = list.FindIndex(k => k.Category == current.Category);
+            target = head < at ? head : head == 0 ? -1 : list.FindIndex(k => k.Category == list[head - 1].Category);
+        }
+        return target >= 0 && target < list.Count
+            ? new { kind = list[target].Id, from = current.Id }
+            : new { end = forward ? "last" : "first", from = current.Id };
     }
+
     [JsonRpcMethod("kakiwari/story")]
     public string Story(JsonElement p) =>
         _documents.TryGetValue(p.GetProperty("uri").GetString()!, out var doc) && doc.Compilation is { } c ? Report.Story(c) : "";

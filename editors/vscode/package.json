@@ -80,6 +80,16 @@
         "category": "Kakiwari"
       },
       {
+        "command": "kakiwari.nextCategory",
+        "title": "First Kind of the Next Category (on a slide or panel line)",
+        "category": "Kakiwari"
+      },
+      {
+        "command": "kakiwari.previousCategory",
+        "title": "First Kind of this or the Previous Category (on a slide or panel line)",
+        "category": "Kakiwari"
+      },
+      {
         "command": "kakiwari.present",
         "title": "Present (from the slide at the cursor)",
         "category": "Kakiwari",
@@ -116,6 +126,18 @@
         "command": "kakiwari.nextKind",
         "key": "ctrl+shift+down",
         "mac": "cmd+shift+down",
+        "when": "editorTextFocus && editorLangId == kakiwari && kakiwari.onKind"
+      },
+      {
+        "command": "kakiwari.previousCategory",
+        "key": "ctrl+shift+pageup",
+        "mac": "cmd+shift+pageup",
+        "when": "editorTextFocus && editorLangId == kakiwari && kakiwari.onKind"
+      },
+      {
+        "command": "kakiwari.nextCategory",
+        "key": "ctrl+shift+pagedown",
+        "mac": "cmd+shift+pagedown",
         "when": "editorTextFocus && editorLangId == kakiwari && kakiwari.onKind"
       },
       {
