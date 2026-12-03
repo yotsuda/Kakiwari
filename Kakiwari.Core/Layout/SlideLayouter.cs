@@ -117,7 +117,7 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
                 if (degrees < 0.5f) degrees = 360;   // the only slice: the whole circle
             }
             parts.Add(new BuildPart(clicks.IndexOf(unit.Step), x, y, drawn.Max(b => b.X + b.W) - x, drawn.Max(b => b.Y + b.H) - y,
-                entrance, unit.Key, indexes) { Label = unit.Label, Cx = center.X, Cy = center.Y, From = from, Degrees = degrees });
+                entrance, unit.Key, indexes) { Label = unit.Label, Written = unit.Step, Cx = center.X, Cy = center.Y, From = from, Degrees = degrees });
         }
         return parts;
     }
@@ -578,13 +578,15 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
         const float padX = 24, padY = 16;
         var cell = Body with { Leading = 1.45f };
         var header = cell with { Bold = true };
+        // An empty top-left cell (`| | DNS | TCP |`) makes the first column the rows' headings, set like the header.
+        var rowHeads = hasHeader && columns > 1 && rows[0].Count > 0 && rows[0][0].Plain.Trim().Length == 0;
 
         var natural = new float[columns];
         var floor = new float[columns];
         for (var r = 0; r < rows.Count; r++)
         for (var c = 0; c < rows[r].Count; c++)
         {
-            var style = r == 0 && hasHeader ? header : cell;
+            var style = r == 0 && hasHeader || c == 0 && rowHeads ? header : cell;
             natural[c] = MathF.Max(natural[c], TextLayout.NaturalWidth(rows[r][c], style, fonts) + 2 * padX);
             floor[c] = MathF.Max(floor[c], TextLayout.WidestPiece(rows[r][c], style, fonts) + 2 * padX);
         }
@@ -614,7 +616,7 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
         {
             var blocks = new List<TextBlock>();
             for (var c = 0; c < rows[r].Count; c++)
-                blocks.Add(TextLayout.Typeset(rows[r][c], r == 0 && hasHeader ? header : cell, widths[c] - 2 * padX, Wrap.Pretty, fonts));
+                blocks.Add(TextLayout.Typeset(rows[r][c], r == 0 && hasHeader || c == 0 && rowHeads ? header : cell, widths[c] - 2 * padX, Wrap.Pretty, fonts));
             var rowH = (blocks.Count == 0 ? cell.LineHeight : blocks.Max(b => b.Height)) + 2 * padY;
             var isHeader = r == 0 && hasHeader;
             // A row is a part of a build; the header is there from the start.

@@ -71,7 +71,14 @@ public static class HtmlWriter
                 "divider" => s.Section?.Title,
                 _ => s.Field("point")?.Plain,
             } ?? s.Kind.Id;
-            return new { label = label.Replace('\n', ' '), note = s.Field("note")?.Plain };
+            // Each line of the note, with the click it is said at when it is marked `@step(n)` (null: always).
+            var clickOf = layout.Parts.GroupBy(p => p.Written).ToDictionary(g => g.Key, g => g.First().Step);
+            var notes = s.Field("note")?.Lines.Select(l => new
+            {
+                text = l.Plain,
+                step = l.Step is { } n ? (int?)(n == 0 ? 0 : clickOf.GetValueOrDefault(n, n)) : null,
+            }).ToList();
+            return new { label = label.Replace('\n', ' '), notes };
         });
         var data = System.Text.Json.JsonSerializer.Serialize(new { title = compilation.Deck.Title, minutes = compilation.Deck.Minutes, slides = info })
             .Replace("</", "<\\/");   // never closes the script element it sits in

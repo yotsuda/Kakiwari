@@ -226,9 +226,18 @@
     else if (i + 1 < n) { picture(nextFrame, steps[i + 1][0]); label = `${T.next}  ${i + 2}. ${data.slides[i + 1]?.label ?? ''}`; }
     else { picture(nextFrame, null); label = `${T.next}  ${state.ended ? T.over : T.last}`; }
     $('.next-label').textContent = label;
-    const note = data.slides[i]?.note;
-    $('.notes').textContent = note || T.noNotes;
-    $('.notes').classList.toggle('none', !note);
+    // The note line by line: a line marked `@step(n)` is lit at its click and quiet at the others.
+    const notes = data.slides[i]?.notes || [];
+    const box = $('.notes');
+    box.replaceChildren(...notes.map(n => {
+      const p = document.createElement('p');
+      p.textContent = n.text;
+      if (n.step != null) p.className = n.step === j ? 'now' : 'other';
+      return p;
+    }));
+    if (!notes.length) box.textContent = T.noNotes;
+    box.classList.toggle('none', !notes.length);
+    box.querySelector('p.now')?.scrollIntoView({ block: 'nearest' });
     $('.position').textContent = typed ? '→ ' + typed : `${i + 1} / ${n}` + (stepCount > 1 ? '  ' + T.step(j + 1, stepCount) : '');
     const status = state.ended ? T.end : state.blank === 'black' ? T.black : state.blank === 'white' ? T.white : '';
     $('.status').textContent = (status ? status + '   ' : '') + T.keys;

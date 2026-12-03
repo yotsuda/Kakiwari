@@ -29,6 +29,8 @@ public sealed record BuildPart(int Step, float X, float Y, float W, float H, Ent
 {
     /// <summary>What the part is, as written: an item's label, a table row's first cell, a panel's heading.</summary>
     public string Label { get; init; } = "";
+    /// <summary>The step as written (`@step(n)`, or the place in the order written); <see cref="Step"/> is the click it comes at.</summary>
+    public int Written { get; init; }
     public float Cx { get; init; }
     public float Cy { get; init; }
     public float From { get; init; }

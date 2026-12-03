@@ -111,7 +111,7 @@ public class LspTests
         var answer = await rpc.InvokeWithParameterObjectAsync<JsonElement>("kakiwari/html", new { uri });
         var html = answer.GetProperty("html").GetString()!;
         Assert.Contains("id=\"presenter\"", html);                 // the presenter's view is in the page
-        Assert.Contains("\"note\":\"say this\"", html);            // with the notes
+        Assert.Contains("\"notes\":[{\"text\":\"say this\",\"step\":null}]", html);   // with the notes, line by line
         Assert.Contains("getScreenDetails", html);                 // and the player that places the windows
         Assert.Equal([0, 2], answer.GetProperty("pages").EnumerateArray().Select(p => p.GetInt32()));   // the skipped slide is not a page
     }

@@ -69,6 +69,10 @@ public sealed class Binder
                         Span = line.Span,
                     };
                     if (value is null) _diagnostics.Add(Diagnostic.Error("KW202", "A section needs a title.", keyword.Span));
+                    // Sections are numbered by their order (the divider, the story); a number written in the title doubles it.
+                    else if (System.Text.RegularExpressions.Regex.Match(value.Text, @"^\s*(第\s*[0-9０-９]+\s*[章部節]|[0-9０-９]+\s*[.．、:：)）](?![0-9]))\s*") is { Success: true } number)
+                        _diagnostics.Add(Diagnostic.Info("KW214", "Kakiwari numbers the sections itself; a number in the title is shown twice.", new TextSpan(value.Span.Start, number.Length),
+                            $"Write the title alone: `section {value.Text[number.Length..].Trim()}`."));
                     _deck.Sections.Add(section);
                     foreach (var child in line.ChildNodes())
                     {
@@ -335,9 +339,16 @@ public sealed class Binder
         foreach (var node in slideLine.DescendantNodes().Where(n => n.Kind == SyntaxKind.TextLine))
         {
             if (node.TokenOf(SyntaxKind.TextToken) is not { } t) continue;
+            // In a `note`, `@step(n)` says at which step the line is said (the presenter's view follows it).
+            var inNote = Ancestors(node).Any(a => a.Kind == SyntaxKind.KeywordLine && a.TokenOf(SyntaxKind.KeywordToken)?.Text == "note");
             foreach (var mark in Spec.SplitMarks(t.Text, t.Span.Start).Marks.Where(m => Spec.Mark(m.Name) is not null))
             {
-                if (mark.Name == "todo") CheckMarks([mark], MarkPlace.Field, "a line of text");
+                if (inNote && mark.Name == "step")
+                {
+                    if (StepOf([mark]) is null)
+                        _diagnostics.Add(Diagnostic.Error("KW206", "`@step` takes the step's number: `@step(1)`, or `@step(0)` for from the start.", mark.Span));
+                }
+                else if (mark.Name == "todo") CheckMarks([mark], MarkPlace.Field, "a line of text");
                 else
                     _diagnostics.Add(Diagnostic.Error("KW203", $"`@{mark.Name}` does not belong on a line of text; it marks a whole item, row or tag.", mark.Span,
                         $"Put it at the end of the item's own line: `- <label> @{mark.Name}`."));
@@ -345,12 +356,21 @@ public sealed class Binder
         }
     }
 
+    private static IEnumerable<SyntaxNode> Ancestors(SyntaxNode node)
+    {
+        for (var a = node.Parent; a is not null; a = a.Parent) yield return a;
+    }
+
+    /// <summary>The step a note line is said at: its <c>@step(n)</c>, or none.</summary>
+    private static int? StepOf(IEnumerable<Mark> marks) =>
+        marks.FirstOrDefault(m => m.Name == "step") is { Arg: { } a } && int.TryParse(a.Trim(), out var n) && n >= 0 ? n : null;
+
     /// <summary>A line of text as a paragraph, without the marks it ends in (reported by <see cref="CheckTextLineMarks"/>).</summary>
     private static Para TextPara(SyntaxToken t)
     {
         var (text, marks) = Spec.SplitMarks(t.Text, t.Span.Start);
         if (marks.Count == 0 || marks.Any(m => Spec.Mark(m.Name) is null)) return ParsePara(t.Text, t.Span);
-        return ParsePara(text, new TextSpan(t.Span.Start, text.Length));
+        return ParsePara(text, new TextSpan(t.Span.Start, text.Length)) with { Step = StepOf(marks) };
     }
 
     /// <summary>
@@ -382,8 +402,11 @@ public sealed class Binder
                             _diagnostics.Add(Diagnostic.Warning("KW208", $"`{name}` is given twice; the last one counts.", nameToken!.Span));
                         // The marks in `tags` belong to its labels, each to the one it ends.
                         var value = ReadValue(child, marks: name != "tags");
+                        // A note's first line may say its step too, like the lines under it.
+                        if (name == "note" && StepOf(value.Marks) is { } noteStep && value.Lines.Count > 0)
+                            value = value with { Lines = [value.Lines[0] with { Step = noteStep }, .. value.Lines.Skip(1)] };
                         slide.Fields[name!] = value;
-                        CheckMarks(value.Marks, MarkPlace.Field, $"a `{name}` line");
+                        CheckMarks(name == "note" ? value.Marks.Where(m => m.Name != "step").ToList() : value.Marks, MarkPlace.Field, $"a `{name}` line");
                         if (name == "tags" && child.TokenOf(SyntaxKind.ValueToken) is { } tagsToken)
                             foreach (var part in TagParts(tagsToken.Text, tagsToken.Span.Start))
                                 CheckMarks(part.Marks, MarkPlace.Tag, "a tag");

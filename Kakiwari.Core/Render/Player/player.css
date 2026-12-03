@@ -43,6 +43,9 @@ body.speaker #deck, body.speaker #count, body.speaker #cover { display: none; }
 #presenter .next { width: 100%; }
 #presenter .notes { flex: 1; overflow: auto; margin-top: 20px; font-size: 28px; line-height: 1.55; white-space: pre-wrap; }
 #presenter .notes.none { color: #9a9fa7; }
+#presenter .notes p { margin: 0 0 .35em; }
+#presenter .notes p.other { color: #8a8f97; }
+#presenter .notes p.now { border-left: 6px solid #e8a33d; padding-left: 14px; margin-left: -20px; }
 #presenter .bar { grid-column: 1 / -1; display: flex; align-items: center; gap: 28px; }
 #presenter .position { font-size: 26px; font-weight: bold; }
 #presenter .elapsed { font-size: 40px; font-weight: bold; font-variant-numeric: tabular-nums; }

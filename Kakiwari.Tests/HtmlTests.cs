@@ -99,6 +99,35 @@ public class HtmlTests
     }
 
     [Fact]
+    public void Note_lines_can_say_at_which_step_they_are_said()
+    {
+        var c = Compilation.Create("slide chart/column @build\n  point p\n  - Q1 4\n  - Q2 5 @step(3)\n  note Sales grew.\n    First quarter. @step(1)\n    The jump. @step(3)\n");
+        Assert.DoesNotContain(c.Diagnostics, d => d.Severity == Severity.Error);
+        var html = HtmlWriter.Write(c);
+        Assert.Contains("{\"text\":\"Sales grew.\",\"step\":null}", html);
+        Assert.Contains("{\"text\":\"First quarter.\",\"step\":1}", html);
+        Assert.Contains("{\"text\":\"The jump.\",\"step\":2}", html);   // step 3 is the second click
+        Assert.Contains(Compilation.Create("slide list/cards\n  point p\n  - A\n    text @step(1)\n").Diagnostics, d => d.Code == "KW203");   // only in a note
+    }
+
+    [Fact]
+    public void An_empty_corner_makes_the_first_column_the_rows_headings()
+    {
+        var c = Compilation.Create("slide chart/table\n  point p\n  | | DNS | TCP |\n  | Job | find | connect |\n");
+        var job = c.Slides[0].Elements.OfType<Kakiwari.Layout.TextElement>().First(t => t.Text == "Job");
+        var find = c.Slides[0].Elements.OfType<Kakiwari.Layout.TextElement>().First(t => t.Text == "find");
+        Assert.Equal(Kakiwari.Layout.FaceKind.Bold, job.Face);
+        Assert.Equal(Kakiwari.Layout.FaceKind.Regular, find.Face);
+    }
+
+    [Fact]
+    public void A_number_in_a_section_title_is_reported_but_a_year_is_not()
+    {
+        Assert.Contains(Compilation.Create("section 1. DNS\n\nslide text/statement\n  point p\n").Diagnostics, d => d.Code == "KW214");
+        Assert.DoesNotContain(Compilation.Create("section 2026 年の振り返り\n\nslide text/statement\n  point p\n").Diagnostics, d => d.Code == "KW214");
+    }
+
+    [Fact]
     public void A_stacked_chart_writes_each_total_over_its_column()
     {
         var c = Compilation.Create("slide chart/stacked @build\n  point p\n  - A\n    - FY25 12\n    - FY26 13\n  - B @key\n    - FY25 6\n    - FY26 8\n");

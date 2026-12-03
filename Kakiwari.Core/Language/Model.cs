@@ -27,6 +27,9 @@ public sealed record Para(IReadOnlyList<Inline> Inlines, TextSpan Span, bool Bul
 
     /// <summary>A line of text written right under the one before it: the same paragraph, broken there, with no space between.</summary>
     public bool Joined { get; init; }
+
+    /// <summary>A line of a <c>note</c> marked <c>@step(n)</c>: said when the parts of step n come in.</summary>
+    public int? Step { get; init; }
 }
 
 /// <summary>A field's value: the line after the keyword, then any lines indented under it.</summary>
