@@ -36,6 +36,7 @@ public class LspTests
         queue.TryTake(out var item, TimeSpan.FromSeconds(20)) ? item : throw new TimeoutException();
 
     private const string Uri = "file:///c:/decks/test.kwr";
+    private const string SplitUri = "file:///c:/decks/split.kwr";
 
     private const string Text = "deck T\n  goal g\n  audience a\n\nslide statement\n  point one\n\nslide statement\n  point two\n";
 
@@ -75,6 +76,22 @@ public class LspTests
         var fields = await rpc.InvokeWithParameterObjectAsync<JsonElement>("textDocument/completion",
             new { textDocument = new { uri = Uri }, position = new { line = 5, character = 3 } });
         Assert.Contains("point", fields.EnumerateArray().Select(i => i.GetProperty("label").GetString()));
+
+        // Completion inside a split: the kinds a panel can be, and inside a panel the words of its kind.
+        await rpc.NotifyWithParameterObjectAsync("textDocument/didOpen", new
+        {
+            textDocument = new { uri = SplitUri, languageId = "kakiwari", version = 1, text = "slide split\n  point p\n  panel v\n  panel venn\n    c\n" },
+        });
+        Take(client.Diagnostics);
+        Take(client.Previews);
+        var panelKinds = await rpc.InvokeWithParameterObjectAsync<JsonElement>("textDocument/completion",
+            new { textDocument = new { uri = SplitUri }, position = new { line = 2, character = 9 } });
+        var kindLabels = panelKinds.EnumerateArray().Select(i => i.GetProperty("label").GetString()).ToList();
+        Assert.Contains("venn", kindLabels);
+        Assert.DoesNotContain("cover", kindLabels);
+        var vennWords = await rpc.InvokeWithParameterObjectAsync<JsonElement>("textDocument/completion",
+            new { textDocument = new { uri = SplitUri }, position = new { line = 4, character = 5 } });
+        Assert.Contains("center", vennWords.EnumerateArray().Select(i => i.GetProperty("label").GetString()));
 
         var symbols = await rpc.InvokeWithParameterObjectAsync<JsonElement>("textDocument/documentSymbol",
             new { textDocument = new { uri = Uri } });

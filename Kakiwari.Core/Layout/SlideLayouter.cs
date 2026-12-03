@@ -24,6 +24,12 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
     public static readonly TextStyle Small = new(24, Leading: 1.4f);
     public static readonly TextStyle Mono = new(28, Leading: 1.5f);
 
+    // The rectangle a kind lays out in: the slide's content area, or one panel of a split slide.
+    private float AreaLeft = Margin, AreaWidth = ContentWidth, AreaTop = Margin, AreaBottom = SafeBottom;
+    private float AreaRight => AreaLeft + AreaWidth;
+    private float AreaCenter => AreaLeft + AreaWidth / 2;
+    private bool _inPanel;
+
     private SlideLayout _out = null!;
     private Palette _p = null!;
     private Slide _slide = null!;
@@ -62,12 +68,29 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
         _overflow = null;
         _maxRight = 0;
         _brokenReported.Clear();
+        (AreaLeft, AreaWidth, AreaTop, AreaBottom, _inPanel) = (Margin, ContentWidth, Margin, SafeBottom, false);
 
-        switch (slide.Kind.Name)
+        LayoutKind(slide.Kind.Name);
+
+        Frame();
+        // On a photo the caption is the credit, set where a source goes.
+        var source = slide.Field("source") ?? (slide.Kind.Name == "photo" ? slide.Field("caption") : null);
+        if (slide.Kind.Name != "cover" && source is not null) Source(source);
+        ReportOverflow();
+        CheckDensity();
+        return _out;
+    }
+
+    /// <summary>The kind's own layout, in the current area: the slide's content area, or a panel.</summary>
+    private void LayoutKind(string kind)
+    {
+        switch (kind)
         {
             case "cover": Cover(); break;
             case "divider": Divider(); break;
-            case "statement": Statement(Display); break;
+            case "statement": Statement(_inPanel ? Head : Display); break;
+            case "split": Split(); break;
+            case "text": Text(); break;
             case "closing": Statement(Display); break;
             case "quote": Quote(); break;
             case "number": Number(); break;
@@ -92,14 +115,50 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
             case "funnel": Stack(narrowTop: false); break;
             case "photo": Photo(); break;
         }
+    }
 
-        Frame();
-        // On a photo the caption is the credit, set where a source goes.
-        var source = slide.Field("source") ?? (slide.Kind.Name == "photo" ? slide.Field("caption") : null);
-        if (slide.Kind.Name != "cover" && source is not null) Source(source);
-        ReportOverflow();
-        CheckDensity();
-        return _out;
+    /// <summary>
+    /// Panels side by side under the headline, the width shared by <c>widths</c> (equal without it). Each
+    /// panel is laid out by its own kind in its own column, with its own overflow at the column's foot.
+    /// </summary>
+    private void Split()
+    {
+        var top = Headline();
+        var panels = _slide.Panels;
+        if (panels.Count == 0) return;
+        const float gap = 64;
+        var weights = _slide.Field("widths")?.Plain.Split(' ', StringSplitOptions.RemoveEmptyEntries)
+            .Select(p => float.TryParse(p, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var w) && w > 0 ? w : 1)
+            .ToList() ?? [];
+        if (weights.Count != panels.Count) weights = panels.Select(_ => 1f).ToList();
+        var room = ContentWidth - gap * (panels.Count - 1);
+        var total = weights.Sum();
+
+        var split = _slide;
+        var x = Margin;
+        for (var i = 0; i < panels.Count; i++)
+        {
+            var w = room * weights[i] / total;
+            (AreaLeft, AreaWidth, AreaTop, AreaBottom, _inPanel) = (x, w, top, SafeBottom, true);
+            _slide = panels[i];
+            LayoutKind(panels[i].Kind.Name);
+            x += w + gap;
+        }
+        _slide = split;
+        (AreaLeft, AreaWidth, AreaTop, AreaBottom, _inPanel) = (Margin, ContentWidth, Margin, SafeBottom, false);
+    }
+
+    /// <summary>Paragraphs and bullets. In a panel without a heading they stand in the middle of its height, beside the diagram they explain.</summary>
+    private void Text()
+    {
+        var top = Headline();
+        var paras = (_slide.Field("body")?.Lines ?? []).Concat(_slide.Bullets).ToList();
+        if (paras.Count == 0) return;
+        var blocks = paras.Select(p => TextLayout.Typeset(p, Body, AreaWidth - (p.Bullet ? BulletIndent : 0), Wrap.Pretty, fonts)).ToList();
+        var height = ParasHeight(paras, blocks);
+        // Centered beside a diagram, unless the panel has a heading: then the words follow it.
+        var y = _inPanel && _slide.Field("point") is null ? top + MathF.Max(0, (AreaBottom - top - height) / 2) : top;
+        DrawParas(paras, blocks, AreaLeft, y, AreaWidth, _p.Fg);
     }
 
     /// <summary>The page number, bottom right: drawn apart from the cached layout because inserting a slide moves every number after it.</summary>
@@ -119,24 +178,24 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
 
     private void Cover()
     {
-        var title = Typeset(_slide.Field("title"), Display, ContentWidth, Wrap.Balance);
-        var sub = Typeset(_slide.Field("sub"), Sub, ContentWidth, Wrap.Balance);
+        var title = Typeset(_slide.Field("title"), Display, AreaWidth, Wrap.Balance);
+        var sub = Typeset(_slide.Field("sub"), Sub, AreaWidth, Wrap.Balance);
         var gap = sub.Count > 0 ? 36 : 0;
         var height = Sum(title) + gap + Sum(sub);
-        var top = MathF.Max(Margin + 60, (H - height) / 2 - 40);
+        var top = MathF.Max(AreaTop + 60, (H - height) / 2 - 40);
 
-        _out.Elements.Add(new RectElement(Margin, top - 56, 96, 10, _p.Accent));
-        var y = Draw(title, Margin, top, _p.Fg, _slide.Field("title")?.Span);
-        y = Draw(sub, Margin, y + gap, _p.Muted, _slide.Field("sub")?.Span);
+        _out.Elements.Add(new RectElement(AreaLeft, top - 56, 96, 10, _p.Accent));
+        var y = Draw(title, AreaLeft, top, _p.Fg, _slide.Field("title")?.Span);
+        y = Draw(sub, AreaLeft, y + gap, _p.Muted, _slide.Field("sub")?.Span);
 
         var by = string.Join("　", new[] { _slide.Field("by")?.Plain, _slide.Field("date")?.Plain }.Where(s => !string.IsNullOrWhiteSpace(s)));
         if (by.Length > 0)
         {
             var span = (_slide.Field("by") ?? _slide.Field("date"))!.Span;
-            var block = TextLayout.Typeset(new Para([new Inline(by, InlineStyle.None)], span), Body, ContentWidth, Wrap.Pretty, fonts);
-            var byTop = H - Margin - block.Height;
+            var block = TextLayout.Typeset(new Para([new Inline(by, InlineStyle.None)], span), Body, AreaWidth, Wrap.Pretty, fonts);
+            var byTop = H - AreaLeft - block.Height;
             if (y > byTop - 32) Overflow(y - (byTop - 32), _slide.Field("title")?.Span ?? _slide.HeaderSpan);
-            Draw(block, Margin, byTop, _p.Muted, span);
+            Draw(block, AreaLeft, byTop, _p.Muted, span);
         }
     }
 
@@ -144,22 +203,22 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
     {
         var section = _slide.Section;
         if (section is null) return;
-        var number = TextLayout.Typeset(Plain(section.Ordinal.ToString("00"), section.Span), Sub with { Bold = true }, ContentWidth, Wrap.None, fonts);
-        var title = TextLayout.Typeset(Plain(section.Title, section.Span), Display, ContentWidth, Wrap.Balance, fonts);
-        var story = section.Story is { } s ? Typeset(s, Sub, ContentWidth * 0.8f, Wrap.Balance) : [];
+        var number = TextLayout.Typeset(Plain(section.Ordinal.ToString("00"), section.Span), Sub with { Bold = true }, AreaWidth, Wrap.None, fonts);
+        var title = TextLayout.Typeset(Plain(section.Title, section.Span), Display, AreaWidth, Wrap.Balance, fonts);
+        var story = section.Story is { } s ? Typeset(s, Sub, AreaWidth * 0.8f, Wrap.Balance) : [];
 
         var height = number.Height + 16 + title.Height + (story.Count > 0 ? 40 + Sum(story) : 0);
-        var top = MathF.Max(Margin, (H - height) / 2 - 20);
-        var y = Draw(number, Margin, top, _p.Accent, section.Span);
-        y = Draw(title, Margin, y + 16, _p.Fg, section.Span);
-        if (story.Count > 0) Draw(story, Margin, y + 40, _p.Muted, section.Story!.Span);
+        var top = MathF.Max(AreaTop, (H - height) / 2 - 20);
+        var y = Draw(number, AreaLeft, top, _p.Accent, section.Span);
+        y = Draw(title, AreaLeft, y + 16, _p.Fg, section.Span);
+        if (story.Count > 0) Draw(story, AreaLeft, y + 40, _p.Muted, section.Story!.Span);
     }
 
     private void Statement(TextStyle style)
     {
         var point = _slide.Field("point");
-        var main = Typeset(point, style, ContentWidth, Wrap.Balance);
-        var sub = Typeset(_slide.Field("sub"), Sub, ContentWidth * 0.85f, Wrap.Balance);
+        var main = Typeset(point, style, AreaWidth, Wrap.Balance);
+        var sub = Typeset(_slide.Field("sub"), Sub, AreaWidth * 0.85f, Wrap.Balance);
         var lines = main.Sum(b => b.Lines.Count);
         if (lines > 3 && point is not null)
         {
@@ -168,23 +227,25 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
         }
         var gap = sub.Count > 0 ? 40 : 0;
         var height = Sum(main) + gap + Sum(sub);
-        var top = MathF.Max(Margin, Margin + (SafeBottom - Margin - height) / 2);
-        var y = Draw(main, Margin, top, _p.Fg, point?.Span);
-        Draw(sub, Margin, y + gap, _p.Muted, _slide.Field("sub")?.Span);
+        var start = AreaTop;
+        var top = MathF.Max(start, start + (AreaBottom - start - height) / 2);
+        var y = Draw(main, AreaLeft, top, _p.Fg, point?.Span);
+        Draw(sub, AreaLeft, y + gap, _p.Muted, _slide.Field("sub")?.Span);
     }
 
     private void Quote()
     {
         var point = _slide.Field("point");
         var style = Head with { Bold = false, Head = false, Leading = 1.45f };
-        var text = Typeset(point, style, ContentWidth - 160, Wrap.Balance);
-        var by = _slide.Field("by") is { } b ? Typeset(new TextValue([Plain("— " + b.Plain, b.Span)], b.Span), Body, ContentWidth - 160, Wrap.Pretty) : [];
+        var text = Typeset(point, style, AreaWidth - 160, Wrap.Balance);
+        var by = _slide.Field("by") is { } b ? Typeset(new TextValue([Plain("— " + b.Plain, b.Span)], b.Span), Body, AreaWidth - 160, Wrap.Pretty) : [];
         var height = Sum(text) + (by.Count > 0 ? 40 + Sum(by) : 0);
-        var top = MathF.Max(Margin + 40, Margin + (SafeBottom - Margin - height) / 2);
+        var start = AreaTop;
+        var top = MathF.Max(start + 40, start + (AreaBottom - start - height) / 2);
 
-        _out.Elements.Add(new TextElement(Margin - 8, top + 96, "“", 200, FaceKind.Bold, _p.Accent));
-        var y = Draw(text, Margin + 160, top, _p.Fg, point?.Span);
-        if (by.Count > 0) Draw(by, Margin + 160, y + 40, _p.Muted, _slide.Field("by")!.Span);
+        _out.Elements.Add(new TextElement(AreaLeft - 8, top + 96, "“", 200, FaceKind.Bold, _p.Accent));
+        var y = Draw(text, AreaLeft + 160, top, _p.Fg, point?.Span);
+        if (by.Count > 0) Draw(by, AreaLeft + 160, y + 40, _p.Muted, _slide.Field("by")!.Span);
     }
 
     private void Number()
@@ -193,7 +254,7 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
         var items = _slide.Items;
         if (items.Count == 0) return;
         const float gap = 64;
-        var colW = (ContentWidth - gap * (items.Count - 1)) / items.Count;
+        var colW = (AreaWidth - gap * (items.Count - 1)) / items.Count;
         var valueStyle = Display;
 
         var columns = items.Select(item =>
@@ -209,11 +270,11 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
         }).ToList();
 
         var height = columns.Max(c => c.height);
-        var y0 = MathF.Max(top, top + (SafeBottom - top - height) / 2);
+        var y0 = MathF.Max(top, top + (AreaBottom - top - height) / 2);
         for (var i = 0; i < columns.Count; i++)
         {
             var (item, value, label, _) = columns[i];
-            var x = Margin + i * (colW + gap);
+            var x = AreaLeft + i * (colW + gap);
             var y = Draw(value, x, y0, _p.Accent, item.Head.Span);
             y = DrawParas(item.Body, label, x, y + 12, colW, _p.Muted);
             Region(item.Span, x, y0, colW, y - y0);
@@ -226,7 +287,7 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
         var items = _slide.Items;
         if (items.Count == 0) return;
         const float gap = 40, pad = 44, bar = 8;
-        var colW = (ContentWidth - gap * (items.Count - 1)) / items.Count;
+        var colW = (AreaWidth - gap * (items.Count - 1)) / items.Count;
         var inner = colW - 2 * pad;
         var heading = Sub with { Bold = true, Leading = 1.3f };
 
@@ -246,7 +307,7 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
         for (var i = 0; i < laid.Count; i++)
         {
             var (item, head, body, _) = laid[i];
-            var x = Margin + i * (colW + gap);
+            var x = AreaLeft + i * (colW + gap);
             _out.Elements.Add(new RectElement(x, top, colW, cardH, _p.Surface, 6));
             _out.Elements.Add(new RectElement(x, top, colW, bar, _p.Accent));
             var y = Draw(head, x + pad, top + bar + pad, _p.Fg, item.Head.Span);
@@ -262,13 +323,13 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
         var items = _slide.Items;
         if (items.Count == 0) return;
         const float gap = 48, r = 36;
-        var colW = (ContentWidth - gap * (items.Count - 1)) / items.Count;
+        var colW = (AreaWidth - gap * (items.Count - 1)) / items.Count;
         var heading = Sub with { Bold = true, Leading = 1.3f };
         var numberStyle = Body with { Bold = true };
 
         for (var i = 0; i < items.Count; i++)
         {
-            var x = Margin + i * (colW + gap);
+            var x = AreaLeft + i * (colW + gap);
             var cy = top + r;
             if (i < items.Count - 1)
                 _out.Elements.Add(new LineElement(x + 2 * r + 16, cy, x + colW + gap - 16, cy, _p.Line, 4));
@@ -291,13 +352,13 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
         var items = _slide.Items;
         if (items.Count == 0) return;
         const float gap = 80;
-        var colW = (ContentWidth - gap * (items.Count - 1)) / items.Count;
+        var colW = (AreaWidth - gap * (items.Count - 1)) / items.Count;
         var label = Sub with { Bold = true, Leading = 1.3f };
 
         for (var i = 0; i < items.Count; i++)
         {
             var favored = i == items.Count - 1 && items.Count > 1;
-            var x = Margin + i * (colW + gap);
+            var x = AreaLeft + i * (colW + gap);
             var head = TextLayout.Typeset(items[i].Head, label, colW, Wrap.Balance, fonts);
             var y = Draw(head, x, top, favored ? _p.Accent : _p.Muted, items[i].Head.Span);
             _out.Elements.Add(new RectElement(x, y + 12, colW, 6, favored ? _p.Accent : _p.Line));
@@ -314,9 +375,9 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
         var style = Sub;
         foreach (var bullet in _slide.Bullets)
         {
-            var block = TextLayout.Typeset(bullet, style, ContentWidth - 56, Wrap.Pretty, fonts);
-            _out.Elements.Add(new RectElement(Margin, y + (style.LineHeight - 14) / 2, 14, 14, _p.Accent));
-            var end = Draw(block, Margin + 56, y, _p.Fg, bullet.Span);
+            var block = TextLayout.Typeset(bullet, style, AreaWidth - 56, Wrap.Pretty, fonts);
+            _out.Elements.Add(new RectElement(AreaLeft, y + (style.LineHeight - 14) / 2, 14, 14, _p.Accent));
+            var end = Draw(block, AreaLeft + 56, y, _p.Fg, bullet.Span);
             Check(end, bullet.Span);
             y = end + 24;
         }
@@ -339,8 +400,8 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
 
         // Full width, shared out by natural width; a column never below a fair minimum.
         var total = natural.Sum();
-        var widths = natural.Select(n => MathF.Max(n / total * ContentWidth, MathF.Min(n, ContentWidth / columns * 0.6f))).ToArray();
-        var scale = ContentWidth / widths.Sum();
+        var widths = natural.Select(n => MathF.Max(n / total * AreaWidth, MathF.Min(n, AreaWidth / columns * 0.6f))).ToArray();
+        var scale = AreaWidth / widths.Sum();
         for (var c = 0; c < columns; c++) widths[c] *= scale;
 
         var y = top;
@@ -350,16 +411,16 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
             for (var c = 0; c < rows[r].Count; c++)
                 blocks.Add(TextLayout.Typeset(rows[r][c], r == 0 ? header : cell, widths[c] - 2 * padX, Wrap.Pretty, fonts));
             var rowH = (blocks.Count == 0 ? cell.LineHeight : blocks.Max(b => b.Height)) + 2 * padY;
-            if (r == 0) _out.Elements.Add(new RectElement(Margin, y, ContentWidth, rowH, _p.Surface));
+            if (r == 0) _out.Elements.Add(new RectElement(AreaLeft, y, AreaWidth, rowH, _p.Surface));
 
-            var x = Margin;
+            var x = AreaLeft;
             for (var c = 0; c < blocks.Count; c++)
             {
                 Draw(blocks[c], x + padX, y + padY, r == 0 ? _p.Fg : c == 0 ? _p.Fg : _p.Fg, rows[r][c].Span);
                 x += widths[c];
             }
             y += rowH;
-            _out.Elements.Add(new LineElement(Margin, y, Right, y, r == 0 ? _p.Fg : _p.Line, r == 0 ? 3 : 1));
+            _out.Elements.Add(new LineElement(AreaLeft, y, AreaRight, y, r == 0 ? _p.Fg : _p.Line, r == 0 ? 3 : 1));
             if (rows[r].Count > 0) Check(y, TextSpan.FromBounds(rows[r][0].Span.Start, rows[r][^1].Span.End));
         }
     }
@@ -367,7 +428,7 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
     private void Code()
     {
         var top = Headline();
-        if (_slide.Code is { } code) DrawCode(code, Margin, top, ContentWidth, Mono, 40);
+        if (_slide.Code is { } code) DrawCode(code, AreaLeft, top, AreaWidth, Mono, 40);
     }
 
     /// <summary>Code inside an item (a card, a side of a compare): smaller, on the same surface.</summary>
@@ -434,25 +495,25 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
         var top = Headline();
         var src = _slide.Field("src");
         if (src is null) return;
-        var caption = Typeset(_slide.Field("caption"), Small, ContentWidth, Wrap.Balance);
+        var caption = Typeset(_slide.Field("caption"), Small, AreaWidth, Wrap.Balance);
         var captionH = caption.Count > 0 ? 20 + Sum(caption) : 0;
-        var placed = PlaceImage(src, Margin, top, ContentWidth, SafeBottom - top - captionH, center: true);
-        if (placed is var (_, y, _, h) && caption.Count > 0) Draw(caption, Margin, y + h + 20, _p.Muted, _slide.Field("caption")!.Span);
+        var placed = PlaceImage(src, AreaLeft, top, AreaWidth, AreaBottom - top - captionH, center: true);
+        if (placed is var (_, y, _, h) && caption.Count > 0) Draw(caption, AreaLeft, y + h + 20, _p.Muted, _slide.Field("caption")!.Span);
     }
 
     private void Figure()
     {
         var top = Headline();
         const float gap = 64;
-        var imageW = MathF.Round(ContentWidth * 0.55f);
-        var textW = ContentWidth - imageW - gap;
+        var imageW = MathF.Round(AreaWidth * 0.55f);
+        var textW = AreaWidth - imageW - gap;
         var right = _slide.Field("side")?.Plain.Trim() == "right";
-        var imageX = right ? Right - imageW : Margin;
-        var textX = right ? Margin : Margin + imageW + gap;
+        var imageX = right ? AreaRight - imageW : AreaLeft;
+        var textX = right ? AreaLeft : AreaLeft + imageW + gap;
 
         var caption = Typeset(_slide.Field("caption"), Small, imageW, Wrap.Balance);
         var captionH = caption.Count > 0 ? 20 + Sum(caption) : 0;
-        if (_slide.Field("src") is { } src && PlaceImage(src, imageX, top, imageW, SafeBottom - top - captionH, center: false) is var (_, y, _, h)
+        if (_slide.Field("src") is { } src && PlaceImage(src, imageX, top, imageW, AreaBottom - top - captionH, center: false) is var (_, y, _, h)
             && caption.Count > 0)
         {
             Draw(caption, imageX, y + h + 20, _p.Muted, _slide.Field("caption")!.Span);
@@ -479,15 +540,15 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
         CheckResolution(image, W / crop.W, src.Span);
 
         var point = _slide.Field("point");
-        var main = Typeset(point, Display, ContentWidth * 0.85f, Wrap.Balance);
-        var sub = Typeset(_slide.Field("sub"), Sub, ContentWidth * 0.75f, Wrap.Balance);
+        var main = Typeset(point, Display, AreaWidth * 0.85f, Wrap.Balance);
+        var sub = Typeset(_slide.Field("sub"), Sub, AreaWidth * 0.75f, Wrap.Balance);
         var gap = sub.Count > 0 ? 32 : 0;
         var height = Sum(main) + gap + Sum(sub);
-        var top = SafeBottom - height;
+        var top = AreaBottom - height;
         var width = MathF.Max(main.Select(b => b.Width).DefaultIfEmpty(0).Max(), sub.Select(b => b.Width).DefaultIfEmpty(0).Max());
 
         // The text's box, in the photo's own pixels.
-        var region = (crop.X + Margin / W * crop.W, crop.Y + top / H * crop.H, width / W * crop.W, height / H * crop.H);
+        var region = (crop.X + AreaLeft / W * crop.W, crop.Y + top / H * crop.H, width / W * crop.W, height / H * crop.H);
         var bright = Images.Brightest(image, region);
         float alpha = 0.3f;
         while (alpha < 0.9f && Rgb.Contrast(_p.Fg, bright.Mix(_p.Bg, alpha)) < 4.5) alpha += 0.05f;
@@ -500,8 +561,8 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
         _out.Elements.Add(new GradientElement(0, top - fade - 40, W, fade, _p.Bg, 0, alpha));
         _out.Elements.Add(new GradientElement(0, top - 40, W, H - top + 40, _p.Bg, alpha, alpha));
 
-        var y = Draw(main, Margin, top, _p.Fg, point?.Span);
-        Draw(sub, Margin, y + gap, _p.Fg, _slide.Field("sub")?.Span);
+        var y = Draw(main, AreaLeft, top, _p.Fg, point?.Span);
+        Draw(sub, AreaLeft, y + gap, _p.Fg, _slide.Field("sub")?.Span);
     }
 
     // ---- diagrams -------------------------------------------------------------------------------
@@ -516,7 +577,7 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
         var items = _slide.Items;
         if (items.Count == 0) return;
         const float gap = 32, dot = 12;
-        var colW = (ContentWidth - gap * (items.Count - 1)) / items.Count;
+        var colW = (AreaWidth - gap * (items.Count - 1)) / items.Count;
         var dateStyle = Sub with { Bold = true, Leading = 1.25f };
         var titleStyle = Body with { Bold = true, Leading = 1.4f };
         var textStyle = Small with { Leading = 1.5f };
@@ -534,14 +595,14 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
         var dateH = laid.Max(l => l.date.Height);
         var belowH = laid.Max(l => l.below);
         var height = dateH + 24 + 2 * dot + 28 + belowH;
-        var y0 = MathF.Max(top, top + (SafeBottom - top - height) / 2);
+        var y0 = MathF.Max(top, top + (AreaBottom - top - height) / 2);
         var axisY = y0 + dateH + 24 + dot;
 
-        _out.Elements.Add(new LineElement(Margin, axisY, Right, axisY, _p.Line, 4));
+        _out.Elements.Add(new LineElement(AreaLeft, axisY, AreaRight, axisY, _p.Line, 4));
         for (var i = 0; i < laid.Count; i++)
         {
             var (item, date, title, rest, text, _) = laid[i];
-            var x = Margin + i * (colW + gap);
+            var x = AreaLeft + i * (colW + gap);
             Draw(date, x, axisY - dot - 24 - date.Height, _p.Accent, item.Head.Span);
             _out.Elements.Add(new EllipseElement(x + dot, axisY, dot, _p.Accent));
             var y = axisY + dot + 28;
@@ -569,7 +630,7 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
         var depth = roots.Max(Depth);
 
         const float gapX = 24, gapY = 72, pad = 20;
-        var slot = MathF.Min(400, (ContentWidth - gapX * (leaves - 1)) / leaves);
+        var slot = MathF.Min(400, (AreaWidth - gapX * (leaves - 1)) / leaves);
         var inner = slot - 2 * pad;
         var labelStyle = Body with { Bold = true, Leading = 1.35f };
         var textStyle = Small with { Leading = 1.45f };
@@ -601,7 +662,7 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
         levelY[0] = top;
         for (var l = 1; l < depth; l++) levelY[l] = levelY[l - 1] + levelH[l - 1] + gapY;
         var totalW = leaves * slot + (leaves - 1) * gapX;
-        var left = Margin + (ContentWidth - totalW) / 2;
+        var left = AreaLeft + (AreaWidth - totalW) / 2;
 
         // Place: leaves left to right, each parent centered over its children. Returns the node's center x.
         var next = 0;
@@ -660,7 +721,7 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
         var items = _slide.Items;
         if (items.Count == 0) return;
         const float pad = 24;
-        var boxW = MathF.Min(380, ContentWidth * 0.26f);
+        var boxW = MathF.Min(380, AreaWidth * 0.26f);
         var inner = boxW - 2 * pad;
         var labelStyle = Body with { Bold = true, Leading = 1.35f };
         var textStyle = Small with { Leading = 1.45f };
@@ -673,10 +734,10 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
         }).ToList();
         var boxH = laid.Max(l => l.h);
 
-        var cx = W / 2;
-        var cy = (top + SafeBottom) / 2;
-        var ry = MathF.Max(0, (SafeBottom - top - boxH) / 2);
-        var rx = MathF.Min((ContentWidth - boxW) / 2, MathF.Max(ry * 1.8f, boxW * 0.9f));
+        var cx = AreaCenter;
+        var cy = (top + AreaBottom) / 2;
+        var ry = MathF.Max(0, (AreaBottom - top - boxH) / 2);
+        var rx = MathF.Min((AreaWidth - boxW) / 2, MathF.Max(ry * 1.8f, boxW * 0.9f));
         var centers = laid.Select((_, i) =>
         {
             var a = -MathF.PI / 2 + i * 2 * MathF.PI / laid.Count;
@@ -726,24 +787,24 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
         var y = top;
         if (_slide.Field("y-axis") is { } yAxis)
         {
-            var label = TextLayout.Typeset(Plain("↑ " + yAxis.Plain, yAxis.Span), axisStyle, ContentWidth, Wrap.None, fonts);
-            y = Draw(label, Margin, y, _p.Muted, yAxis.Span) + 12;
+            var label = TextLayout.Typeset(Plain("↑ " + yAxis.Plain, yAxis.Span), axisStyle, AreaWidth, Wrap.None, fonts);
+            y = Draw(label, AreaLeft, y, _p.Muted, yAxis.Span) + 12;
         }
-        var bottom = SafeBottom;
+        var bottom = AreaBottom;
         TextBlock? xLabel = null;
         if (_slide.Field("x-axis") is { } xAxis)
         {
-            xLabel = TextLayout.Typeset(Plain(xAxis.Plain + " →", xAxis.Span), axisStyle, ContentWidth, Wrap.None, fonts);
+            xLabel = TextLayout.Typeset(Plain(xAxis.Plain + " →", xAxis.Span), axisStyle, AreaWidth, Wrap.None, fonts);
             bottom -= xLabel.Height + 12;
         }
 
-        var cellW = (ContentWidth - gap) / 2;
+        var cellW = (AreaWidth - gap) / 2;
         var cellH = (bottom - y - gap) / 2;
         var heading = Sub with { Bold = true, Leading = 1.3f };
         for (var i = 0; i < Math.Min(4, items.Count); i++)
         {
             var item = items[i];
-            var x = Margin + (i % 2) * (cellW + gap);
+            var x = AreaLeft + (i % 2) * (cellW + gap);
             var cy = y + (i / 2) * (cellH + gap);
             _out.Elements.Add(new RectElement(x, cy, cellW, cellH, _p.Surface, 8));
             var head = TextLayout.Typeset(item.Head, heading, cellW - 2 * pad, Wrap.Balance, fonts);
@@ -755,7 +816,7 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
             _bottomLimit = saved;
             Region(item.Span, x, cy, cellW, cellH);
         }
-        if (xLabel is not null) Draw(xLabel, Right - xLabel.Width, bottom + 12, _p.Muted, _slide.Field("x-axis")!.Span);
+        if (xLabel is not null) Draw(xLabel, AreaRight - xLabel.Width, bottom + 12, _p.Muted, _slide.Field("x-axis")!.Span);
     }
 
     /// <summary>
@@ -769,13 +830,13 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
         var items = _slide.Items;
         if (items.Count == 0) return;
         const float gap = 10;
-        var shapeW = MathF.Round(ContentWidth * 0.5f);
-        var textX = Margin + shapeW + 64;
-        var textW = Right - textX;
-        var total = MathF.Min(SafeBottom - top, items.Count * 150 + (items.Count - 1) * gap);
+        var shapeW = MathF.Round(AreaWidth * 0.5f);
+        var textX = AreaLeft + shapeW + 64;
+        var textW = AreaRight - textX;
+        var total = MathF.Min(AreaBottom - top, items.Count * 150 + (items.Count - 1) * gap);
         var bandH = (total - gap * (items.Count - 1)) / items.Count;
-        var y0 = top + (SafeBottom - top - total) / 2;
-        var center = Margin + shapeW / 2;
+        var y0 = top + (AreaBottom - top - total) / 2;
+        var center = AreaLeft + shapeW / 2;
         var (wTop, wBottom) = narrowTop ? (shapeW * 0.2f, shapeW) : (shapeW, shapeW * 0.28f);
         float WidthAt(float y) => wTop + (wBottom - wTop) * ((y - y0) / total);
         var labelStyle = Body with { Bold = true, Leading = 1.3f };
@@ -804,7 +865,7 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
                 var h = ParasHeight(item.Body, body);
                 DrawParas(item.Body, body, textX, (a + b) / 2 - h / 2, textW, _p.Fg);
             }
-            Region(item.Span, Margin, a, ContentWidth, bandH);
+            Region(item.Span, AreaLeft, a, AreaWidth, bandH);
             Check(b, item.Span);
         }
     }
@@ -881,8 +942,11 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
     public string ImageStamp(Slide slide)
     {
         var paths = new List<string>();
-        if (slide.Field("src") is { } src) paths.Add(src.Plain.Trim());
-        paths.AddRange(slide.Items.SelectMany(i => i.Body).Where(p => p.ImagePath is not null).Select(p => p.ImagePath!));
+        foreach (var s in slide.Panels.Prepend(slide))
+        {
+            if (s.Field("src") is { } src) paths.Add(src.Plain.Trim());
+            paths.AddRange(s.Items.SelectMany(i => i.Body).Where(p => p.ImagePath is not null).Select(p => p.ImagePath!));
+        }
         var stamps = paths.Select(p => Images.Stamp(Path.Combine(baseDirectory ?? ".", p)));
         var theme = new[] { deck.Theme.LogoPath, deck.Theme.LogoInversePath }.Where(p => p is not null).Select(p => Images.Stamp(p!));
         return string.Join(",", stamps.Concat(theme));
@@ -894,6 +958,13 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
     private float Headline()
     {
         var point = _slide.Field("point");
+        if (_inPanel)
+        {
+            // In a panel the point is the panel's heading, smaller, over its own column.
+            if (point is null) return AreaTop;
+            var heading = Typeset(point, Sub with { Bold = true, Leading = 1.3f }, AreaWidth, Wrap.Balance);
+            return Draw(heading, AreaLeft, AreaTop, _p.Fg, point.Span) + 28;
+        }
         if (point is null) return Margin;
         var blocks = Typeset(point, Head, ContentWidth, Wrap.Balance);
         var lines = blocks.Sum(b => b.Lines.Count);

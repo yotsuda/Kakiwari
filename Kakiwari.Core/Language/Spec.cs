@@ -128,6 +128,16 @@ public static class Spec
             Item: "series", ItemDoc: "`series <name>`, a line per point under it: `<label> <value>`.", MinItems: 1, MaxItems: 6,
             Example: "slide chart\n  point Sales doubled in three years\n  unit $M\n  highlight 2026\n  series Sales\n    2024 6.1\n    2025 8.4\n    2026 12.4"),
 
+        new("split", "Two or three panels side by side, each any kind: a diagram on one side and text on the other, a chart beside a table.",
+            [Point, new("widths", "How the width is shared, one number per panel, as `60 40`. Equal if left out.")],
+            Item: "panel", ItemDoc: "`panel <kind>`, then that kind's lines indented under it, as on a slide of that kind. A `point` in a panel is its heading.", MinItems: 2, MaxItems: 3,
+            Example: "slide split\n  point A good slide is all three at once\n  widths 55 45\n  panel venn\n    center Kakiwari\n    - Clear\n    - Measured\n    - Editable\n  panel text\n    body Miss one and the slide fails.\n    - Unclear: not read\n    - Broken: not trusted"),
+
+        new("text", "Paragraphs and bullets: the words beside a diagram in a split, or a slide of plain text.",
+            [Point, new("body", "Paragraphs, a line each (more lines indented under it).")],
+            Bullets: true, MaxItems: 8,
+            Example: "slide text\n  point Why it matters\n  body One sentence of context.\n  - First reason\n  - Second reason"),
+
         new("flow", "Boxes joined by arrows: a system, a pipeline, a process with branches. Write the nodes and the edges; Kakiwari places them in layers along the arrows.",
             [Point, new("direction", "Which way the arrows run: `right` (the default) or `down`.")],
             Item: "node", ItemDoc: "`node <name> <label>`: the name is for `edge` lines, the label is shown; a line or two under it.", MinItems: 2, MaxItems: 12,
@@ -213,6 +223,10 @@ public static class Spec
         ["cards", "steps", "chevron", "cycle", "radial", "venn", "pyramid", "funnel", "tree", "matrix", "timeline", "compare", "number"];
 
     public static bool TakesOutline(KindSpec kind) => OutlineKinds.Contains(kind.Name);
+
+    /// <summary>The kinds a panel of a split slide can be: all but those that need the whole slide.</summary>
+    public static IReadOnlyList<string> PanelKinds =>
+        Kinds.Select(k => k.Name).Where(n => n is not ("cover" or "divider" or "photo" or "closing" or "split")).ToList();
 
     /// <summary>The item words of the diagram kinds; any of them is an item on any diagram.</summary>
     public static IReadOnlyList<string> OutlineItemWords => Kinds.Where(TakesOutline).Select(k => k.Item!).Distinct().ToList();

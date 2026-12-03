@@ -73,6 +73,7 @@ all points in one grammar. A point fits in two lines (KW311).
 | steps as arrows pointing on          | `chevron`   |
 | sets that overlap                    | `venn`      |
 | one idea and what surrounds it       | `radial`    |
+| a diagram and the words about it     | `split`     |
 | stages that repeat                   | `cycle`     |
 | where things stand on two questions  | `matrix`    |
 | layers that build on each other      | `pyramid`   |
@@ -149,6 +150,27 @@ slide tree
 Code goes in a ``` fence with its language (```csharp, ```python, ```ts, ```powershell,
 ```json, ```sql, ```bash, ```kakiwari): `slide code` for one listing, or a fence inside a card or a
 `side` of a compare to show before and after. Code does not wrap; a line too wide is KW302.
+
+To put two things on one slide (a diagram and its explanation, a chart beside a table), use
+`slide split` with two or three `panel <kind>` items: each panel is written exactly as a slide of
+that kind would be, indented under its `panel` line. `widths 60 40` shares the width (equal if
+left out); a `point` inside a panel is its heading; `panel text` holds `body` lines and bullets.
+Every panel is measured in its own column.
+
+```kakiwari
+slide split
+  point A good slide is all three at once
+  widths 55 45
+  panel venn
+    center Kakiwari
+    - Clear
+    - Measured
+    - Editable
+  panel text
+    body Miss one and the slide fails.
+    - Unclear: not read
+    - Broken: not trusted
+```
 
 A `chart` takes `series <name>` items with one `<label> <value>` line per point. `type` is
 `column` (default), `bar` (long labels, rankings) or `line` (a trend); `unit` names the unit;

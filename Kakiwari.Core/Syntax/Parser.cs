@@ -33,6 +33,8 @@ internal sealed class Parser
     private sealed class LineBuilder(SyntaxKind kind, int indent, int depth)
     {
         public SyntaxKind Kind { get; } = kind;
+        /// <summary>The first word of a keyword line.</summary>
+        public string? Keyword { get; set; }
         public int Indent { get; } = indent;
         public int Depth { get; } = depth;
         public List<GreenElement> Elements { get; } = [];
@@ -101,8 +103,12 @@ internal sealed class Parser
 
             GiveBlankLinesToPrevious();
             while (stack.Count > 0 && stack[^1].Indent >= indent) stack.RemoveAt(stack.Count - 1);
-            var depth = stack.Count;
-            var parent = depth > 0 ? stack[^1] : null;
+            var parent = stack.Count > 0 ? stack[^1] : null;
+            // The lines under a `panel` (a part of a `split` slide) are read as the lines under a slide are:
+            // their depth starts again at 1, so a panel holds fields, items, bullets, rows and code.
+            var depth = parent is null ? 0
+                : parent.Kind == SyntaxKind.KeywordLine && parent.Depth == 1 && parent.Keyword == "panel" ? 1
+                : parent.Depth + 1;
 
             if (indent > 0) _pending.Add(new GreenTrivia(SyntaxKind.WhitespaceTrivia, line[..indent]));
             if (depth == 0 && indent > 0)
@@ -136,7 +142,7 @@ internal sealed class Parser
             }
             else
             {
-                builder = new LineBuilder(SyntaxKind.KeywordLine, indent, depth);
+                builder = new LineBuilder(SyntaxKind.KeywordLine, indent, depth) { Keyword = body.Split(' ', 2)[0] };
                 AddWordAndValue(builder, SyntaxKind.KeywordToken, body, lineStart + indent, contentEnd, lineEnd);
             }
 

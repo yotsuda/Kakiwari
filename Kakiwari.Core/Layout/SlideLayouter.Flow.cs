@@ -42,12 +42,12 @@ public sealed partial class SlideLayouter
         var hasLabels = labelW > 0;
         var gapAcross = down
             ? (hasLabels ? Small.LineHeight + 72 : 72f)                       // between rows
-            : MathF.Min(ContentWidth * 0.22f, MathF.Max(80, 2 * labelW + 48)); // between columns: a label fits the half after the fork
+            : MathF.Min(AreaWidth * 0.22f, MathF.Max(80, 2 * labelW + 48)); // between columns: a label fits the half after the fork
         var gapAlong = down ? 32f : 28f;   // between boxes in one layer
         var widest = layers.Max(l => l.Count);
         var boxW = down
-            ? MathF.Min(340, (ContentWidth - gapAlong * (widest - 1)) / widest)
-            : MathF.Min(340, (ContentWidth - gapAcross * (layers.Count - 1)) / layers.Count);
+            ? MathF.Min(340, (AreaWidth - gapAlong * (widest - 1)) / widest)
+            : MathF.Min(340, (AreaWidth - gapAcross * (layers.Count - 1)) / layers.Count);
         var inner = boxW - 2 * pad;
         var labelStyle = Body with { Bold = true, Leading = 1.35f };
         var textStyle = Small with { Leading = 1.45f };
@@ -67,7 +67,7 @@ public sealed partial class SlideLayouter
 
         // Place: every layer centered across the body, boxes centered in the layer.
         var boxes = new (float X, float Y, float W, float H)[nodes.Count];
-        var available = SafeBottom - top;
+        var available = AreaBottom - top;
         if (down)
         {
             var rowH = layers.Select(l => l.Max(n => blocks[n].h)).ToList();
@@ -76,7 +76,7 @@ public sealed partial class SlideLayouter
             for (var l = 0; l < layers.Count; l++)
             {
                 var rowW = layers[l].Count * boxW + (layers[l].Count - 1) * gapAlong;
-                var x = Margin + (ContentWidth - rowW) / 2;
+                var x = AreaLeft + (AreaWidth - rowW) / 2;
                 foreach (var n in layers[l])
                 {
                     boxes[n] = (x, y + (rowH[l] - blocks[n].h) / 2, boxW, blocks[n].h);
@@ -88,7 +88,7 @@ public sealed partial class SlideLayouter
         else
         {
             var totalW = layers.Count * boxW + (layers.Count - 1) * gapAcross;
-            var x = Margin + (ContentWidth - totalW) / 2;
+            var x = AreaLeft + (AreaWidth - totalW) / 2;
             foreach (var layer in layers)
             {
                 var columnH = layer.Sum(n => blocks[n].h) + gapAlong * (layer.Count - 1);
@@ -126,14 +126,14 @@ public sealed partial class SlideLayouter
             for (var k = 0; k < path.Length - 1; k++)
                 _out.Elements.Add(new LineElement(path[k].X, path[k].Y, path[k + 1].X, path[k + 1].Y, _p.Muted, 3) { Arrow = k == path.Length - 2 });
             Check(path.Max(p => p.Y), edge.Span);
-            if (path.Min(p => p.X) < Margin - 8)
+            if (path.Min(p => p.X) < AreaLeft - 8)
                 _out.Diagnostics.Add(Diagnostic.Warning("KW307", "This edge runs back round the flow and leaves the slide's margin.", edge.Span,
                     "Use `direction right`, or fewer edges that run back."));
             if (edge.Label is { } back)
             {
                 var block = TextLayout.Typeset(back, Small, 240, Wrap.Balance, fonts);
                 var (mx, my) = ((path[1].X + path[2].X) / 2, (path[1].Y + path[2].Y) / 2);
-                labels.Add((block, MathF.Max(Margin, mx - block.Width / 2), my - block.Height / 2, edge));
+                labels.Add((block, MathF.Max(AreaLeft, mx - block.Width / 2), my - block.Height / 2, edge));
             }
         }
 

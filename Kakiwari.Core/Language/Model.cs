@@ -78,6 +78,8 @@ public sealed class Slide
     public List<Edge> Edges { get; } = [];
     /// <summary>The data of a <c>chart</c>.</summary>
     public List<Series> Series { get; } = [];
+    /// <summary>The parts of a <c>split</c> slide, each read as a slide of its own kind.</summary>
+    public List<Slide> Panels { get; } = [];
 
     public TextValue? Field(string name) => Fields.GetValueOrDefault(name);
 

@@ -12,7 +12,7 @@
     { "open": "「", "close": "」" }
   ],
   "indentationRules": {
-    "increaseIndentPattern": "^(deck|section|slide|theme|colors|fonts|card|stat|step|side|event|node|stage|quadrant|level|series|set|spoke)\\b.*$",
+    "increaseIndentPattern": "^(deck|section|slide|theme|colors|fonts|card|stat|step|side|event|node|stage|quadrant|level|series|set|spoke|panel)\\b.*$",
     "decreaseIndentPattern": "^$"
   },
   "onEnterRules": [

@@ -1,0 +1,53 @@
+// 1 枚に複数の図。split の各パネルは、その型を 1 枚のスライドに書くときと同じ書き方。
+deck 1 枚に図と言葉を並べる
+  audience Kakiwari で資料を作る人
+  goal split を使い分けられるようになる
+  time 5m
+  look paper
+
+slide split
+  point よい資料は、3 つを同時に満たす
+  widths 55 45
+  panel venn
+    center Kakiwari
+    - 伝わる
+    - 崩れない
+    - 渡せる
+  panel text
+    body 1 つでも欠けると、資料は役目を果たさない。
+    - 伝わらなければ、読まれない
+    - 崩れれば、信用を失う
+    - 渡せなければ、広がらない
+
+slide split
+  point 売上の伸びは、既存顧客が支えた
+  widths 60 40
+  panel chart
+    unit 億円
+    highlight 2026
+    series 売上
+      2024 6.1
+      2025 8.4
+      2026 12.4
+  panel text
+    point 何が効いたか
+    body 上位 20 社の追加購入が、伸びの 7 割を占めた。
+    - 新規の獲得数は横ばい
+    - 解約率は 3% 台で横ばい
+
+slide split
+  point 1 回の編集で組み直すのは、変えた 1 枚だけ
+  panel flow
+    direction down
+    node edit 1 文字の変更
+    node tree 構文木
+      変わらない所は再利用
+    node layout 組版
+      変えた 1 枚だけ
+    edge edit -> tree
+    edge tree -> layout
+  panel number
+    - 1 枚
+      打つたびに組み直す数
+    - 0 px
+      気づかれずに出るはみ出し

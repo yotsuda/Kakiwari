@@ -296,6 +296,12 @@ public sealed class Binder
                 "Put a `section` line before it."));
         }
 
+        BindContent(slide, line, kind, panel: false);
+    }
+
+    /// <summary>A slide's fields, items, bullets, rows and code; and the same for a panel of a `split` slide.</summary>
+    private void BindContent(Slide slide, SyntaxNode line, KindSpec kind, bool panel)
+    {
         var fields = Spec.FieldsOf(kind).ToList();
         foreach (var child in line.ChildNodes())
         {
@@ -303,6 +309,11 @@ public sealed class Binder
             {
                 case SyntaxKind.KeywordLine:
                     var (name, nameToken) = FieldName(child);
+                    if (kind.Name == "split" && name == "panel")
+                    {
+                        BindPanel(slide, child, nameToken!);
+                        break;
+                    }
                     // On a diagram the item word of any diagram is an item (a `card` stays a card under
                     // `slide cycle`): changing the kind never needs the items rewritten.
                     if (name == kind.Item || (Spec.TakesOutline(kind) && Spec.OutlineItemWords.Contains(name!) && fields.All(f => f.Name != name)))
@@ -365,13 +376,14 @@ public sealed class Binder
 
         if (kind.Edges) CheckEdges(slide);
 
-        foreach (var f in kind.Fields.Where(f => f.Required && !slide.Fields.ContainsKey(f.Name)))
+        // A panel's point is optional: the split slide's own point is the headline.
+        foreach (var f in kind.Fields.Where(f => f.Required && !(panel && f.Name == "point") && !slide.Fields.ContainsKey(f.Name)))
         {
             _diagnostics.Add(Diagnostic.Error("KW202", $"A `{kind.Name}` slide needs `{f.Name}`.", slide.HeaderSpan,
                 f.Name == "point" ? "Write the one sentence this slide says: `point …`." : $"Add `{f.Name} …`."));
         }
 
-        var count = kind.Item is not null ? slide.Items.Count : kind.Bullets ? slide.Bullets.Count : -1;
+        var count = kind.Name == "split" ? slide.Panels.Count : kind.Item is not null ? slide.Items.Count : kind.Bullets ? slide.Bullets.Count : -1;
         var what = kind.Item ?? "bullet";
         if (count >= 0 && count < kind.MinItems)
         {
@@ -389,6 +401,14 @@ public sealed class Binder
         if (kind.Code && slide.Code is null)
         {
             _diagnostics.Add(Diagnostic.Error("KW204", "A code slide needs a ``` block.", slide.HeaderSpan));
+        }
+        if (kind.Name == "split" && slide.Field("widths") is { } widths)
+        {
+            var parts = widths.Plain.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length != slide.Panels.Count || parts.Any(p => !float.TryParse(p, NumberStyles.Float, CultureInfo.InvariantCulture, out var w) || w <= 0))
+            {
+                _diagnostics.Add(Diagnostic.Error("KW206", $"`widths` takes one positive number per panel ({slide.Panels.Count}), as `60 40`.", widths.Span));
+            }
         }
         foreach (var (field, allowed) in new[] { ("tone", Spec.Tones), ("fit", Spec.Fits), ("focus", Spec.Focuses), ("side", (IReadOnlyList<string>)["left", "right"]), ("direction", ["right", "down"]), ("type", ["column", "bar", "line"]) })
         {
@@ -440,11 +460,14 @@ public sealed class Binder
     private void CheckRhythm()
     {
         var slides = _deck.Slides;
+        // A split slide is as varied as its panels: it repeats only another split with the same panels.
+        static string Look(Slide s) => s.Kind.Name == "split" ? "split(" + string.Join(",", s.Panels.Select(p => p.Kind.Name)) + ")" : s.Kind.Name;
         for (var i = 2; i < slides.Count; i++)
         {
             var kind = slides[i].Kind.Name;
-            if (kind is "divider" or "cover" || slides[i - 1].Kind.Name != kind || slides[i - 2].Kind.Name != kind) continue;
-            if (i >= 3 && slides[i - 3].Kind.Name == kind) continue; // reported once per run
+            var look = Look(slides[i]);
+            if (kind is "divider" or "cover" || Look(slides[i - 1]) != look || Look(slides[i - 2]) != look) continue;
+            if (i >= 3 && Look(slides[i - 3]) == look) continue; // reported once per run
             _diagnostics.Add(Diagnostic.Warning("KW405", $"Three `{kind}` slides in a row ({i - 1}–{i + 1}).", slides[i].HeaderSpan,
                 "Vary the idiom: make one of them a statement, a chart, a diagram or a picture, or merge two."));
         }
@@ -628,6 +651,30 @@ public sealed class Binder
     }
 
     private static readonly System.Text.RegularExpressions.Regex ImageLine = new(@"^!\[(?<alt>[^\]]*)\]\((?<src>[^)]+)\)$");
+
+    /// <summary>
+    /// <c>panel &lt;kind&gt;</c>: a part of a split slide, read exactly as a slide of that kind is read (the
+    /// parser gives its lines the depth of a slide's lines). Its point, if any, is the panel's heading.
+    /// </summary>
+    private void BindPanel(Slide split, SyntaxNode line, SyntaxToken keyword)
+    {
+        var value = line.TokenOf(SyntaxKind.ValueToken);
+        var name = value?.Text.Split(' ', 2)[0] ?? "";
+        var kind = Spec.Kind(name);
+        if (kind is null || !Spec.PanelKinds.Contains(kind.Name))
+        {
+            var suggestion = Spec.Suggest(name, Spec.PanelKinds);
+            _diagnostics.Add(Diagnostic.Error("KW201",
+                name.Length == 0 ? "A panel needs a kind: `panel venn`, `panel text`…" :
+                kind is null ? $"There is no kind `{name}`." : $"A `{name}` cannot be a panel: it needs the whole slide.",
+                value?.Span ?? keyword.Span,
+                suggestion is not null && suggestion != name ? $"Did you mean `{suggestion}`?" : "Panels: " + string.Join(", ", Spec.PanelKinds) + "."));
+            return;
+        }
+        var panel = new Slide { Kind = kind, Node = line, Index = split.Index, Section = split.Section };
+        split.Panels.Add(panel);
+        BindContent(panel, line, kind, panel: true);
+    }
 
     /// <summary>A ``` block: its language (after the fence) and its lines, as written.</summary>
     private static CodeListing ReadCode(SyntaxNode block)

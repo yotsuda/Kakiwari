@@ -39,7 +39,7 @@ public sealed partial class SlideLayouter
 
         var y = top;
         if (series.Count > 1) y = Legend(series, type == "line" ? i => i == 0 ? _p.Accent : _p.Muted.Mix(_p.Bg, Math.Min(0.6f, 0.25f * (i - 1))) : SeriesColor, y) + 16;
-        var area = (X: Margin, Y: y, W: ContentWidth, H: SafeBottom - y);
+        var area = (X: AreaLeft, Y: y, W: AreaWidth, H: AreaBottom - y);
 
         switch (type)
         {
@@ -53,10 +53,10 @@ public sealed partial class SlideLayouter
 
     private float Legend(List<Series> series, Func<int, Rgb> color, float y)
     {
-        var x = Margin;
+        var x = AreaLeft;
         for (var i = 0; i < series.Count; i++)
         {
-            var name = TextLayout.Typeset(series[i].Name, Small, ContentWidth, Wrap.None, fonts);
+            var name = TextLayout.Typeset(series[i].Name, Small, AreaWidth, Wrap.None, fonts);
             _out.Elements.Add(new RectElement(x, y + (Small.LineHeight - 18) / 2, 18, 18, color(i), 3));
             Draw(name, x + 28, y, _p.Fg, series[i].Name.Span);
             x += 28 + name.Width + 40;

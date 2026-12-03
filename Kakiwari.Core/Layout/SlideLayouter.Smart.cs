@@ -14,17 +14,17 @@ public sealed partial class SlideLayouter
         if (items.Count == 0) return;
         const float notch = 52, gap = 10, bandH = 150;
         var n = items.Count;
-        var w = (ContentWidth + (n - 1) * (notch - gap)) / n;
+        var w = (AreaWidth + (n - 1) * (notch - gap)) / n;
         var labelStyle = Body with { Bold = true, Leading = 1.3f };
         var labelRoom = w - 2 * notch - 8;
 
         var texts = items.Select(i => i.Body.Select(p => TextLayout.Typeset(p, Body, w - notch, Wrap.Pretty, fonts)).ToList()).ToList();
         var textH = texts.Select((t, k) => t.Count > 0 ? 28 + ParasHeight(items[k].Body, t) : 0).Max();
-        var y0 = MathF.Max(top, top + (SafeBottom - top - bandH - textH) / 2);
+        var y0 = MathF.Max(top, top + (AreaBottom - top - bandH - textH) / 2);
 
         for (var k = 0; k < n; k++)
         {
-            var x = Margin + k * (w - notch + gap);
+            var x = AreaLeft + k * (w - notch + gap);
             var fill = _p.Accent.Mix(_p.Bg, n == 1 ? 0 : 0.55f * k / (n - 1));
             var left = k == 0
                 ? new[] { (x, y0), (x, y0 + bandH) }
@@ -59,14 +59,14 @@ public sealed partial class SlideLayouter
         var items = _slide.Items.Take(3).ToList();
         if (items.Count < 2) return;
         var three = items.Count == 3;
-        var available = SafeBottom - top;
-        var cx = W / 2;
+        var available = AreaBottom - top;
+        var cx = AreaCenter;
 
         // The circles for a spread s (the distance of each center from the middle, in radii). Three circles
         // reach (1 + 0.9 s) r above the middle and (1 + 0.68 s) r below it; across, (1 + s) r either way.
         (float R, (float X, float Y)[] Centers) Geometry(float s)
         {
-            var r = MathF.Min(available / (three ? 2 + 1.58f * s : 2) * 0.985f, ContentWidth / (2 * (1 + s)) * 0.98f);
+            var r = MathF.Min(available / (three ? 2 + 1.58f * s : 2) * 0.985f, AreaWidth / (2 * (1 + s)) * 0.98f);
             if (!three) return (r, [(cx - s * r, top + available / 2), (cx + s * r, top + available / 2)]);
             var cy = top + (1 + 0.9f * s) * r + (available - (2 + 1.58f * s) * r) / 2;
             return (r, [(cx, cy - 0.9f * s * r), (cx - s * r, cy + 0.68f * s * r), (cx + s * r, cy + 0.68f * s * r)]);
@@ -230,7 +230,7 @@ public sealed partial class SlideLayouter
         if (items.Count == 0) return;
 
         const float pad = 18;
-        var boxW = MathF.Min(300, ContentWidth * 0.2f);
+        var boxW = MathF.Min(300, AreaWidth * 0.2f);
         var inner = boxW - 2 * pad;
         var labelStyle = Body with { Bold = true, Leading = 1.3f };
         var laid = items.Select(i =>
@@ -241,10 +241,10 @@ public sealed partial class SlideLayouter
         }).ToList();
         var boxH = laid.Max(l => l.h);
 
-        var cx = W / 2;
-        var cy = (top + SafeBottom) / 2;
-        var ry = MathF.Max(0, (SafeBottom - top - boxH) / 2);
-        var rx = MathF.Min((ContentWidth - boxW) / 2, MathF.Max(ry * 1.9f, boxW * 1.1f));
+        var cx = AreaCenter;
+        var cy = (top + AreaBottom) / 2;
+        var ry = MathF.Max(0, (AreaBottom - top - boxH) / 2);
+        var rx = MathF.Min((AreaWidth - boxW) / 2, MathF.Max(ry * 1.9f, boxW * 1.1f));
         var hubR = MathF.Min(ry * 0.55f, 150);
 
         var hubBlock = TextLayout.Typeset(hub, Sub with { Bold = true, Leading = 1.25f }, hubR * 1.5f, Wrap.Balance, fonts);

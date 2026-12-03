@@ -263,7 +263,20 @@ public sealed class Server(JsonRpc rpc)
         var typingFirstWord = words.Length == 1;
 
         IEnumerable<(string Label, string Doc)> items = [];
-        if (indent == 0)
+        var parentLine = ParentLine(text, lp.Line);
+        if (indent > 0 && words[0] == "panel" && words.Length == 2 && Header(text, lp.Line) is ("slide", "split", 1))
+        {
+            items = Spec.PanelKinds.Select(n => (n, Spec.Kind(n)!.Doc));
+        }
+        else if (indent > 0 && typingFirstWord && parentLine is { } pl && pl.StartsWith("panel ", StringComparison.Ordinal)
+                 && Spec.Kind(pl.Split(' ', StringSplitOptions.RemoveEmptyEntries).ElementAtOrDefault(1) ?? "") is { } panelKind)
+        {
+            // Inside a panel: the words of the panel's kind, as on a slide of that kind.
+            items = Spec.FieldsOf(panelKind).Select(f => (f.Name, f.Doc))
+                .Concat(panelKind.Item is null ? [] : [(panelKind.Item, panelKind.ItemDoc ?? "")])
+                .Concat(panelKind.Edges ? [("edge", "`edge <name> -> <name> [label]`: an arrow between two nodes.")] : []);
+        }
+        else if (indent == 0)
         {
             if (typingFirstWord) items = Spec.TopLevel.Select(k => (k.Key, k.Value));
             else if (words[0] == "slide" && words.Length == 2) items = Spec.Kinds.Select(k => (k.Name, k.Doc));
@@ -427,6 +440,20 @@ public sealed class Server(JsonRpc rpc)
                 return (words[0], words.Length > 1 ? words[1].Split(' ')[0] : "", depth);
             }
             if (i < nearest) { depth++; nearest = i; }
+        }
+        return null;
+    }
+
+    /// <summary>The nearest line above that is indented less, trimmed: the line this one belongs to.</summary>
+    private static string? ParentLine(SourceText text, int line)
+    {
+        var current = LineText(text, line);
+        var indent = current.Length - current.TrimStart().Length;
+        for (var l = line - 1; l >= 0; l--)
+        {
+            var t = LineText(text, l);
+            if (t.Trim().Length == 0) continue;
+            if (t.Length - t.TrimStart().Length < indent) return t.Trim();
         }
         return null;
     }
