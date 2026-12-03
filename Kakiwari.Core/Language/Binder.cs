@@ -807,19 +807,20 @@ public sealed class Binder
         var match = value is null ? null : EdgeLine.Match(value.Text);
         if (value is null || match is null || !match.Success)
         {
-            _diagnostics.Add(Diagnostic.Error("KW202", "An edge is written `edge a -> b`, with an optional label after it.",
-                value?.Span ?? line.Span, "Name the two items by their names: `- API server #api`, or a one-word label."));
+            _diagnostics.Add(Diagnostic.Error("KW202", "An edge is written `edge a -> b` (or `edge b <- a`), with an optional label after it.",
+                value?.Span ?? line.Span, "Two item names and an arrow between them: `edge browser -> server GET /`."));
             return null;
         }
         TextSpan Span(System.Text.RegularExpressions.Group g) => new(value.Span.Start + g.Index, g.Length);
         var label = match.Groups["label"].Success && match.Groups["label"].Length > 0
             ? ParsePara(match.Groups["label"].Value, Span(match.Groups["label"]))
             : null;
-        return new Edge(match.Groups["from"].Value, match.Groups["to"].Value, label,
-            Span(match.Groups["from"]), Span(match.Groups["to"]), line.Span);
+        // `b <- a` is the arrow from a to b, written from where it lands (a reply, read right to left).
+        var (from, to) = match.Groups["arrow"].Value == "<-" ? (match.Groups["b"], match.Groups["a"]) : (match.Groups["a"], match.Groups["b"]);
+        return new Edge(from.Value, to.Value, label, Span(from), Span(to), line.Span);
     }
 
-    private static readonly System.Text.RegularExpressions.Regex EdgeLine = new(@"^(?<from>\S+)\s*->\s*(?<to>\S+)(\s+(?<label>.+))?$");
+    private static readonly System.Text.RegularExpressions.Regex EdgeLine = new(@"^(?<a>\S+?)\s*(?<arrow>->|<-)\s*(?<b>\S+)(\s+(?<label>.+))?$");
 
     private void CheckEdges(Slide slide)
     {
@@ -831,7 +832,7 @@ public sealed class Binder
         }
         foreach (var edge in slide.Edges)
         {
-            foreach (var (id, span) in new[] { (edge.From, edge.FromSpan), (edge.To, edge.ToSpan) })
+            foreach (var (id, span) in new[] { (edge.From, edge.FromSpan), (edge.To, edge.ToSpan) }.Distinct())
             {
                 if (ids.Contains(id)) continue;
                 var suggestion = Spec.Suggest(id, ids);

@@ -22,7 +22,7 @@ public sealed partial class SlideLayouter
         float Cx(int i) => AreaLeft + colW * (i + 0.5f);
 
         var headStyle = Sub with { Bold = true, Leading = 1.3f };
-        const float padX = 28, padY = 18, loopW = 56, loopH = 36;
+        const float padX = 28, padY = 18, loopW = 56, loopH = 28;
         var heads = actors.Select(a => TextLayout.Typeset(a.Head, headStyle, colW - 40 - 2 * padX, Wrap.Balance, fonts)).ToList();
         var boxH = heads.Max(h => h.Height) + 2 * padY;
 
@@ -33,13 +33,13 @@ public sealed partial class SlideLayouter
             var width = a == b ? colW * 0.8f - loopW : MathF.Abs(Cx(b) - Cx(a)) - 48;
             var block = e.Label is null ? null : TextLayout.Typeset(e.Label, labelStyle, width, Wrap.Balance, fonts);
             // A message: its label, then the arrow under it; a loop beside its label.
-            var need = a == b ? MathF.Max(block?.Height ?? 0, loopH) + 8 : (block is null ? 0 : block.Height + 10) + 12;
+            var need = a == b ? MathF.Max(block?.Height ?? 0, loopH + 4) : (block is null ? 0 : block.Height + 10) + 12;
             return (Edge: e, From: a, To: b, Block: block, Need: need);
         }).ToList();
 
         var bodyTop = top + boxH + 32;
         var room = AreaBottom - bodyTop - 16;
-        var gap = messages.Count == 0 ? 0 : Math.Clamp((room - messages.Sum(m => m.Need)) / messages.Count, 28, 110);
+        var gap = messages.Count == 0 ? 0 : Math.Clamp((room - messages.Sum(m => m.Need)) / messages.Count, 12, 110);
         var total = messages.Sum(m => m.Need) + gap * messages.Count;
         if (total > room) Overflow(total - room, messages.Count > 0 ? messages[^1].Edge.Span : _slide.HeaderSpan);
 

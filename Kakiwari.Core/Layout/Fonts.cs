@@ -67,6 +67,22 @@ public sealed class FontSet
     }
 
     /// <summary>
+    /// The characters of <paramref name="text"/> that neither the face nor the body face can draw (an
+    /// emoji, a rare symbol): they would come out as empty boxes, and be measured as such.
+    /// </summary>
+    public IEnumerable<string> MissingGlyphs(FaceKind face, string text)
+    {
+        var e = System.Globalization.StringInfo.GetTextElementEnumerator(text);
+        while (e.MoveNext())
+        {
+            var element = e.GetTextElement();
+            var cp = char.ConvertToUtf32(element, 0);
+            if (char.IsWhiteSpace(element[0]) || char.IsControl(element[0]) || cp is 0xFE0F or 0x200D) continue;
+            if (!_faces[(int)face].ContainsGlyph(cp) && !_faces[(int)FaceKind.Regular].ContainsGlyph(cp)) yield return element;
+        }
+    }
+
+    /// <summary>
     /// The text cut where the face lacks a glyph: those characters go to the body face (a monospaced or
     /// a Latin display face has no kana). The preview's font-family list falls back the same way.
     /// </summary>

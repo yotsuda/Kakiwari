@@ -214,6 +214,8 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
         _overflow = null;
         _maxRight = 0;
         _brokenReported.Clear();
+        _brokenAgain.Clear();
+        _glyphsReported.Clear();
         (AreaLeft, AreaWidth, AreaTop, AreaBottom, _inPanel) = (Margin, ContentWidth, Margin, SafeBottom, false);
 
         _bodyStart = -1;
@@ -1450,6 +1452,8 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
             // Each paragraph is part of the item it comes from (a bullet of plain text, a line of a card).
             using var part = Part(paras[i].Span);
             if (i > 0 && !paras[i].Joined) y += blocks[i].Style.Size * 0.35f;
+            if (paras[i].Code is null && paras[i].ImagePath is null && (paras[i].Joined || i + 1 < paras.Count && paras[i + 1].Joined))
+                ReportBrokenAgain(paras[i], blocks[i], width - (paras[i].Bullet ? BulletIndent : 0));
             if (paras[i].Code is { } code)
             {
                 y = DrawCode(code, x, y, width, ItemCode, ItemCodePad);
@@ -1492,9 +1496,26 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
                 _out.Diagnostics.Add(Diagnostic.Info("KW313", "The last line holds only a word or two.", para.Span,
                     "Add or cut a few words, or break the line yourself where the sense breaks."));
             }
+            if (value.Lines.Count > 1 && wrap != Wrap.None) ReportBrokenAgain(para, block, width);
         }
         return blocks;
     }
+
+    /// <summary>
+    /// KW317: a line the author broke (one of several lines written one under the other) is broken again
+    /// at the width of its box, so the text reads in pieces the author did not choose. Says how many
+    /// characters fit, so the line can be cut to size before it is written again.
+    /// </summary>
+    private void ReportBrokenAgain(Para para, TextBlock block, float width)
+    {
+        if (block.Lines.Count < 2 || !_brokenAgain.Add(para.Span.Start)) return;
+        var cjk = para.Plain.Count(c => c >= '　') >= para.Plain.Length / 2;
+        var fit = (int)(width / (block.Style.Size * (cjk ? 1 : 0.5f)));
+        _out.Diagnostics.Add(Diagnostic.Info("KW317", $"A line you broke yourself is broken again at the width of its box: {block.Set}.", para.Span,
+            $"About {fit} {(cjk ? "full-width characters" : "characters")} fit on a line here: shorten the line, or break it where it reads well."));
+    }
+
+    private readonly HashSet<int> _brokenAgain = [], _glyphsReported = [];
 
     private static float Sum(List<TextBlock> blocks) => blocks.Sum(b => b.Height);
 
@@ -1513,6 +1534,10 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
         {
             var baseline = Baseline(y, block.Style);
             var offset = centerIn is { } w ? (w - line.Width) / 2 : 0;
+            // A full-width opening bracket carries half an em of space before its ink: at the start of a
+            // flush-left line it hangs into the margin by that much, so its ink lines up with the lines around it.
+            if (centerIn is null && line.Runs.FirstOrDefault()?.Text is { Length: > 0 } first && "「『（【〔〈《“‘".Contains(first[0]))
+                offset -= block.Style.Size * 0.5f;
             var runs = new List<(string, FaceKind, Rgb)>();
             foreach (var run in line.Runs)
             {
@@ -1531,6 +1556,10 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
         {
             Region(s, x, top, block.Width, y - top);
             Check(y, s);
+            var missing = block.Lines.SelectMany(l => l.Runs).SelectMany(r => fonts.MissingGlyphs(TextLayout.FaceOf(r.Style, block.Style), r.Text)).Distinct().ToList();
+            if (missing.Count > 0 && _glyphsReported.Add(s.Start))
+                _out.Diagnostics.Add(Diagnostic.Warning("KW318", $"No font here can draw {string.Join(" ", missing.Select(m => $"\"{m}\""))}: it comes out as an empty box.", s,
+                    "Say it in words, or leave it out (emoji and rare symbols are not in the slide fonts)."));
             if (block.Torn is { } torn && _brokenReported.Add(s.Start))
             {
                 // Japanese has no spaces to break at: the fix is nearly always a break of one's own, at a seam.
@@ -1567,7 +1596,7 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
         {
             var lines = MathF.Ceiling(o.Over / Body.LineHeight);
             _out.Diagnostics.Add(Diagnostic.Error("KW301",
-                $"The slide runs {o.Over:0} px past the bottom (about {lines:0} line{(lines == 1 ? "" : "s")} of body text); it starts here.", o.Span,
+                $"The slide runs {MathF.Ceiling(o.Over):0} px past the bottom (about {lines:0} line{(lines == 1 ? "" : "s")} of body text); it starts here.", o.Span,
                 "Nothing shrinks to fit: cut text, use fewer items, or split the slide in two."));
         }
     }
