@@ -35,6 +35,9 @@ public sealed class Compilation
     /// <summary>One layout per slide, in deck order, page numbers drawn.</summary>
     public IReadOnlyList<SlideLayout> Slides { get; }
 
+    /// <summary>The slides of the talk: all but those marked <c>@skip</c>. What HTML, PDF and the viewer show.</summary>
+    public IReadOnlyList<SlideLayout> Presented => field ??= Slides.Where(s => !s.Skipped).ToList();
+
     /// <summary>Everything found, in source order: syntax, meaning, measurement.</summary>
     public IReadOnlyList<Diagnostic> Diagnostics { get; }
 
@@ -56,6 +59,7 @@ public sealed class Compilation
         var diagnostics = new List<Diagnostic>(tree.Diagnostics);
         diagnostics.AddRange(bindDiagnostics);
         var laidOut = 0;
+        var pageNumber = 0;
 
         foreach (var slide in deck.Slides)
         {
@@ -72,8 +76,9 @@ public sealed class Compilation
                 laidOut++;
             }
 
-            var page = new SlideLayout { Index = slide.Index, Background = body.Background };
-            var number = layouter.PageNumber(slide, slide.Index + 1);
+            // A skipped slide is not a page of the talk: it has no number, and the pages after it go on without it.
+            var page = new SlideLayout { Index = slide.Index, Background = body.Background, Skipped = slide.Skipped };
+            IReadOnlyList<Element> number = slide.Skipped ? [] : layouter.PageNumber(slide, ++pageNumber);
             page.Elements.AddRange(body.Elements);
             page.Elements.AddRange(number);
             page.Steps.AddRange(body.Steps.Select(s => (IReadOnlyList<Element>)s.Concat(number).ToList()));

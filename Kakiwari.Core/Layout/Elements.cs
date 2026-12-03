@@ -76,11 +76,14 @@ public sealed class SlideLayout
     public List<Diagnostic> Diagnostics { get; } = [];
 
     /// <summary>
-    /// The steps of a slide marked <c>@build</c>, each the whole picture at that step (the last is
-    /// <see cref="Elements"/>); empty for a slide shown at once. Viewers step through them; a PDF or a
-    /// sheet shows the last.
+    /// The steps of a slide marked <c>@build</c>, each the whole picture at that step (the last of
+    /// <c>@build</c>, and the first of <c>@build(focus)</c>, is <see cref="Elements"/>); empty for a slide
+    /// shown at once. Viewers step through them; a PDF or a sheet shows <see cref="Elements"/>.
     /// </summary>
     public List<IReadOnlyList<Element>> Steps { get; } = [];
+
+    /// <summary>The slide is marked <c>@skip</c>: left out of the talk, HTML and PDF, faint in the sheet.</summary>
+    public bool Skipped { get; init; }
 
     /// <summary>The source span of each laid-out block, with its box: for going from the picture back to the text.</summary>
     public List<(TextSpan Span, float X, float Y, float W, float H)> Regions { get; } = [];

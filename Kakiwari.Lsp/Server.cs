@@ -267,6 +267,7 @@ public sealed class Server(JsonRpc rpc)
                 index = i,
                 kind = slide.Kind.Id,
                 switchable = slide.Kind.Panel,
+                skipped = layout.Skipped,
                 svg = changed ? svg : null,
                 startLine = source.GetLinePosition(span.Start).Line,
                 endLine = source.GetLinePosition(span.End).Line,

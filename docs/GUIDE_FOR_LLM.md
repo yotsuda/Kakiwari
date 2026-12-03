@@ -128,7 +128,11 @@ decides how it is drawn:
   one (each item, table row or panel). `@build(focus)` shows everything at once and moves the accent
   from part to part. `@step(n)` on a part sets its step (same number: together; `@step(0)`: from the
   start). Nothing moves between steps; the slide is laid out once, and a PDF shows its last step.
+  In PowerPoint the steps become "on click" animations.
   Build only where the order of telling matters: a conclusion held back, a sequence walked through.
+- `@skip` on the `slide` line: a spare slide, kept in the file but not presented (left out of HTML and
+  PDF, a hidden slide in PowerPoint, faint in the sheet). Pages are numbered without it. Use it for
+  backup material you may show if asked, instead of deleting it.
 
 ```kakiwari
 slide list/cards

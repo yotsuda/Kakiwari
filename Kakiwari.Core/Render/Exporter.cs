@@ -22,7 +22,7 @@ public static class Exporter
                     using (var stream = File.Create(target)) PptxWriter.Write(compilation, stream);
                     break;
                 case "pdf":
-                    using (var stream = File.Create(target)) SkiaRenderer.Pdf(compilation.Slides, compilation.Fonts, stream);
+                    using (var stream = File.Create(target)) SkiaRenderer.Pdf(compilation.Presented, compilation.Fonts, stream);
                     break;
                 case "html":
                     File.WriteAllText(target, HtmlWriter.Write(compilation));
@@ -39,6 +39,8 @@ public static class Exporter
         }
 
         var errors = compilation.Diagnostics.Count(d => d.Severity == Severity.Error);
-        return (true, $"Wrote {target}: {compilation.Slides.Count} slides." + (errors > 0 ? $" The deck still has {errors} error(s)." : ""));
+        var skipped = compilation.Slides.Count - compilation.Presented.Count;
+        var left = skipped == 0 ? "" : format == "pptx" ? $" ({skipped} skipped, kept as hidden slides)" : $" ({skipped} skipped, left out)";
+        return (true, $"Wrote {target}: {compilation.Presented.Count} slides{left}." + (errors > 0 ? $" The deck still has {errors} error(s)." : ""));
     }
 }

@@ -100,15 +100,16 @@ public sealed class PresenterWindow : Window
         }
         else
         {
-            _next.Show(i + 1 < count ? c.Slides[i + 1] : null, c.Fonts, step: 0);
-            _nextLabel.Text = i + 1 < count ? $"次  {i + 2}. {Label(c, i + 1)}" : "次  (最後のスライド)";
+            var next = _talk.NextShown(i);
+            _next.Show(next >= 0 ? c.Slides[next] : null, c.Fonts, step: 0);
+            _nextLabel.Text = next >= 0 ? $"次  {_talk.Page + 2}. {Label(c, next)}" : "次  (最後のスライド)";
         }
 
         _point.Text = count > 0 ? Label(c, i) : "";
         _notes.Text = count > 0 && c.Deck.Slides[i].Field("note") is { } note ? note.Plain : "（ノートなし）";
         _notes.Foreground = count > 0 && c.Deck.Slides[i].Field("note") is not null ? Ink : Dim;
         _position.Text = _talk.Typed.Length > 0 ? $"→ {_talk.Typed}"
-            : $"{i + 1} / {count}" + (_talk.StepCount > 1 ? $"  段 {_talk.Step + 1} / {_talk.StepCount}" : "");
+            : $"{_talk.Page + 1} / {c.Presented.Count}" + (_talk.StepCount > 1 ? $"  段 {_talk.Step + 1} / {_talk.StepCount}" : "");
 
         var errors = c.Diagnostics.Count(d => d.Severity == Severity.Error);
         var blank = _talk.Blank switch { Blank.Black => "黒画面（B で戻る）  ", Blank.White => "白画面（W で戻る）  ", _ => "" };
@@ -126,9 +127,9 @@ public sealed class PresenterWindow : Window
 
         // The budget spread evenly over the slides: by slide i the talk should have used i/N of it.
         var c = _talk.Compilation;
-        if (c.Deck.Minutes is { } minutes && c.Slides.Count > 1 && _talk.Started)
+        if (c.Deck.Minutes is { } minutes && c.Presented.Count > 1 && _talk.Started)
         {
-            var due = TimeSpan.FromMinutes(minutes * _talk.Index / (double)(c.Slides.Count - 1));
+            var due = TimeSpan.FromMinutes(minutes * _talk.Page / (double)(c.Presented.Count - 1));
             var drift = elapsed - due;
             var late = drift > TimeSpan.Zero;
             var abs = late ? drift : -drift;

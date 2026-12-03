@@ -87,11 +87,22 @@ public static class PptxWriter
 
     private sealed class Shapes(FontSet fonts, SlidePart part)
     {
-        private readonly StringBuilder _xml = new();
+        private StringBuilder _xml = new();
         private readonly Dictionary<string, string> _images = [];
         private int _id = 2;
 
         public override string ToString() => _xml.ToString();
+
+        /// <summary>One element as one shape's XML, with the given shape id; empty for an element that makes no shape of its own (a run inside a text box).</summary>
+        public string Xml(Element e, int id)
+        {
+            var (saved, savedId) = (_xml, _id);
+            (_xml, _id) = (new StringBuilder(), id);
+            Add(e);
+            var xml = _xml.ToString();
+            (_xml, _id) = (saved, savedId);
+            return xml;
+        }
 
         public void Add(Element e)
         {
@@ -248,10 +259,134 @@ public static class PptxWriter
     private static string SlideXml(SlideLayout slide, FontSet fonts, SlidePart part)
     {
         var shapes = new Shapes(fonts, part);
-        foreach (var e in slide.Elements) shapes.Add(e);
-        var tree = EmptyTree.Replace("</p:spTree>", shapes + "</p:spTree>");
-        return $"<p:sld {Ns}><p:cSld><p:bg><p:bgPr>{Solid(slide.Background)}<a:effectLst/></p:bgPr></p:bg>{tree}</p:cSld>"
-            + "<p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>";
+        string drawn, timing = "";
+        if (slide.Steps.Count < 2)
+        {
+            foreach (var e in slide.Elements) shapes.Add(e);
+            drawn = shapes.ToString();
+        }
+        else
+        {
+            // A built slide: every shape any step shows, and on each click the ones that come and go.
+            var (elements, order, clicks) = Plan(slide.Steps, e => shapes.Xml(e, 0));
+            var spid = new int[elements.Count];
+            var xml = new StringBuilder();
+            for (var k = 0; k < order.Count; k++)
+            {
+                spid[order[k]] = k + 2;
+                xml.Append(shapes.Xml(elements[order[k]], k + 2));
+            }
+            drawn = xml.ToString();
+            var plain = elements.Select((e, s) => (e, s)).Where(x => shapes.Xml(x.e, 0).StartsWith("<p:sp>", StringComparison.Ordinal)).Select(x => spid[x.s]).ToHashSet();
+            timing = Timing(clicks.Select(c => c.Select(x => (spid[x.Shape], x.Show)).ToList()).ToList(), plain);
+        }
+        var tree = EmptyTree.Replace("</p:spTree>", drawn + "</p:spTree>");
+        var hidden = slide.Skipped ? " show=\"0\"" : "";  // @skip: a hidden slide, kept but not shown
+        return $"<p:sld {Ns}{hidden}><p:cSld><p:bg><p:bgPr>{Solid(slide.Background)}<a:effectLst/></p:bgPr></p:bg>{tree}</p:cSld>"
+            + $"<p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr>{timing}</p:sld>";
+    }
+
+    /// <summary>
+    /// The shapes of a built slide and what each click does to them. The first step's elements are on the
+    /// slide from the start; each later step is matched against the shapes there (same element, same
+    /// shape XML), and a click shows what it adds and hides what it drops. A shape that comes back is shown
+    /// again rather than drawn twice. A new shape goes just above the shape drawn before it in its step,
+    /// so the stacking is the step's own. <c>@build</c> only adds; <c>@build(focus)</c> swaps the parts
+    /// whose colors change.
+    /// </summary>
+    private static (List<Element> Elements, List<int> Order, List<List<(int Shape, bool Show)>> Clicks) Plan(
+        IReadOnlyList<IReadOnlyList<Element>> steps, Func<Element, string> key)
+    {
+        var elements = new List<Element>();
+        var keys = new List<string>();
+        var visible = new List<bool>();
+        var order = new List<int>();
+        foreach (var e in steps[0])
+        {
+            var xml = key(e);
+            if (xml.Length == 0) continue;
+            elements.Add(e); keys.Add(xml); visible.Add(true); order.Add(elements.Count - 1);
+        }
+
+        var clicks = new List<List<(int, bool)>>();
+        for (var k = 1; k < steps.Count; k++)
+        {
+            var used = new HashSet<int>();
+            var events = new List<(int, bool)>();
+            var at = -1;
+            foreach (var e in steps[k])
+            {
+                var wanted = key(e);
+                if (wanted.Length == 0) continue;
+                int Find(bool shown)
+                {
+                    for (var s = 0; s < keys.Count; s++)
+                        if (visible[s] == shown && keys[s] == wanted && !used.Contains(s)) return s;
+                    return -1;
+                }
+                var s = Find(true);
+                if (s < 0) s = Find(false);
+                if (s < 0)
+                {
+                    elements.Add(e); keys.Add(wanted); visible.Add(false);
+                    s = elements.Count - 1;
+                    order.Insert(at + 1, s);
+                }
+                used.Add(s);
+                at = order.IndexOf(s);
+                if (!visible[s]) events.Add((s, true));
+            }
+            for (var s = 0; s < elements.Count; s++)
+                if (visible[s] && !used.Contains(s)) events.Add((s, false));
+            foreach (var (s, show) in events) visible[s] = show;
+            if (events.Count > 0) clicks.Add(events);
+        }
+        return (elements, order, clicks);
+    }
+
+    /// <summary>
+    /// The clicks as PowerPoint animations: each click one group of "Appear" and "Disappear" effects that
+    /// run together, on the shapes by id. <paramref name="plain"/> are the ids of ordinary shapes
+    /// (<c>p:sp</c>), which PowerPoint also lists in the build list.
+    /// </summary>
+    private static string Timing(List<List<(int Spid, bool Show)>> clicks, HashSet<int> plain)
+    {
+        var id = 3; // 1 is the root, 2 the main sequence
+        var groups = new Dictionary<int, int>();
+        var builds = new StringBuilder();
+        var sequence = new StringBuilder();
+        foreach (var click in clicks)
+        {
+            var (outer, inner) = (id++, id++);
+            var effects = new StringBuilder();
+            for (var n = 0; n < click.Count; n++)
+            {
+                var (spid, show) = click[n];
+                var group = groups.GetValueOrDefault(spid);
+                groups[spid] = group + 1;
+                if (plain.Contains(spid)) builds.Append($"<p:bldP spid=\"{spid}\" grpId=\"{group}\" animBg=\"1\"/>");
+                var (effect, set) = (id++, id++);
+                effects.Append(
+                    $"<p:par><p:cTn id=\"{effect}\" presetID=\"1\" presetClass=\"{(show ? "entr" : "exit")}\" presetSubtype=\"0\" fill=\"hold\" grpId=\"{group}\" nodeType=\"{(n == 0 ? "clickEffect" : "withEffect")}\">"
+                    + "<p:stCondLst><p:cond delay=\"0\"/></p:stCondLst><p:childTnLst>"
+                    + $"<p:set><p:cBhvr><p:cTn id=\"{set}\" dur=\"1\" fill=\"hold\"><p:stCondLst><p:cond delay=\"0\"/></p:stCondLst></p:cTn>"
+                    + $"<p:tgtEl><p:spTgt spid=\"{spid}\"/></p:tgtEl><p:attrNameLst><p:attrName>style.visibility</p:attrName></p:attrNameLst></p:cBhvr>"
+                    + $"<p:to><p:strVal val=\"{(show ? "visible" : "hidden")}\"/></p:to></p:set>"
+                    + "</p:childTnLst></p:cTn></p:par>");
+            }
+            sequence.Append(
+                $"<p:par><p:cTn id=\"{outer}\" fill=\"hold\"><p:stCondLst><p:cond delay=\"indefinite\"/></p:stCondLst><p:childTnLst>"
+                + $"<p:par><p:cTn id=\"{inner}\" fill=\"hold\"><p:stCondLst><p:cond delay=\"0\"/></p:stCondLst><p:childTnLst>{effects}</p:childTnLst></p:cTn></p:par>"
+                + "</p:childTnLst></p:cTn></p:par>");
+        }
+        if (sequence.Length == 0) return "";
+        const string slide = "<p:tgtEl><p:sldTgt/></p:tgtEl>";
+        return "<p:timing><p:tnLst><p:par><p:cTn id=\"1\" dur=\"indefinite\" restart=\"never\" nodeType=\"tmRoot\"><p:childTnLst>"
+            + $"<p:seq concurrent=\"1\" nextAc=\"seek\"><p:cTn id=\"2\" dur=\"indefinite\" nodeType=\"mainSeq\"><p:childTnLst>{sequence}</p:childTnLst></p:cTn>"
+            + $"<p:prevCondLst><p:cond evt=\"onPrev\" delay=\"0\">{slide}</p:cond></p:prevCondLst><p:nextCondLst><p:cond evt=\"onNext\" delay=\"0\">{slide}</p:cond></p:nextCondLst></p:seq>"
+            + "</p:childTnLst></p:cTn></p:par></p:tnLst>"
+            + (builds.Length > 0 ? $"<p:bldLst>{builds}</p:bldLst>" : "")
+            + "</p:timing>";
     }
 
     private static string NotesXml(string note, FontSet fonts)

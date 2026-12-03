@@ -126,6 +126,18 @@ public class CompilationTests
     }
 
     [Fact]
+    public void A_skipped_slide_is_kept_but_not_numbered_and_not_presented()
+    {
+        var c = Compile("slide text/statement\n  point one\n\nslide text/statement @skip\n  point two\n\nslide text/statement\n  point three\n");
+        Assert.DoesNotContain(c.Diagnostics, d => d.Code.StartsWith("KW2", StringComparison.Ordinal));   // @skip is a known mark, in its place
+        Assert.Equal(3, c.Slides.Count);
+        Assert.Equal([0, 2], c.Presented.Select(s => s.Index));
+        Assert.DoesNotContain(c.Slides[1].Elements, e => e is Kakiwari.Layout.TextElement { Text: "2" });   // no page number
+        Assert.Contains(c.Slides[2].Elements, e => e is Kakiwari.Layout.TextElement { Text: "2" });         // the next page is 2, not 3
+        Assert.Equal(2,Kakiwari.Render.HtmlWriter.Write(c).Split("<section class=\"slide\">").Length - 1);
+    }
+
+    [Fact]
     public void Cached_diagnostics_move_with_their_slide()
     {
         var bad = "slide text/code\n  point p\n  ```\n  " + new string('x', 140) + "\n  ```\n";

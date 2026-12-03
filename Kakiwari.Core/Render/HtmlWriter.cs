@@ -14,7 +14,7 @@ public static class HtmlWriter
     {
         var title = WebUtility.HtmlEncode(compilation.Deck.Title.Length > 0 ? compilation.Deck.Title : "Kakiwari");
         var slides = new StringBuilder();
-        foreach (var slide in compilation.Slides)
+        foreach (var slide in compilation.Presented)
         {
             // A built slide holds a picture per step; the viewer shows one at a time, the overview the last.
             slides.Append("<section class=\"slide\">");

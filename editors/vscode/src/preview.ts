@@ -11,6 +11,8 @@ export interface PreviewSlide {
     errors: number;
     warnings: number;
     switchable?: boolean;
+    /** Marked `@skip`: kept in the deck, out of the talk; drawn faint. */
+    skipped?: boolean;
 }
 
 /** One kind a slide could become, drawn, as the layout gallery shows it. */
@@ -139,6 +141,8 @@ ${faces}
   .slide.has-error .frame { outline: 3px solid var(--vscode-errorForeground); }
   .slide svg { width: 100%; height: auto; display: block; }
   .slide.dragging { opacity: .35; }
+  .slide.skipped .frame { opacity: .35; }
+  .slide .skip { font-style: italic; }
   .slide .switch { margin-left: auto; background: none; color: inherit; border: 1px solid var(--vscode-panel-border);
                    border-radius: 3px; padding: 0 6px; cursor: pointer; font: inherit; opacity: .9; }
   .slide .switch:hover { background: var(--vscode-toolbar-hoverBackground); }
@@ -273,9 +277,11 @@ ${faces}
       el.dataset.start = s.startLine;
       el.dataset.end = s.endLine;
       el.classList.toggle('has-error', s.errors > 0);
+      el.classList.toggle('skipped', !!s.skipped);
       const badges = (s.errors ? '<span class="error">✗ ' + s.errors + '</span>' : '')
                    + (s.warnings ? '<span class="warning">⚠ ' + s.warnings + '</span>' : '');
-      el.querySelector('.label').innerHTML = '<span>' + (i + 1) + '</span><span>' + s.kind + '</span>' + badges
+      el.querySelector('.label').innerHTML = '<span>' + (i + 1) + '</span><span>' + s.kind + '</span>'
+        + (s.skipped ? '<span class="skip">@skip（発表しない）</span>' : '') + badges
         + (s.switchable ? '<button class="switch" title="型を切り替える">⇄ 型</button>' : '');
       const sw = el.querySelector('.switch');
       if (sw) sw.addEventListener('click', e => { e.stopPropagation(); vscode.postMessage({ type: 'alternatives', slide: i + 1 }); });

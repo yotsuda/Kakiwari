@@ -71,7 +71,7 @@ public sealed class Presentation
         _audience.Show();
         _presenter.Show();
         Place();
-        Refresh();
+        Go(0);  // the first slide of the talk, which is not the first of the deck if that one is skipped
         _audience.Activate();
     }
 
@@ -105,15 +105,25 @@ public sealed class Presentation
         }
     }
 
+    /// <summary>Where the slide on screen stands in the talk (slides marked <c>@skip</c> are not in it), from 0.</summary>
+    public int Page => Compilation.Slides.Take(Index).Count(s => !s.Skipped);
+
+    /// <summary>The slides of the talk, as indexes into the deck: every slide but those marked <c>@skip</c>.</summary>
+    public IReadOnlyList<int> Shown => Compilation.Slides.Where(s => !s.Skipped).Select(s => s.Index).ToList();
+
+    /// <summary>The next slide of the talk after <paramref name="index"/>, or -1.</summary>
+    public int NextShown(int index) => Shown.FirstOrDefault(i => i > index, -1);
+
+    /// <param name="index">A slide of the deck; a skipped one gives way to the next slide of the talk (or the one before it).</param>
     /// <param name="step">The step to show; past the last means the last (going back onto a built slide shows it whole).</param>
     public void Go(int index, int step = 0)
     {
-        var count = Compilation.Slides.Count;
-        if (count == 0) return;
-        Index = Math.Clamp(index, 0, count - 1);
+        var shown = Shown;
+        if (shown.Count == 0) return;
+        Index = shown.FirstOrDefault(i => i >= index, shown[^1]);
         Step = Math.Clamp(step, 0, StepCount - 1);
         Blank = Blank.None;
-        if (!_clock.IsRunning && Index > 0) _clock.Start();  // the clock starts when the talk leaves the cover
+        if (!_clock.IsRunning && Page > 0) _clock.Start();  // the clock starts when the talk leaves the cover
         Refresh();
     }
 
@@ -121,14 +131,14 @@ public sealed class Presentation
     public void Next()
     {
         if (Step + 1 < StepCount) Go(Index, Step + 1);
-        else if (Index + 1 < Compilation.Slides.Count) Go(Index + 1);
+        else if (NextShown(Index) is var next and >= 0) Go(next);
     }
 
     /// <summary>Back: the step before, else the previous slide whole.</summary>
     public void Previous()
     {
         if (Step > 0) Go(Index, Step - 1);
-        else if (Index > 0) Go(Index - 1, int.MaxValue);
+        else if (Shown.LastOrDefault(i => i < Index, -1) is var previous and >= 0) Go(previous, int.MaxValue);
     }
 
     public void Refresh()
@@ -142,7 +152,9 @@ public sealed class Presentation
         try
         {
             Compilation = Compilation.Create(File.ReadAllText(_path), _path, Compilation);
-            Index = Math.Clamp(Index, 0, Math.Max(0, Compilation.Slides.Count - 1));
+            // Stay on the same slide; if it is gone or now skipped, on the next slide of the talk.
+            var shown = Shown;
+            if (shown.Count > 0) Index = shown.FirstOrDefault(i => i >= Index, shown[^1]);
             Step = Math.Clamp(Step, 0, StepCount - 1);
             Refresh();
         }
@@ -168,7 +180,9 @@ public sealed class Presentation
         switch (key)
         {
             case Key.Enter when _typed.Length > 0:
-                Go(int.Parse(_typed) - 1);
+                // The number is a page of the talk, as printed on the slides.
+                var pages = Shown;
+                if (pages.Count > 0) Go(pages[Math.Clamp(int.Parse(_typed) - 1, 0, pages.Count - 1)]);
                 _typed = "";
                 break;
             case Key.Right or Key.Down or Key.Space or Key.PageDown or Key.Enter or Key.N:
@@ -181,7 +195,7 @@ public sealed class Presentation
                 Go(0);
                 break;
             case Key.End:
-                Go(Compilation.Slides.Count - 1, int.MaxValue);
+                if (Shown is [.., var last]) Go(last, int.MaxValue);
                 break;
             case Key.B or Key.OemPeriod:
                 Blank = Blank == Blank.Black ? Blank.None : Blank.Black;

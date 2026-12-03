@@ -528,9 +528,10 @@ public sealed class Binder
             }
         }
 
-        if (_deck.Minutes is { } m && _deck.Slides.Count > m * 2)
+        var presented = _deck.Slides.Count(s => !s.Skipped);
+        if (_deck.Minutes is { } m && presented > m * 2)
         {
-            _diagnostics.Add(Diagnostic.Warning("KW402", $"{_deck.Slides.Count} slides for {m} minutes: more than two a minute.",
+            _diagnostics.Add(Diagnostic.Warning("KW402", $"{presented} slides for {m} minutes: more than two a minute.",
                 _deck.Brief["time"].Span, "Cut slides, or merge the ones that make the same point."));
         }
 

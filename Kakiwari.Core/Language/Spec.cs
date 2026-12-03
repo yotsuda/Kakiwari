@@ -297,6 +297,8 @@ public static class Spec
             MarkPlace.Slide, TakesArg: true, Example: "slide list/cards @build"),
         new("step", "The step a part appears at (or takes the focus at) under `@build`: parts with the same number come together, `@step(0)` is there from the start. Without it, parts come in the order written.",
             MarkPlace.Item | MarkPlace.Row | MarkPlace.Panel, TakesArg: true, Example: "- 結論 @step(0)"),
+        new("skip", "Leave the slide out of the talk and of HTML and PDF; it stays in the file, faint in the sheet and the preview, and a hidden slide in PowerPoint. Pages are numbered without it.",
+            MarkPlace.Slide, Example: "slide chart/table @skip"),
     ];
 
     public static MarkSpec? Mark(string name) => Marks.FirstOrDefault(m => m.Name == name);

@@ -103,6 +103,8 @@ public sealed class Slide
     public List<IReadOnlyList<Mark>> RowMarks { get; } = [];
     /// <summary>The marks at the end of the <c>slide</c> (or <c>panel</c>) line.</summary>
     public List<Mark> Marks { get; } = [];
+    /// <summary>Marked <c>@skip</c>: kept in the file and the sheet, left out of the talk and of what is handed on.</summary>
+    public bool Skipped => Marks.Any(m => m.Name == "skip");
     public CodeListing? Code { get; set; }
     /// <summary>The arrows of a <c>flow</c>, between the nodes named by their ids.</summary>
     public List<Edge> Edges { get; } = [];

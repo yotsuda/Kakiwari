@@ -81,7 +81,7 @@ switch (args[0])
                 for (var k = 0; k < slide.Steps.Count; k++)
                     File.WriteAllBytes(Path.Combine(dir, $"slide-{n}-step-{k + 1}.png"), SkiaRenderer.Png(slide, compilation.Fonts, 0.5f, k));
             }
-            using (var pdf = File.Create(Path.Combine(dir, "deck.pdf"))) SkiaRenderer.Pdf(compilation.Slides, compilation.Fonts, pdf);
+            using (var pdf = File.Create(Path.Combine(dir, "deck.pdf"))) SkiaRenderer.Pdf(compilation.Presented, compilation.Fonts, pdf);
             File.WriteAllBytes(Path.Combine(dir, "sheet.png"), SkiaRenderer.ContactSheet(compilation.Slides, compilation.Fonts));
             using (var pptx = File.Create(Path.Combine(dir, "deck.pptx"))) PptxWriter.Write(compilation, pptx);
             File.WriteAllText(Path.Combine(dir, "deck.html"), HtmlWriter.Write(compilation));

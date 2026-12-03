@@ -62,6 +62,42 @@ public class PptxTests
     }
 
     [Fact]
+    public void Builds_become_clicks_and_a_skipped_slide_a_hidden_one()
+    {
+        const string text = "deck d\n\nslide list/cards @build\n  point p\n  - A\n  - B\n  - C\n\n"
+            + "slide process/steps @build(focus)\n  point q\n  - X\n  - Y\n\nslide text/plain @skip\n  point r\n";
+        static List<DocumentFormat.OpenXml.Presentation.Slide> Slides(string text)
+        {
+            var stream = new MemoryStream();
+            PptxWriter.Write(Compilation.Create(text), stream);
+            stream.Position = 0;
+            var document = PresentationDocument.Open(stream, false);
+            var errors = new OpenXmlValidator(DocumentFormat.OpenXml.FileFormatVersions.Office2019).Validate(document)
+                .Select(e => $"{e.Part?.Uri} {e.Path?.XPath}: {e.Description}").ToList();
+            Assert.True(errors.Count == 0, string.Join("\n", errors.Take(10)));
+            return document.PresentationPart!.Presentation!.SlideIdList!.Elements<DocumentFormat.OpenXml.Presentation.SlideId>()
+                .Select(id => ((SlidePart)document.PresentationPart!.GetPartById(id.RelationshipId!)).Slide!).ToList();
+        }
+        static int Clicks(string xml) => xml.Split("delay=\"indefinite\"").Length - 1;
+        static List<string> Ids(string xml) => System.Text.RegularExpressions.Regex.Matches(xml, "<p:cNvPr id=\"(\\d+)\"").Select(m => m.Groups[1].Value).ToList();
+        var slides = Slides(text);
+
+        var reveal = slides[0].OuterXml;
+        Assert.Equal(3, Clicks(reveal));                         // A, then B, then C
+        Assert.DoesNotContain("presetClass=\"exit\"", reveal);  // a reveal only adds
+        Assert.Equal(Ids(Slides(text.Replace(" @build\n", "\n"))[0].OuterXml), Ids(reveal));   // the same shapes as the slide shown at once
+        var targets = System.Text.RegularExpressions.Regex.Matches(reveal, "spTgt spid=\"(\\d+)\"").Select(m => m.Groups[1].Value);
+        Assert.All(targets, t => Assert.Contains(t, Ids(reveal)));   // every effect is on a shape that is there
+
+        var focus = slides[1].OuterXml;
+        Assert.Equal(2, Clicks(focus));                          // the accent on X, then on Y
+        Assert.Contains("presetClass=\"exit\"", focus);         // the shapes whose colors change are swapped
+
+        Assert.Null(slides[0].Show);
+        Assert.False(slides[2].Show!.Value);                     // @skip: kept, as a hidden slide
+    }
+
+    [Fact]
     public void Pictures_keep_their_crop()
     {
         using var stream = Export(Path.Combine("images", "images.kwr"), out _);

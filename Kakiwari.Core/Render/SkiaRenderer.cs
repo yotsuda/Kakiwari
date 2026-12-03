@@ -137,17 +137,24 @@ public static class SkiaRenderer
             canvas.Scale(thumb);
             canvas.ClipRect(SKRect.Create(SlideLayout.Width, SlideLayout.Height));
             Paint(canvas, slides[i], fonts);
+            if (slides[i].Skipped)
+            {
+                // Kept in the deck, out of the talk: faint, like a hidden slide in PowerPoint.
+                paint.Color = new SKColor(0x30, 0x33, 0x38, 0xB0);
+                canvas.DrawRect(0, 0, SlideLayout.Width, SlideLayout.Height, paint);
+            }
             canvas.Restore();
 
             var errors = slides[i].Diagnostics.Count(d => d.Severity == Severity.Error);
             var warnings = slides[i].Diagnostics.Count(d => d.Severity == Severity.Warning);
+            var head = slides[i].Skipped ? $"{i + 1}  skip" : $"{i + 1}";
             paint.Color = new SKColor(0xE6, 0xE6, 0xE6);
-            canvas.DrawText($"{i + 1}", x, y + 26, text, paint);
+            canvas.DrawText(head, x, y + 26, text, paint);
             if (errors + warnings > 0)
             {
                 paint.Color = errors > 0 ? new SKColor(0xF2, 0x5C, 0x54) : new SKColor(0xF2, 0xB1, 0x34);
                 canvas.DrawText(errors > 0 ? $"{errors} error{(errors > 1 ? "s" : "")}" : $"{warnings} warning{(warnings > 1 ? "s" : "")}",
-                    x + 48, y + 26, text, paint);
+                    x + 24 + fonts.Measure(FaceKind.Regular, 22, head), y + 26,text, paint);
                 paint.Style = SKPaintStyle.Stroke;
                 paint.StrokeWidth = 4;
                 canvas.DrawRect(x - 2, y + label - 2, tw + 4, th + 4, paint);
