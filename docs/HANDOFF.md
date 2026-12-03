@@ -24,19 +24,18 @@
 - 画像: 切り抜き（fit / focus）、写真の上の文字が読める暗さの自動調整、解像度の検査
 - CLI: `guide`、`story`、`check [--json]`、`build`
 - 言語サーバー: 診断、補完（テーマ・色・書体・値まで）、ホバー、アウトライン、プレビュー送信
-- 本番用のビューア（kakiwari-show、Windows）: 発表者ビュー、進み具合、保存で即反映。VS Code の F5 で起動
-  - 画面: 発表者ツールの「⇄ 画面を入れ替え」か S で、スライドショーと発表者ツールのモニタを交換（モニタ 1 台なら前面を切り替え）。3 台以上は M か「スライドショー: ディスプレイ n」で次のモニタへ。
-    配置はモニタの組み合わせごとに `%LOCALAPPDATA%\Kakiwari\show-screens.txt` に覚える。既定は発表者を主モニタ、スライドを横長の別モニタ。抜き差しすると配置し直す
-  - 最後のスライドから送ると黒い画面（← で戻る）。HTML も同じ。タイマーは最初のクリックで始まる
+- 発表は HTML の再生（DESIGN 5.6、`Render/Player`）。VS Code の F5 で、拡張が 127.0.0.1 で配信して Edge か Chrome のアプリ窓で開く（保存で即反映）。
+  P（か最初のクリック）でスライドを別の画面に全画面、発表者用の窓（今と次の絵、ノート、時計と進み具合）を開く。S で入れ替え（窓は動かず役を交換）、
+  3 台以上は M。最後のスライドの次は黒い画面。WPF のビューア（Kakiwari.Show）は 2026-12-03 にやめた
 - VS Code 拡張: 色分け、プレビュー（スライドをドラッグで並べ替え、Ctrl+Z で戻せる）。開発時はサーバーを一時フォルダへ複製して起動する（ビルドがロックされない）
 - MCP サーバー（kakiwari-mcp）: readGuide / readDeck / proposeDeck / renderSlides / export（pptx・html・pdf）
 - 書体の同梱（fonts/、OFL）、コードの色分け、1 ファイルの HTML 書き出し
 - slide 行の CodeLens: 発表でのページ（`p. 3 / 12`、スライドに印刷される番号）。`@skip` は「skipped · not presented」
-- 画面の言葉は英語が元で、表示言語が日本語なら日本語（VS Code 拡張・CodeLens・ビューア。DESIGN 7）
-- 動きのテーマ: `deck` の `motion calm | lively | none`。部分の出方は型が決める（棒は軸から伸び、扇は開き、カードは浮き上がる）。ビューア・HTML・PPTX で動く（DESIGN 5.3）
+- 画面の言葉は英語が元で、表示言語が日本語なら日本語（VS Code 拡張・CodeLens・HTML の再生。DESIGN 7）
+- 動きのテーマ: `deck` の `motion calm | lively | none`。部分の出方は型が決める（棒は軸から伸び、扇は開き、カードは浮き上がる）。HTML の再生と PPTX で動く（DESIGN 5.3）
 - テスト 272 件
 - 印（`@key`, `@muted`, `@todo(…)`, `@build`, `@build(focus)`, `@step(n)`, `@skip`）: 行の終わりに意味を書く（DESIGN 5.3i）。
-  動きはビューアと HTML で → で進み、PPTX ではクリックで表示するアニメーションになる。`@skip` は発表しない予備のスライド（PPTX では非表示スライド）。
+  動きは HTML の再生で → で進み、PPTX ではクリックで表示するアニメーションになる。`@skip` は発表しない予備のスライド（PPTX では非表示スライド）。
   プレビューには、段の番号（部分を点線で囲んで何回目のクリックで出るか）と `@todo` のメモを重ねる（見出しの「段・メモ」で消せる。スライドには描かれない）
 - サンプル: `samples/kakiwari.kwr`、`samples/acme/`（テンプレート）、`samples/images/`、`samples/diagrams.kwr`、`samples/charts.kwr`
 

@@ -1,9 +1,9 @@
 import * as fs from 'fs';
 import * as os from 'os';
-import { spawn } from 'child_process';
 import * as path from 'path';
 import * as vscode from 'vscode';
 import { LanguageClient, LanguageClientOptions, ServerOptions } from 'vscode-languageclient/node';
+import { Presenter } from './present';
 import { Alternative, Preview, PreviewMessage } from './preview';
 
 let client: LanguageClient | undefined;
@@ -36,7 +36,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
         vscode.commands.registerCommand('kakiwari.exportPptx', () => exportAs('pptx')),
         vscode.commands.registerCommand('kakiwari.exportHtml', () => exportAs('html')),
         vscode.commands.registerCommand('kakiwari.exportPdf', () => exportAs('pdf')),
-        vscode.commands.registerCommand('kakiwari.present', present),
+        vscode.commands.registerCommand('kakiwari.present', () => present(context)),
         vscode.commands.registerCommand('kakiwari.nextKind', () => stepKind(1, 'kind')),
         vscode.commands.registerCommand('kakiwari.previousKind', () => stepKind(-1, 'kind')),
         vscode.commands.registerCommand('kakiwari.nextCategory', () => stepKind(1, 'category')),
@@ -243,42 +243,25 @@ function serverPath(context: vscode.ExtensionContext): string | undefined {
     fs.cpSync(source, shadow, { recursive: true });
     fontsDir = path.join(shadow, 'fonts');
 
-    // The presentation viewer: shipped beside the server (so it was copied with it), or in development
-    // the repository's own build.
-    const viewer = process.platform === 'win32' ? 'kakiwari-show.exe' : 'kakiwari-show';
-    showPath = [
-        path.join(shadow, 'show', viewer),
-        path.join(context.extensionPath, '..', '..', 'Kakiwari.Show', 'bin', 'Debug', 'net10.0-windows', viewer),
-    ].find(p => fs.existsSync(p));
     return path.join(shadow, exe);
 }
 
-let showPath: string | undefined;
 /** The faces shipped beside the server; the preview loads them. */
 let fontsDir: string | undefined;
 
-/** Presents the deck in the viewer, from the slide the cursor is on. */
-async function present(): Promise<void> {
+/** Presents the deck: its HTML player, served from this machine and opened in the browser, from the slide the cursor is on. */
+async function present(context: vscode.ExtensionContext): Promise<void> {
     const editor = vscode.window.activeTextEditor;
-    if (!editor || editor.document.languageId !== 'kakiwari') return;
-    if (!showPath) {
-        void vscode.window.showErrorMessage(vscode.l10n.t('Kakiwari: the presentation viewer (kakiwari-show) is not installed. It runs on Windows.'));
-        return;
-    }
-    if (editor.document.isUntitled) {
-        void vscode.window.showWarningMessage(vscode.l10n.t('Kakiwari: save the deck first.'));
-        return;
-    }
-    if (editor.document.isDirty) await editor.document.save();
-
+    if (!editor || editor.document.languageId !== 'kakiwari' || !client) return;
     const uri = editor.document.uri.toString();
     const line = editor.selection.active.line;
     const slides = latest.get(uri)?.slides ?? [];
-    const at = slides.findIndex(s => line >= s.startLine && line <= s.endLine);
-    const start = at >= 0 ? at + 1 : 1;
-    // The viewer shipped without faces of its own: it uses the server's (KAKIWARI_FONTS).
-    const env = fontsDir && fs.existsSync(fontsDir) ? { ...process.env, KAKIWARI_FONTS: fontsDir } : process.env;
-    const child = spawn(showPath, [editor.document.uri.fsPath, String(start)], { detached: true, stdio: 'ignore', env });
-    child.on('error', e => void vscode.window.showErrorMessage(vscode.l10n.t('Kakiwari: could not start the viewer: {0}', e.message)));
-    child.unref();
+    const at = Math.max(0, slides.findIndex(s => line >= s.startLine && line <= s.endLine));
+    if (!presenter) {
+        presenter = new Presenter(target => client!.sendRequest('kakiwari/html', { uri: target }));
+        context.subscriptions.push(presenter);
+    }
+    await presenter.present(uri, at);
 }
+
+let presenter: Presenter | undefined;

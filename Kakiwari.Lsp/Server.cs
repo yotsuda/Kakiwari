@@ -221,6 +221,23 @@ public sealed class Server(JsonRpc rpc)
     }
 
     /// <summary>Writes the deck as <c>format</c> (pptx, html, pdf) beside it, or at <c>path</c>; answers where, or why not.</summary>
+    /// <summary>The deck as the one HTML file the player is (what "Present" serves to the browser), after the edit being compiled.</summary>
+    [JsonRpcMethod("kakiwari/html")]
+    public async Task<object> Html(JsonElement p)
+    {
+        await _gate.WaitAsync();
+        try
+        {
+            if (!_documents.TryGetValue(p.GetProperty("uri").GetString()!, out var doc) || doc.Compilation is not { } c)
+                return new { error = "The deck is not open." };
+            return new { html = HtmlWriter.Write(c), pages = c.Presented.Select(s => s.Index).ToArray() };
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
     [JsonRpcMethod("kakiwari/export")]
     public object Export(JsonElement p)
     {

@@ -1,0 +1,58 @@
+/* The player of an exported deck: the slides for the room, and the presenter's view. One file, two roles. */
+html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-family: system-ui, sans-serif; }
+
+/* ---- the room's view ---- */
+#deck { position: fixed; inset: 0; display: grid; place-items: center; }
+.slide { display: none; position: relative; width: min(100vw, calc(100vh * 16 / 9)); aspect-ratio: 16 / 9; }
+.slide svg { position: absolute; inset: 0; width: 100%; height: 100%; display: none; }
+.slide svg.on, .slide svg.under { display: block; }
+.slide.on { display: block; }
+body.overview .slide svg { display: none; }
+body.overview .slide svg:last-child { display: block; }
+body.overview { overflow: auto; }
+body.overview #deck { position: static; display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; padding: 16px; }
+body.overview .slide { display: block; width: 100%; cursor: pointer; outline: 1px solid #333; }
+body.overview .slide.on { outline: 3px solid #4c9aff; }
+#count { position: fixed; right: 16px; bottom: 12px; color: #fff; opacity: 0; font-size: 14px;
+         background: rgba(0,0,0,.5); padding: 4px 10px; border-radius: 12px; transition: opacity .3s; pointer-events: none; }
+#count.show { opacity: .85; }
+/* A black or white screen (B, W), and the black after the last slide. */
+#cover { position: fixed; inset: 0; display: none; z-index: 2; }
+#cover.black { display: block; background: #000; }
+#cover.white { display: block; background: #fff; }
+body.overview #cover { display: none; }
+/* A short message at the bottom: how to start presenting, what to press. */
+#hint { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 3; color: #fff; font-size: 15px;
+        background: rgba(20,22,26,.86); padding: 8px 16px; border-radius: 18px; pointer-events: none; opacity: 0; transition: opacity .4s; }
+#hint.show { opacity: 1; }
+
+/* ---- the presenter's view ---- */
+#presenter { display: none; position: fixed; inset: 0; z-index: 4; background: #17191d; color: #ece9e2;
+             padding: 24px; box-sizing: border-box; grid-template-columns: 62fr 38fr; grid-template-rows: 1fr auto; gap: 20px 24px; }
+body.speaker #presenter { display: grid; }
+body.speaker #deck, body.speaker #count, body.speaker #cover { display: none; }
+#presenter .now { display: flex; flex-direction: column; min-height: 0; }
+#presenter .frame { position: relative; aspect-ratio: 16 / 9; max-width: 100%; max-height: 100%; background: #000; outline: 1px solid #3a414b; }
+#presenter .frame svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+#presenter .frame .dark { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; font-size: 22px; color: #9a9fa7; }
+#presenter .frame.black .dark { display: flex; background: #000; }
+#presenter .frame.white .dark { display: flex; background: #fff; color: #555; }
+#presenter .point { font-size: 28px; font-weight: bold; margin-top: 14px; }
+#presenter .side { display: flex; flex-direction: column; min-height: 0; }
+#presenter .next-label { font-size: 19px; color: #9a9fa7; margin-bottom: 8px; }
+#presenter .next { width: 100%; }
+#presenter .notes { flex: 1; overflow: auto; margin-top: 20px; font-size: 28px; line-height: 1.55; white-space: pre-wrap; }
+#presenter .notes.none { color: #9a9fa7; }
+#presenter .bar { grid-column: 1 / -1; display: flex; align-items: center; gap: 28px; }
+#presenter .position { font-size: 26px; font-weight: bold; }
+#presenter .elapsed { font-size: 40px; font-weight: bold; font-variant-numeric: tabular-nums; }
+#presenter .pace { font-size: 21px; color: #9a9fa7; }
+#presenter .pace.ahead { color: #7fc88a; }
+#presenter .pace.behind { color: #f28b6c; }
+#presenter .clock { font-size: 21px; color: #9a9fa7; font-variant-numeric: tabular-nums; }
+#presenter .status { margin-left: auto; font-size: 14px; color: #9a9fa7; text-align: right; }
+#presenter .status.warn { color: #f2b134; }
+#presenter button { font: inherit; font-size: 15px; color: #ece9e2; background: #2a2f37; border: 1px solid #3a414b;
+                    border-radius: 4px; padding: 6px 12px; cursor: pointer; }
+#presenter button:hover { background: #343a44; }
+#presenter button[hidden] { display: none; }

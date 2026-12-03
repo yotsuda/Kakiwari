@@ -119,7 +119,7 @@ public sealed class FontSet
 
     /// <summary>
     /// The folder of the faces shipped with Kakiwari: <c>KAKIWARI_FONTS</c> if set, else <c>fonts</c> beside
-    /// the program. The preview and the presentation viewer load the same files.
+    /// the program. The VS Code preview loads the same files.
     /// </summary>
     public static string BundledDirectory =>
         Environment.GetEnvironmentVariable("KAKIWARI_FONTS") is { Length: > 0 } dir ? dir : Path.Combine(AppContext.BaseDirectory, "fonts");

@@ -97,6 +97,25 @@ public class LspTests
         }
     }
 
+    [Fact]
+    public async Task Present_gets_the_deck_as_the_player_page_and_the_slides_of_the_talk()
+    {
+        var (rpc, client) = Start();
+        await rpc.InvokeWithParameterObjectAsync<JsonElement>("initialize", new { capabilities = new { } });
+        const string uri = "file:///c:/decks/present.kwr";
+        await rpc.NotifyWithParameterObjectAsync("textDocument/didOpen", new
+        {
+            textDocument = new { uri, languageId = "kakiwari", version = 1, text = "slide text/statement\n  point a\n  note say this\n\nslide text/statement @skip\n  point b\n\nslide text/statement\n  point c\n" },
+        });
+        Take(client.Diagnostics);
+        var answer = await rpc.InvokeWithParameterObjectAsync<JsonElement>("kakiwari/html", new { uri });
+        var html = answer.GetProperty("html").GetString()!;
+        Assert.Contains("id=\"presenter\"", html);                 // the presenter's view is in the page
+        Assert.Contains("\"note\":\"say this\"", html);            // with the notes
+        Assert.Contains("getScreenDetails", html);                 // and the player that places the windows
+        Assert.Equal([0, 2], answer.GetProperty("pages").EnumerateArray().Select(p => p.GetInt32()));   // the skipped slide is not a page
+    }
+
     [Theory]
     [InlineData("en-US", "skipped · not presented")]
     [InlineData("ja", "skip · 発表しない")]

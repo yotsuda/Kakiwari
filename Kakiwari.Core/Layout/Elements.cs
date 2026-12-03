@@ -102,7 +102,7 @@ public sealed class SlideLayout
 
     /// <summary>
     /// The parts of a built slide: the click each comes at (or takes the focus at), the box it covers, how
-    /// it comes in. The preview numbers them; the viewer, the HTML and PowerPoint move them.
+    /// it comes in. The preview numbers them; the HTML player and PowerPoint move them.
     /// </summary>
     public List<BuildPart> Parts { get; } = [];
 

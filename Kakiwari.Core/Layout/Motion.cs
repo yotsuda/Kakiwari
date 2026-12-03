@@ -67,9 +67,9 @@ public readonly record struct Pose(float Alpha, float Dy, (float X, float Y, flo
 }
 
 /// <summary>
-/// The movement from one step of a built slide to the next, the same for every renderer: the viewer paints
-/// <see cref="Frame"/> as time passes, the HTML replays <see cref="Entering"/> in the browser, and PowerPoint
-/// gets the nearest effects it has.
+/// The movement from one step of a built slide to the next, the same for every renderer: the HTML player
+/// replays <see cref="Entering"/> in the browser, PowerPoint gets the nearest effects it has, and
+/// <see cref="Frame"/> gives the picture at any moment (for tests, or to draw a movement part-way).
 /// </summary>
 public static class Transition
 {
@@ -164,7 +164,7 @@ public static class Transition
 
     /// <summary>
     /// A CSS cubic Bézier timing curve through (0, 0), (x1, y1), (x2, y2), (1, 1): the y where x is
-    /// <paramref name="p"/>. The HTML's script computes the same curve, so the browser moves as the viewer does.
+    /// <paramref name="p"/>. The HTML player computes the same curve.
     /// </summary>
     public static double Bezier(double x1, double y1, double x2, double y2, double p)
     {

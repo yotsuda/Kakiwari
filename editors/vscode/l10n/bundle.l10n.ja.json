@@ -21,9 +21,6 @@
   "Open": "開く",
   "Kakiwari: wrote {0}, {1} slides ({2} error(s) still in the deck).": "Kakiwari: {0} を書き出しました（{1} 枚。デッキにはまだエラーが {2} 件あります）。",
   "Kakiwari: wrote {0}, {1} slides.": "Kakiwari: {0} を書き出しました（{1} 枚）。",
-  "Kakiwari: the presentation viewer (kakiwari-show) is not installed. It runs on Windows.": "Kakiwari: 発表用のビューア（kakiwari-show）が入っていません。Windows で動きます。",
-  "Kakiwari: save the deck first.": "Kakiwari: 先にデッキを保存してください。",
-  "Kakiwari: could not start the viewer: {0}": "Kakiwari: ビューアを起動できませんでした: {0}",
   "Export…": "書き出す…",
   "Export the deck: PowerPoint, HTML or PDF, written beside it": "デッキを書き出す（PowerPoint・HTML・PDF。デッキの横に書く）",
   "PowerPoint (.pptx)": "PowerPoint（.pptx）",
@@ -32,5 +29,6 @@
   "One file that opens in any browser and presents itself.": "どのブラウザでも開けて、そのまま発表できる 1 ファイル。",
   "PDF (.pdf)": "PDF（.pdf）",
   "One page per slide, for handing out or printing.": "1 枚 1 ページ。配布や印刷に。",
-  "Export the deck as": "書き出す形式"
+  "Export the deck as": "書き出す形式",
+  "Kakiwari: the deck could not be made into a page.": "Kakiwari: デッキをページにできませんでした。"
 }

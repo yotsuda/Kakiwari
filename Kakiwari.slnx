@@ -3,6 +3,5 @@
   <Project Path="Kakiwari.Core/Kakiwari.Core.csproj" />
   <Project Path="Kakiwari.Lsp/Kakiwari.Lsp.csproj" />
   <Project Path="Kakiwari.Mcp/Kakiwari.Mcp.csproj" />
-  <Project Path="Kakiwari.Show/Kakiwari.Show.csproj" />
   <Project Path="Kakiwari.Tests/Kakiwari.Tests.csproj" />
 </Solution>

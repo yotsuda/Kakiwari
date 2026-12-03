@@ -394,7 +394,7 @@ public static class PptxWriter
         var groups = new Dictionary<int, int>();
         var builds = new StringBuilder();
         var sequence = new StringBuilder();
-        // Smooth start and end (PowerPoint's own easing), close to the viewer's curve.
+        // Smooth start and end (PowerPoint's own easing), close to the HTML player's curve.
         const string Smooth = " accel=\"40000\" decel=\"60000\"";
         string Target(int spid) => $"<p:tgtEl><p:spTgt spid=\"{spid}\"/></p:tgtEl>";
         string Visibility(int spid, bool show, int delay) =>

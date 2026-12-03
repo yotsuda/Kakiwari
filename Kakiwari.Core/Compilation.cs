@@ -35,7 +35,7 @@ public sealed class Compilation
     /// <summary>One layout per slide, in deck order, page numbers drawn.</summary>
     public IReadOnlyList<SlideLayout> Slides { get; }
 
-    /// <summary>The slides of the talk: all but those marked <c>@skip</c>. What HTML, PDF and the viewer show.</summary>
+    /// <summary>The slides of the talk: all but those marked <c>@skip</c>. What HTML (the talk) and PDF show.</summary>
     public IReadOnlyList<SlideLayout> Presented => field ??= Slides.Where(s => !s.Skipped).ToList();
 
     /// <summary>Everything found, in source order: syntax, meaning, measurement.</summary>

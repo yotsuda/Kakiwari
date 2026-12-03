@@ -45,6 +45,6 @@ slide layout/split @build
 slide chart/table @skip
   point 予備：質問が出たときだけ見せる
   | 書き出し先 | 段の見せ方 |
-  | ビューア・HTML | → で 1 段ずつ |
+  | 発表（HTML） | → で 1 段ずつ |
   | PowerPoint | クリックで表示するアニメーション |
   | PDF | 最後の段だけ |
