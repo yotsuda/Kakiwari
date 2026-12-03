@@ -23,6 +23,8 @@ try {
     if ($IsWindows) {
         dotnet publish ..\..\Kakiwari.Show\Kakiwari.Show.csproj -c Release -r $rid --no-self-contained -o server\show --nologo -v q
         if ($LASTEXITCODE -ne 0) { throw 'dotnet publish (Kakiwari.Show) failed' }
+        # One copy of the faces: the viewer is started with KAKIWARI_FONTS pointing at server\fonts.
+        Remove-Item server\show\fonts -Recurse -Force
     }
 
     npm run build

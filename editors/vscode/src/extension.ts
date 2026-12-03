@@ -180,7 +180,9 @@ async function present(): Promise<void> {
     const slides = latest.get(uri)?.slides ?? [];
     const at = slides.findIndex(s => line >= s.startLine && line <= s.endLine);
     const start = at >= 0 ? at + 1 : 1;
-    const child = spawn(showPath, [editor.document.uri.fsPath, String(start)], { detached: true, stdio: 'ignore' });
+    // The viewer shipped without faces of its own: it uses the server's (KAKIWARI_FONTS).
+    const env = fontsDir && fs.existsSync(fontsDir) ? { ...process.env, KAKIWARI_FONTS: fontsDir } : process.env;
+    const child = spawn(showPath, [editor.document.uri.fsPath, String(start)], { detached: true, stdio: 'ignore', env });
     child.on('error', e => void vscode.window.showErrorMessage(`Kakiwari: could not start the viewer: ${e.message}`));
     child.unref();
 }
