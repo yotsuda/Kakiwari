@@ -86,6 +86,19 @@ public class HtmlTests
     }
 
     [Fact]
+    public void A_sequence_draws_messages_between_lifelines_in_order()
+    {
+        var c = Compilation.Create("slide process/sequence @build\n  point p\n  - Browser #b\n  - Server #s\n  edge b -> s Hello?\n  edge s -> b Hello.\n  edge b -> b Think\n");
+        Assert.DoesNotContain(c.Diagnostics, d => d.Severity is Severity.Error);
+        var arrows = c.Slides[0].Elements.OfType<Kakiwari.Layout.LineElement>().Where(l => l.Arrow).ToList();
+        Assert.Equal(3, arrows.Count);
+        Assert.True(arrows[0].X2 > arrows[0].X1 && arrows[1].X2 < arrows[1].X1);   // there, then back
+        Assert.True(arrows[1].Y1 > arrows[0].Y1);                                    // top to bottom
+        Assert.Contains("2 Hello? · 3 Hello. · 4 Think", Report.Story(c));
+        Assert.Contains(Compilation.Create("slide process/sequence\n  point p\n  - A\n  - B\n  edge A -> C hi\n").Diagnostics, d => d.Code == "KW201");
+    }
+
+    [Fact]
     public void A_stacked_chart_writes_each_total_over_its_column()
     {
         var c = Compilation.Create("slide chart/stacked @build\n  point p\n  - A\n    - FY25 12\n    - FY26 13\n  - B @key\n    - FY25 6\n    - FY26 8\n");

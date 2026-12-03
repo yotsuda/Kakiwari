@@ -83,7 +83,7 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
         "bar" or "line" or "table" or "steps" or "chevron" or "timeline" or "gantt" or "flow" => Entrance.WipeRight,
         "funnel" => Entrance.WipeDown,
         "pie" => Entrance.Sweep,
-        "venn" or "radial" or "matrix" or "cycle" or "tree" => Entrance.Fade,
+        "venn" or "radial" or "matrix" or "cycle" or "tree" or "sequence" => Entrance.Fade,
         _ => Entrance.Rise,
     };
 
@@ -146,6 +146,9 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
     {
         static int? StepOf(IEnumerable<Mark> marks) =>
             marks.FirstOrDefault(m => m.Name == "step") is { Arg: { } a } && int.TryParse(a.Trim(), out var n) && n >= 0 ? n : null;
+        // A sequence steps through its messages, in the order written.
+        if (slide.Kind.Name == "sequence")
+            return slide.Edges.Select((e, i) => (e.Span, i + 1, false, e.Label?.Plain ?? $"{e.From} → {e.To}")).ToList();
         if (slide.Kind.Name == "split")
             return slide.Panels.Select((p, i) => (p.Node.Span, StepOf(p.Marks) ?? i + 1, false, p.Field("point")?.Plain ?? p.Kind.Id)).ToList();
         if (slide.Kind.Name == "table" && slide.Rows.Count > 0)
@@ -255,6 +258,7 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
             case "venn": Venn(); break;
             case "radial": Radial(); break;
             case "flow": Flow(); break;
+            case "sequence": Sequence(); break;
             case "column" or "bar" or "line": Chart(kind); break;
             case "pie": Pie(); break;
             case "stacked": Stacked(); break;
@@ -1266,7 +1270,7 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
 
     /// <summary>The kinds whose diagram stands in the middle of the body when it does not fill it (text keeps to the top).</summary>
     private static readonly HashSet<string> Centered =
-        ["cards", "stats", "steps", "compare", "table", "chevron", "flow", "timeline", "cycle", "venn", "radial", "matrix", "tree", "pyramid", "funnel", "gantt"];
+        ["cards", "stats", "steps", "compare", "table", "chevron", "flow", "sequence", "timeline", "cycle", "venn", "radial", "matrix", "tree", "pyramid", "funnel", "gantt"];
 
     /// <summary>
     /// A diagram much shorter than the body stands a little above the middle of the space under the
