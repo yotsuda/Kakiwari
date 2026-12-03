@@ -63,6 +63,19 @@ public class PptxTests
     }
 
     [Fact]
+    public void Sections_become_powerpoint_sections()
+    {
+        var stream = new MemoryStream();
+        PptxWriter.Write(Compilation.Create("deck Talk\n\nslide deck/cover\n  point Talk\n\nsection Why\n\nslide text/statement\n  point a\n\nsection How\n\nslide text/statement\n  point b\n\nslide text/statement\n  point c\n"), stream);
+        stream.Position = 0;
+        using var document = PresentationDocument.Open(stream, false);
+        var errors = new OpenXmlValidator(DocumentFormat.OpenXml.FileFormatVersions.Office2019).Validate(document).Select(e => e.Description).ToList();
+        Assert.True(errors.Count == 0, string.Join("\n", errors.Take(5)));
+        var xml = document.PresentationPart!.Presentation!.OuterXml;
+        Assert.Matches("<p14:section name=\"Talk\".*sldId id=\"256\".*<p14:section name=\"Why\".*sldId id=\"257\".*<p14:section name=\"How\".*sldId id=\"258\".*sldId id=\"259\"", xml);
+    }
+
+    [Fact]
     public void Builds_become_clicks_and_a_skipped_slide_a_hidden_one()
     {
         const string text = "deck d\n\nslide list/cards @build\n  point p\n  - A\n  - B\n  - C\n\n"

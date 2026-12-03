@@ -72,7 +72,30 @@ public static class PptxWriter
             + $"<p:notesMasterIdLst><p:notesMasterId r:id=\"{presentation.GetIdOfPart(notesMaster)}\"/></p:notesMasterIdLst>"
             + $"<p:sldIdLst>{slideIds}</p:sldIdLst>"
             + $"<p:sldSz cx=\"{SlideCx}\" cy=\"{SlideCy}\"/><p:notesSz cx=\"6858000\" cy=\"9144000\"/>"
+            + SectionsXml(compilation)
             + "</p:presentation>");
+    }
+
+    /// <summary>
+    /// The deck's sections as PowerPoint's (the slide sorter groups the slides under their titles). Slides
+    /// before the first section go under the deck's title, since PowerPoint puts every slide in a section
+    /// once there is one.
+    /// </summary>
+    private static string SectionsXml(Compilation compilation)
+    {
+        var deck = compilation.Deck;
+        if (deck.Sections.Count == 0) return "";
+        var sb = new StringBuilder("<p:extLst><p:ext uri=\"{521415D9-36F7-43E2-AB2F-B90AF26B5E84}\">"
+            + "<p14:sectionLst xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\">");
+        var groups = deck.Slides.Select((s, i) => (s.Section, Id: 256 + i)).GroupBy(t => t.Section).ToList();
+        for (var g = 0; g < groups.Count; g++)
+        {
+            var name = groups[g].Key?.Title ?? (deck.Title.Length > 0 ? deck.Title : "Kakiwari");
+            sb.Append(CultureInfo.InvariantCulture, $"<p14:section name=\"{System.Security.SecurityElement.Escape(name)}\" id=\"{{{g + 1:X8}-0000-4000-8000-000000000000}}\"><p14:sldIdLst>");
+            foreach (var (_, id) in groups[g]) sb.Append(CultureInfo.InvariantCulture, $"<p14:sldId id=\"{id}\"/>");
+            sb.Append("</p14:sldIdLst></p14:section>");
+        }
+        return sb.Append("</p14:sectionLst></p:ext></p:extLst>").ToString();
     }
 
     private const string EmptyTree =
