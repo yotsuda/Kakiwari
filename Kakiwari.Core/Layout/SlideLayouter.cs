@@ -117,7 +117,7 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
                 if (degrees < 0.5f) degrees = 360;   // the only slice: the whole circle
             }
             parts.Add(new BuildPart(clicks.IndexOf(unit.Step), x, y, drawn.Max(b => b.X + b.W) - x, drawn.Max(b => b.Y + b.H) - y,
-                entrance, unit.Key, indexes) { Cx = center.X, Cy = center.Y, From = from, Degrees = degrees });
+                entrance, unit.Key, indexes) { Label = unit.Label, Cx = center.X, Cy = center.Y, From = from, Degrees = degrees });
         }
         return parts;
     }
@@ -142,18 +142,18 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
     /// The parts a build steps through, each with its step: a split's panels, a table's written rows, or
     /// the items drawn. A part's step is its <c>@step(n)</c>, or its place in the order written.
     /// </summary>
-    private List<(TextSpan Span, int Step, bool Key)> Units(Slide slide)
+    private List<(TextSpan Span, int Step, bool Key, string Label)> Units(Slide slide)
     {
         static int? StepOf(IEnumerable<Mark> marks) =>
             marks.FirstOrDefault(m => m.Name == "step") is { Arg: { } a } && int.TryParse(a.Trim(), out var n) && n >= 0 ? n : null;
         if (slide.Kind.Name == "split")
-            return slide.Panels.Select((p, i) => (p.Node.Span, StepOf(p.Marks) ?? i + 1, false)).ToList();
+            return slide.Panels.Select((p, i) => (p.Node.Span, StepOf(p.Marks) ?? i + 1, false, p.Field("point")?.Plain ?? p.Kind.Id)).ToList();
         if (slide.Kind.Name == "table" && slide.Rows.Count > 0)
             return slide.Rows.Select((r, i) => (Row: r, Marks: slide.RowMarks[i], i)).Skip(1).Where(r => r.Row.Count > 0)
                 .Select(r => (TextSpan.FromBounds(r.Row[0].Span.Start, r.Row[^1].Span.End), StepOf(r.Marks) ?? r.i,
-                    MarkList.EmphasisOf(r.Marks) == Emphasis.Key)).ToList();
+                    MarkList.EmphasisOf(r.Marks) == Emphasis.Key, r.Row[0].Plain)).ToList();
         var items = slide.Kind.MaxItems > 0 ? slide.Items.Take(slide.Kind.MaxItems) : slide.Items;
-        return items.Select((it, i) => (it.Span, StepOf(it.Marks) ?? i + 1, it.Emphasis == Emphasis.Key)).ToList();
+        return items.Select((it, i) => (it.Span, StepOf(it.Marks) ?? i + 1, it.Emphasis == Emphasis.Key, it.Head.Plain)).ToList();
     }
 
     /// <summary>

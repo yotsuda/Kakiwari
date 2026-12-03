@@ -165,10 +165,12 @@ public static class DeckTools
     }
 
     [McpServerTool(Name = "kakiwari_renderSlides", ReadOnly = true, Idempotent = true)]
-    [Description("Pictures of chosen slides at half size (960×540), to look closely at a few. kakiwari_proposeDeck already returns all slides small.")]
+    [Description("Pictures of chosen slides at half size (960×540), to look closely at a few. kakiwari_proposeDeck already returns all slides small. "
+        + "With `steps`, a slide marked `@build` comes as one picture per click instead, smaller, to see how it unfolds (the story lists what each click shows).")]
     public static IEnumerable<ContentBlock> RenderSlides(
         [Description("The deck's absolute path (.kwr).")] string path,
-        [Description("Slide numbers, counted from 1. At most 6.")] int[] slides)
+        [Description("Slide numbers, counted from 1. At most 6.")] int[] slides,
+        [Description("For a slide marked `@build`: a picture of each click, as the audience sees it (default false).")] bool steps = false)
     {
         if (!File.Exists(path)) return [Text($"No deck at {path}.")];
         var compilation = Compilation.Create(File.ReadAllText(path), path);
@@ -176,8 +178,16 @@ public static class DeckTools
         foreach (var n in slides.Distinct().Take(6))
         {
             if (n < 1 || n > compilation.Slides.Count) { result.Add(Text($"There is no slide {n}; the deck has {compilation.Slides.Count}.")); continue; }
-            result.Add(Text($"Slide {n} ({compilation.Deck.Slides[n - 1].Kind.Id})"));
-            result.Add(Image(SkiaRenderer.Png(compilation.Slides[n - 1], compilation.Fonts, 0.5f)));
+            var layout = compilation.Slides[n - 1];
+            result.Add(Text($"Slide {n} ({compilation.Deck.Slides[n - 1].Kind.Id})" + (Report.Steps(layout) is { } list ? $"\n{list}" : "")));
+            if (steps && layout.Steps.Count > 1)
+                for (var k = 0; k < layout.Steps.Count; k++)
+                {
+                    result.Add(Text($"Slide {n}, click {k + 1} of {layout.Steps.Count}"));
+                    result.Add(Image(SkiaRenderer.Png(layout, compilation.Fonts, 0.3f, k)));
+                }
+            else
+                result.Add(Image(SkiaRenderer.Png(layout, compilation.Fonts, 0.5f)));
         }
         return result;
     }

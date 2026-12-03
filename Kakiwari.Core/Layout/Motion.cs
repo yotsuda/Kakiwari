@@ -27,6 +27,8 @@ public enum Entrance
 /// </summary>
 public sealed record BuildPart(int Step, float X, float Y, float W, float H, Entrance Entrance, bool Key, IReadOnlyList<int> Elements)
 {
+    /// <summary>What the part is, as written: an item's label, a table row's first cell, a panel's heading.</summary>
+    public string Label { get; init; } = "";
     public float Cx { get; init; }
     public float Cy { get; init; }
     public float From { get; init; }

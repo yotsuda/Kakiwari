@@ -83,8 +83,33 @@ public static class Report
             var errors = c.Slides[slide.Index].Diagnostics.Count(d => d.Severity == Severity.Error);
             var mark = (slide.Skipped ? "  (skip: not presented)" : "") + (errors > 0 ? $"  ✗{errors}" : "");
             sb.AppendLine($"  {slide.Index + 1,2} {slide.Kind.Id,-18} {text.Replace("\n", " / ")}{mark}");
+            if (Steps(c.Slides[slide.Index]) is { } steps) sb.AppendLine($"     {"",-18} {steps}");
         }
         return sb.ToString();
+    }
+
+    /// <summary>
+    /// What each click of a built slide shows, as the speaker will step through it:
+    /// <c>steps: 1 headline · 2 Q1 · 3 Q2 · 4 Q4 (key)</c>. Null for a slide that is not built.
+    /// </summary>
+    public static string? Steps(Kakiwari.Layout.SlideLayout layout)
+    {
+        if (layout.Build == Kakiwari.Layout.BuildMode.None) return null;
+        string Name(Kakiwari.Layout.BuildPart p)
+        {
+            var label = p.Label.Replace("\n", " ").Trim();
+            if (label.Length > 24) label = label[..23] + "…";
+            return p.Key ? $"{label} (key)" : label;
+        }
+        var byStep = layout.Parts.GroupBy(p => p.Step).ToDictionary(g => g.Key, g => string.Join(", ", g.Select(Name)));
+        var focus = layout.Build == Kakiwari.Layout.BuildMode.Focus;
+        var clicks = Enumerable.Range(0, layout.Steps.Count).Select(k =>
+        {
+            var parts = byStep.GetValueOrDefault(k, "");
+            if (k == 0) return $"1 {(focus ? "everything" : "headline")}{(parts.Length > 0 && !focus ? ", " + parts : "")}";
+            return $"{k + 1} {(focus ? "focus on " : "")}{(parts.Length > 0 ? parts : "—")}";
+        });
+        return $"steps ({(focus ? "focus" : "reveal")}): {string.Join(" · ", clicks)}";
     }
 
     /// <summary>The reference half of the guide, generated from <see cref="Spec"/> so it cannot drift from the language.</summary>

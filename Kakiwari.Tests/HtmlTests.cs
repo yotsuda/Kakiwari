@@ -34,6 +34,15 @@ public class HtmlTests
     }
 
     [Fact]
+    public void The_story_lists_what_each_click_of_a_built_slide_shows()
+    {
+        var c = Compilation.Create("slide chart/column @build\n  point p\n  - Q1 4\n  - Q2 5 @key\n\nslide list/cards @build(focus)\n  point q\n  - A\n  - B\n");
+        var story = Report.Story(c);
+        Assert.Contains("steps (reveal): 1 headline · 2 Q1 4 · 3 Q2 5 (key)", story);
+        Assert.Contains("steps (focus): 1 everything · 2 focus on A · 3 focus on B", story);
+    }
+
+    [Fact]
     public void The_story_marks_a_skipped_slide()
     {
         var c = Compilation.Create("slide text/statement\n  point A\n\nslide text/statement @skip\n  point B\n");
