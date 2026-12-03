@@ -42,6 +42,11 @@ public sealed record Item(string Keyword, Para Head, IReadOnlyList<Para> Body, T
 /// <summary><c>edge a -> b label</c>: an arrow from node <see cref="From"/> to node <see cref="To"/>.</summary>
 public sealed record Edge(string From, string To, Para? Label, TextSpan FromSpan, TextSpan ToSpan, TextSpan Span);
 
+/// <summary>One data series of a chart: its name and its points, each a category label and a value.</summary>
+public sealed record Series(Para Name, IReadOnlyList<DataPoint> Points, TextSpan Span);
+
+public sealed record DataPoint(string Label, double Value, TextSpan Span);
+
 public sealed record CodeListing(string Language, IReadOnlyList<string> Lines, IReadOnlyList<TextSpan> LineSpans, TextSpan Span);
 
 public sealed class Section
@@ -68,6 +73,8 @@ public sealed class Slide
     public CodeListing? Code { get; set; }
     /// <summary>The arrows of a <c>flow</c>, between the nodes named by their ids.</summary>
     public List<Edge> Edges { get; } = [];
+    /// <summary>The data of a <c>chart</c>.</summary>
+    public List<Series> Series { get; } = [];
 
     public TextValue? Field(string name) => Fields.GetValueOrDefault(name);
 

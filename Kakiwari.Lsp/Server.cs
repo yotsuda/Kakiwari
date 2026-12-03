@@ -257,6 +257,7 @@ public sealed class Server(JsonRpc rpc)
                     "focus" => Spec.Focuses.Select(f => (f, "What to keep when the picture is cropped.")),
                     "side" => new[] { ("left", "The picture on the left."), ("right", "The picture on the right.") },
                     "direction" => new[] { ("right", "Arrows run left to right."), ("down", "Arrows run top to bottom.") },
+                    "type" => new[] { ("column", "Vertical bars."), ("bar", "Horizontal bars: long labels, rankings."), ("line", "A trend over time.") },
                     "tone" => Spec.Tones.Select(t => (t, "A tone.")),
                     _ => [],
                 };

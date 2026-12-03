@@ -14,6 +14,7 @@ public class PptxTests
         Path.Combine("acme", "review.kwr"),
         Path.Combine("images", "images.kwr"),
         "diagrams.kwr",
+        "charts.kwr",
     };
 
     private static MemoryStream Export(string relative, out Compilation compilation)

@@ -120,6 +120,14 @@ public static class Spec
             [Point], Item: "node", ItemDoc: "`node <label>`; indented under it, more `node` lines are its children, other lines its text.", MinItems: 1, MaxItems: 3,
             Example: "slide tree\n  point Decisions flow down three levels\n  node Board\n    node Engineering\n      node Team A\n      node Team B\n    node Sales"),
 
+        new("chart", "Numbers as a chart: columns, bars or a line. One series speaks through `highlight`; several get a legend.",
+            [Point,
+             new("type", "`column` (vertical bars, the default), `bar` (horizontal, for long labels or a ranking) or `line` (a trend over time)."),
+             new("unit", "The unit of the values, shown over the axis: `億円`, `%`, `users`."),
+             new("highlight", "The category to show in the accent color, the others muted: the one the point is about.")],
+            Item: "series", ItemDoc: "`series <name>`, a line per point under it: `<label> <value>`.", MinItems: 1, MaxItems: 6,
+            Example: "slide chart\n  point Sales doubled in three years\n  unit $M\n  highlight 2026\n  series Sales\n    2024 6.1\n    2025 8.4\n    2026 12.4"),
+
         new("flow", "Boxes joined by arrows: a system, a pipeline, a process with branches. Write the nodes and the edges; Kakiwari places them in layers along the arrows.",
             [Point, new("direction", "Which way the arrows run: `right` (the default) or `down`.")],
             Item: "node", ItemDoc: "`node <name> <label>`: the name is for `edge` lines, the label is shown; a line or two under it.", MinItems: 2, MaxItems: 12,

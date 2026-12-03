@@ -310,6 +310,7 @@ public sealed class Binder
                         {
                             "tree" => ReadNode(child, head),
                             "flow" => FlowNode(child, nameToken!),
+                            "chart" => ChartSeries(child, head, slide),
                             _ => new Item(name!, head, ReadBody(child), child.Span),
                         });
                     }
@@ -382,7 +383,7 @@ public sealed class Binder
         {
             _diagnostics.Add(Diagnostic.Error("KW204", "A code slide needs a ``` block.", slide.HeaderSpan));
         }
-        foreach (var (field, allowed) in new[] { ("tone", Spec.Tones), ("fit", Spec.Fits), ("focus", Spec.Focuses), ("side", (IReadOnlyList<string>)["left", "right"]), ("direction", ["right", "down"]) })
+        foreach (var (field, allowed) in new[] { ("tone", Spec.Tones), ("fit", Spec.Fits), ("focus", Spec.Focuses), ("side", (IReadOnlyList<string>)["left", "right"]), ("direction", ["right", "down"]), ("type", ["column", "bar", "line"]) })
         {
             if (slide.Fields.TryGetValue(field, out var v) && !allowed.Contains(v.Plain.Trim()))
             {
@@ -496,6 +497,33 @@ public sealed class Binder
             else body.Add(ParsePara(token.Text, token.Span));
         }
         return new Item("node", head, body, line.Span) { Children = children };
+    }
+
+    /// <summary>
+    /// <c>series name</c> with a line per point under it: <c>label value</c>, the value the last word
+    /// (a number, commas and a trailing % allowed). The series is kept on the slide for the layout.
+    /// </summary>
+    private Item ChartSeries(SyntaxNode line, Para name, Slide slide)
+    {
+        var points = new List<DataPoint>();
+        foreach (var child in line.ChildNodes())
+        {
+            var token = child.ChildTokens().FirstOrDefault();
+            if (token is null) continue;
+            var text = token.Text.Trim();
+            var cut = text.LastIndexOf(' ');
+            var label = cut < 0 ? "" : text[..cut].Trim();
+            var raw = (cut < 0 ? text : text[(cut + 1)..]).Replace(",", "").TrimEnd('%');
+            if (cut < 0 || !double.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out var value))
+            {
+                _diagnostics.Add(Diagnostic.Error("KW202", "A data point is written `label value`, the value a number.", token.Span,
+                    "One point per line under the series: `2026 12.4`."));
+                continue;
+            }
+            points.Add(new DataPoint(label, value, token.Span));
+        }
+        slide.Series.Add(new Series(name, points, line.Span));
+        return new Item("series", name, [], line.Span);
     }
 
     /// <summary><c>node id label</c>: the first word names the node for <c>edge</c> lines, the rest is what it shows.</summary>

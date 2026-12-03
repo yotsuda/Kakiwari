@@ -64,6 +64,7 @@ all points in one grammar. A point fits in two lines (KW311).
 |--------------------------------------|-------------|
 | one claim to remember                | `statement` |
 | a few figures                        | `number`    |
+| figures to compare, or a trend       | `chart`     |
 | two to four parallel ideas           | `cards`     |
 | a sequence                           | `steps`     |
 | dated events: a history, a plan      | `timeline`  |
@@ -125,6 +126,11 @@ slide tree
     node Sales
 ```
 
+A `chart` takes `series <name>` items with one `<label> <value>` line per point. `type` is
+`column` (default), `bar` (long labels, rankings) or `line` (a trend); `unit` names the unit;
+`highlight <label>` puts that one category in the accent color and mutes the rest, which is
+usually what the point is about. Values are written on the marks; gridlines fall on round numbers.
+
 Pictures: `src` is relative to the deck. `fit cover` fills the space and crops (`focus top`
 keeps the top); the default shows all of it. A line `![alt](path)` in a card, step or side
 puts a picture there, filling its width. On a `photo` slide the point is written over the
@@ -133,6 +139,12 @@ enlarged enough to blur is reported (KW306) with the size it needs.
 
 Keep a slide to what can be taken in at a glance; detail goes in `note` (KW404 warns past
 about 260 characters).
+
+## Changing a deck
+
+With the MCP tools, change a deck by whole slides: `kakiwari_proposeDeck` with `slides`
+(`replace`, `insert`, `delete`, `move`, by the numbers the story shows). Use `edits` only for
+a small change inside one slide.
 
 ## 5. Check, and fix what it measured
 

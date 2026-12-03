@@ -83,6 +83,7 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
             case "tree": Tree(); break;
             case "cycle": Cycle(); break;
             case "flow": Flow(); break;
+            case "chart": Chart(); break;
             case "matrix": Matrix(); break;
             case "pyramid": Stack(narrowTop: true); break;
             case "funnel": Stack(narrowTop: false); break;

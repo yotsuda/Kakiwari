@@ -12,6 +12,13 @@ public sealed record DeckEdit(
     [property: Description("What replaces it.")] string New,
     [property: Description("Replace every occurrence instead of exactly one.")] bool All = false);
 
+/// <summary>A change by whole slides; see <see cref="SlideOp"/>.</summary>
+public sealed record DeckSlideOp(
+    [property: Description("`replace`, `insert`, `delete` or `move`.")] string Op,
+    [property: Description("The slide number as kakiwari_readDeck's story shows it. For `insert`, the new slides go after it (0: before the first).")] int Slide,
+    [property: Description("For `replace` and `insert`: one or more whole slides (`slide ...` with its lines), or a `section` with its slides.")] string? Text = null,
+    [property: Description("For `move`: the number the slide will have afterwards.")] int To = 0);
+
 /// <summary>
 /// The tools an AI writes decks with. Writing goes through <see cref="ProposeDeck"/>, which compiles
 /// the result first and writes nothing while it has an error: the deck on disk is always one that lays out.
@@ -48,7 +55,8 @@ public static class DeckTools
 
     [McpServerTool(Name = "kakiwari_proposeDeck", Destructive = false)]
     [Description(
-        "Writes or changes a deck, checked first. Give `text` (the whole deck) for a new deck or a rewrite, or `edits` to change part of one: "
+        "Writes or changes a deck, checked first. Give `text` (the whole deck) for a new deck or a rewrite; `slides` to replace, insert, "
+        + "delete or move whole slides by their numbers (the usual way to change a deck); or `edits` for a small change inside a slide, "
         + "each `old` copied from the deck as kakiwari_readDeck shows it. The result is compiled and measured; if it has any error "
         + "(an overflow, an unknown word, a missing point...), NOTHING is written and the errors come back with their lines and fixes: "
         + "fix them and call again. Otherwise the deck is written and the answer gives the warnings left, the story, and a picture "
@@ -57,6 +65,7 @@ public static class DeckTools
         [Description("The deck's absolute path (.kwr). A new file is created if there is none.")] string path,
         [Description("The whole new text of the deck. Leave out to give `edits` instead.")] string? text = null,
         [Description("Changes to the deck as it is on disk, applied in order.")] DeckEdit[]? edits = null,
+        [Description("Changes by whole slides, applied in order after `edits`: replace, insert, delete or move a slide by its number. The easiest way to rewrite a slide.")] DeckSlideOp[]? slides = null,
         [Description("Return the picture of every slide (default true).")] bool sheet = true)
     {
         string proposed;
@@ -64,21 +73,27 @@ public static class DeckTools
         {
             proposed = text;
         }
-        else if (edits is { Length: > 0 })
+        else if (edits is { Length: > 0 } || slides is { Length: > 0 })
         {
             if (!File.Exists(path)) return [Text($"No deck at {path} to edit. Give `text` to create it.")];
             proposed = File.ReadAllText(path);
-            foreach (var edit in edits)
+            foreach (var edit in edits ?? [])
             {
                 var count = Count(proposed, edit.Old);
                 if (count == 0) return [Text($"Nothing written: `old` was not found in the deck:\n{edit.Old}\nCopy it from kakiwari_readDeck.")];
                 if (count > 1 && !edit.All) return [Text($"Nothing written: `old` occurs {count} times; add surrounding lines to make it unique, or set `all`:\n{edit.Old}")];
                 proposed = proposed.Replace(edit.Old, edit.New, StringComparison.Ordinal);
             }
+            if (slides is { Length: > 0 })
+            {
+                var (changed, error) = DeckEditor.Apply(proposed, slides.Select(s => new SlideOp(s.Op, s.Slide, s.Text, s.To)));
+                if (error is not null) return [Text($"Nothing written: {error}")];
+                proposed = changed!;
+            }
         }
         else
         {
-            return [Text("Give `text` (the whole deck) or `edits`.")];
+            return [Text("Give `text` (the whole deck), `slides` or `edits`.")];
         }
 
         var compilation = Compilation.Create(proposed, path);

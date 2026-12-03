@@ -1,0 +1,265 @@
+using System.Globalization;
+using Kakiwari.Language;
+
+namespace Kakiwari.Layout;
+
+public sealed partial class SlideLayouter
+{
+    /// <summary>
+    /// A chart drawn as plainly as a designer would: light gridlines at round numbers, values written on
+    /// the marks instead of read off an axis, one color for the point being made (the highlighted
+    /// category, or the first series) and muted tones for the rest, a legend only when there is more than
+    /// one series. Labels are measured like all text: a category label that does not fit its slot is reported.
+    /// </summary>
+    private void Chart()
+    {
+        var top = Headline();
+        var series = _slide.Series.Where(s => s.Points.Count > 0).ToList();
+        if (series.Count == 0) return;
+        var type = _slide.Field("type")?.Plain.Trim() ?? "column";
+        var unit = _slide.Field("unit")?.Plain.Trim();
+        var highlight = _slide.Field("highlight")?.Plain.Trim();
+
+        var categories = series.SelectMany(s => s.Points.Select(p => p.Label)).Distinct().ToList();
+        var values = series.SelectMany(s => s.Points.Select(p => p.Value)).ToList();
+        var (low, high, step) = NiceScale(Math.Min(0, values.Min()), Math.Max(0, values.Max()));
+        var decimals = Decimals(step, values);
+
+        if (highlight is not null && !categories.Contains(highlight))
+        {
+            _out.Diagnostics.Add(Diagnostic.Warning("KW206", $"There is no category `{highlight}` to highlight.", _slide.Field("highlight")!.Span,
+                "Categories: " + string.Join(", ", categories.Select(c => $"`{c}`")) + "."));
+            highlight = null;
+        }
+
+        // The color of each series, and of each mark when one category is highlighted.
+        Rgb SeriesColor(int i) => series.Count == 1 ? _p.Accent : _p.Accent.Mix(_p.Bg, Math.Min(0.75f, 0.32f * i));
+        Rgb MarkColor(int s, string category) =>
+            highlight is null ? SeriesColor(s) : category == highlight ? SeriesColor(s) : _p.Muted.Mix(_p.Bg, 0.45f);
+
+        var y = top;
+        if (series.Count > 1) y = Legend(series, type == "line" ? i => i == 0 ? _p.Accent : _p.Muted.Mix(_p.Bg, Math.Min(0.6f, 0.25f * (i - 1))) : SeriesColor, y) + 16;
+        var area = (X: Margin, Y: y, W: ContentWidth, H: SafeBottom - y);
+
+        switch (type)
+        {
+            case "bar": Bars(series, categories, low, high, step, decimals, unit, area, MarkColor); break;
+            // On a line chart a tint of the accent is hard to tell from the accent: the other lines are grey.
+            case "line": Lines(series, categories, low, high, step, decimals, unit, area,
+                i => i == 0 ? _p.Accent : _p.Muted.Mix(_p.Bg, Math.Min(0.6f, 0.25f * (i - 1))), highlight); break;
+            default: Columns(series, categories, low, high, step, decimals, unit, area, MarkColor); break;
+        }
+    }
+
+    private float Legend(List<Series> series, Func<int, Rgb> color, float y)
+    {
+        var x = Margin;
+        for (var i = 0; i < series.Count; i++)
+        {
+            var name = TextLayout.Typeset(series[i].Name, Small, ContentWidth, Wrap.None, fonts);
+            _out.Elements.Add(new RectElement(x, y + (Small.LineHeight - 18) / 2, 18, 18, color(i), 3));
+            Draw(name, x + 28, y, _p.Fg, series[i].Name.Span);
+            x += 28 + name.Width + 40;
+        }
+        return y + Small.LineHeight;
+    }
+
+    private void Columns(List<Series> series, List<string> categories, double low, double high, double step, int decimals,
+        string? unit, (float X, float Y, float W, float H) area, Func<int, string, Rgb> color)
+    {
+        var labelStyle = Small with { Leading = 1.3f };
+        var valueStyle = Small with { Bold = true };
+        var tickW = Ticks(low, high, step, decimals).Max(t => TextLayout.NaturalWidth(PlainPara(t.Text), Small, fonts));
+        var left = area.X + tickW + 20;
+        var slot = (area.X + area.W - left) / categories.Count;
+
+        var labels = categories.Select(c => TextLayout.Typeset(PlainPara(c), labelStyle, slot - 12, Wrap.Balance, fonts)).ToList();
+        ReportCrowdedLabels(labels, series);
+        var labelH = labels.Max(l => l.Height);
+        var unitH = unit is null ? 0 : Small.LineHeight + 8;
+        var plot = (X: left, Y: area.Y + unitH + valueStyle.LineHeight, W: area.X + area.W - left, H: area.H - unitH - valueStyle.LineHeight - labelH - 16);
+        if (plot.H < 120) { Overflow(120 - plot.H, _slide.HeaderSpan); return; }
+
+        float Y(double v) => plot.Y + plot.H - (float)((v - low) / (high - low)) * plot.H;
+        GridAndUnit(low, high, step, decimals, unit, area, plot, horizontal: true, Y);
+
+        var group = slot * (series.Count == 1 ? 0.62f : 0.8f);
+        var barW = group / series.Count;
+        var showValues = series.Count * categories.Count <= 24;
+        for (var c = 0; c < categories.Count; c++)
+        {
+            var x0 = plot.X + c * slot + (slot - group) / 2;
+            for (var s = 0; s < series.Count; s++)
+            {
+                if (series[s].Points.FirstOrDefault(p => p.Label == categories[c]) is not { } point) continue;
+                var (y1, y2) = (Y(Math.Max(0, point.Value)), Y(Math.Min(0, point.Value)));
+                var x = x0 + s * barW;
+                _out.Elements.Add(new RectElement(x + 2, y1, barW - 4, MathF.Max(1, y2 - y1), color(s, categories[c])));
+                if (showValues)
+                {
+                    var value = TextLayout.Typeset(PlainPara(Format(point.Value, decimals)), valueStyle, slot, Wrap.None, fonts);
+                    var vy = point.Value >= 0 ? y1 - value.Height - 4 : y2 + 4;
+                    Draw(value, x + barW / 2 - value.Width / 2, vy, _p.Fg, point.Span);
+                }
+                Region(point.Span, x, y1, barW, y2 - y1);
+            }
+            Draw(labels[c], plot.X + c * slot + 6, plot.Y + plot.H + 12, _p.Muted, null, centerIn: slot - 12);
+        }
+        _out.Elements.Add(new LineElement(plot.X, Y(0), plot.X + plot.W, Y(0), _p.Fg, 2));
+        Check(plot.Y + plot.H + 12 + labelH, _slide.Series[0].Span);
+    }
+
+    private void Bars(List<Series> series, List<string> categories, double low, double high, double step, int decimals,
+        string? unit, (float X, float Y, float W, float H) area, Func<int, string, Rgb> color)
+    {
+        var labelStyle = Small with { Leading = 1.3f };
+        var valueStyle = Small with { Bold = true };
+        var labelW = MathF.Min(area.W * 0.3f, categories.Max(c => TextLayout.NaturalWidth(PlainPara(c), labelStyle, fonts)) + 8);
+        var valueW = values(series).Max(v => TextLayout.NaturalWidth(PlainPara(Format(v, decimals)), valueStyle, fonts)) + 16;
+        var unitH = unit is null ? 0 : Small.LineHeight + 8;
+        var plot = (X: area.X + labelW + 20, Y: area.Y + unitH, W: area.W - labelW - 20 - valueW, H: area.H - unitH - Small.LineHeight - 12);
+        var row = plot.H / categories.Count;
+        var minRow = Small.LineHeight * series.Count * 0.9f;
+        if (row < minRow) Overflow((minRow - row) * categories.Count, _slide.Series[0].Span);
+        row = MathF.Min(row, 120);
+        plot.H = row * categories.Count;
+
+        float X(double v) => plot.X + (float)((v - low) / (high - low)) * plot.W;
+        GridAndUnit(low, high, step, decimals, unit, area, plot, horizontal: false, X);
+
+        var group = row * 0.7f;
+        var barH = group / series.Count;
+        for (var c = 0; c < categories.Count; c++)
+        {
+            var y0 = plot.Y + c * row + (row - group) / 2;
+            var label = TextLayout.Typeset(PlainPara(categories[c]), labelStyle, labelW, Wrap.Balance, fonts);
+            ReportCrowdedLabels([label], series);
+            Draw(label, area.X + labelW - label.Width, plot.Y + c * row + row / 2 - label.Height / 2, _p.Muted, null);
+            for (var s = 0; s < series.Count; s++)
+            {
+                if (series[s].Points.FirstOrDefault(p => p.Label == categories[c]) is not { } point) continue;
+                var (x1, x2) = (X(Math.Min(0, point.Value)), X(Math.Max(0, point.Value)));
+                var y = y0 + s * barH;
+                _out.Elements.Add(new RectElement(x1, y + 2, MathF.Max(1, x2 - x1), barH - 4, color(s, categories[c])));
+                var value = TextLayout.Typeset(PlainPara(Format(point.Value, decimals)), valueStyle, valueW, Wrap.None, fonts);
+                Draw(value, x2 + 8, y + barH / 2 - value.Height / 2, _p.Fg, point.Span);
+                Region(point.Span, x1, y, x2 - x1, barH);
+            }
+        }
+        _out.Elements.Add(new LineElement(X(0), plot.Y, X(0), plot.Y + plot.H, _p.Fg, 2));
+    }
+
+    private void Lines(List<Series> series, List<string> categories, double low, double high, double step, int decimals,
+        string? unit, (float X, float Y, float W, float H) area, Func<int, Rgb> color, string? highlight)
+    {
+        var labelStyle = Small with { Leading = 1.3f };
+        var valueStyle = Small with { Bold = true };
+        var tickW = Ticks(low, high, step, decimals).Max(t => TextLayout.NaturalWidth(PlainPara(t.Text), Small, fonts));
+        var left = area.X + tickW + 20;
+        var lastW = values(series).Max(v => TextLayout.NaturalWidth(PlainPara(Format(v, decimals)), valueStyle, fonts));
+        var right = area.X + area.W - lastW - 16;
+        var slot = (right - left) / categories.Count;
+        var labels = categories.Select(c => TextLayout.Typeset(PlainPara(c), labelStyle, slot - 8, Wrap.Balance, fonts)).ToList();
+        ReportCrowdedLabels(labels, series);
+        var labelH = labels.Max(l => l.Height);
+        var unitH = unit is null ? 0 : Small.LineHeight + 8;
+        var plot = (X: left, Y: area.Y + unitH + valueStyle.LineHeight, W: right - left, H: area.H - unitH - valueStyle.LineHeight - labelH - 16);
+        if (plot.H < 120) { Overflow(120 - plot.H, _slide.HeaderSpan); return; }
+
+        float Y(double v) => plot.Y + plot.H - (float)((v - low) / (high - low)) * plot.H;
+        float Xc(int c) => plot.X + c * slot + slot / 2;
+        GridAndUnit(low, high, step, decimals, unit, area, plot, horizontal: true, Y);
+        if (low < 0) _out.Elements.Add(new LineElement(plot.X, Y(0), plot.X + plot.W, Y(0), _p.Fg, 2));
+
+        // The muted series first, so the one in the accent color is drawn over them.
+        foreach (var s in Enumerable.Range(0, series.Count).Reverse())
+        {
+            var points = categories.Select((c, i) => (i, p: series[s].Points.FirstOrDefault(p => p.Label == c))).Where(t => t.p is not null).ToList();
+            for (var k = 0; k + 1 < points.Count; k++)
+                _out.Elements.Add(new LineElement(Xc(points[k].i), Y(points[k].p!.Value), Xc(points[k + 1].i), Y(points[k + 1].p!.Value), color(s), s == 0 ? 5 : 3));
+            foreach (var (i, p) in points)
+            {
+                _out.Elements.Add(new EllipseElement(Xc(i), Y(p!.Value), s == 0 ? 8 : 6, color(s)));
+                Region(p.Span, Xc(i) - 8, Y(p.Value) - 8, 16, 16);
+            }
+            // Values only where they matter: the last point, and the highlighted one.
+            foreach (var (i, p) in points.Where(t => t.i == points[^1].i || categories[t.i] == highlight))
+            {
+                var value = TextLayout.Typeset(PlainPara(Format(p!.Value, decimals)), valueStyle, 300, Wrap.None, fonts);
+                var last = i == points[^1].i;
+                var (vx, vy) = last ? (Xc(i) + 14, Y(p.Value) - value.Height / 2) : (Xc(i) - value.Width / 2, Y(p.Value) - value.Height - 12);
+                Draw(value, vx, vy, s == 0 ? _p.Fg : _p.Muted, p.Span);
+            }
+        }
+        for (var c = 0; c < categories.Count; c++)
+            Draw(labels[c], plot.X + c * slot + 4, plot.Y + plot.H + 12, _p.Muted, null, centerIn: slot - 8);
+        Check(plot.Y + plot.H + 12 + labelH, _slide.Series[0].Span);
+    }
+
+    /// <summary>Gridlines at each tick (light), their numbers, and the unit over the axis.</summary>
+    private void GridAndUnit(double low, double high, double step, int decimals, string? unit, (float X, float Y, float W, float H) area,
+        (float X, float Y, float W, float H) plot, bool horizontal, Func<double, float> at)
+    {
+        if (unit is not null)
+        {
+            var u = TextLayout.Typeset(PlainPara(unit), Small, area.W, Wrap.None, fonts);
+            Draw(u, horizontal ? area.X : plot.X, area.Y, _p.Muted, _slide.Field("unit")!.Span);
+        }
+        foreach (var (v, text) in Ticks(low, high, step, decimals))
+        {
+            var p = at(v);
+            var label = TextLayout.Typeset(PlainPara(text), Small, 400, Wrap.None, fonts);
+            if (horizontal)
+            {
+                if (v != 0) _out.Elements.Add(new LineElement(plot.X, p, plot.X + plot.W, p, _p.Line, 1));
+                Draw(label, plot.X - 20 - label.Width, p - Small.LineHeight / 2, _p.Muted, null);
+            }
+            else
+            {
+                if (v != 0) _out.Elements.Add(new LineElement(p, plot.Y, p, plot.Y + plot.H, _p.Line, 1));
+                Draw(label, p - label.Width / 2, plot.Y + plot.H + 8, _p.Muted, null);
+            }
+        }
+    }
+
+    private void ReportCrowdedLabels(List<TextBlock> labels, List<Series> series)
+    {
+        if (labels.Any(l => l.Lines.Count > 2 || l.Broken))
+        {
+            _out.Diagnostics.Add(Diagnostic.Warning("KW307", "Category labels do not fit under their marks.", series[0].Span,
+                "Shorten the labels, use fewer categories, or `type bar` (horizontal bars give labels room)."));
+        }
+    }
+
+    private static IEnumerable<double> values(List<Series> series) => series.SelectMany(s => s.Points.Select(p => p.Value));
+
+    /// <summary>An axis from <paramref name="low"/> to <paramref name="high"/> in round steps of 1, 2 or 5 × 10ⁿ, about five of them.</summary>
+    internal static (double Low, double High, double Step) NiceScale(double low, double high)
+    {
+        if (high - low < 1e-9) high = low + 1;
+        var raw = (high - low) / 5;
+        var magnitude = Math.Pow(10, Math.Floor(Math.Log10(raw)));
+        var step = new[] { 1, 2, 2.5, 5, 10 }.Select(m => m * magnitude).First(s => s >= raw);
+        return (Math.Floor(low / step) * step, Math.Ceiling(high / step) * step, step);
+    }
+
+    private static IEnumerable<(double Value, string Text)> Ticks(double low, double high, double step, int decimals)
+    {
+        for (var v = low; v <= high + step / 1000; v += step)
+        {
+            var rounded = Math.Round(v, 10);
+            yield return (rounded, Format(rounded, decimals));
+        }
+    }
+
+    /// <summary>As many decimals as the data or the step needs, and no more.</summary>
+    private static int Decimals(double step, IEnumerable<double> data)
+    {
+        static int Of(double v) => Math.Min(3, (Math.Round(v, 3).ToString(CultureInfo.InvariantCulture).Split('.') is [_, var d] ? d.Length : 0));
+        return Math.Max(Of(step), data.Select(Of).DefaultIfEmpty(0).Max());
+    }
+
+    private static string Format(double v, int decimals) => v.ToString("#,0." + new string('0', decimals), CultureInfo.InvariantCulture).TrimEnd('.');
+
+    private static Para PlainPara(string text) => new([new Inline(text, InlineStyle.None)], default);
+}
