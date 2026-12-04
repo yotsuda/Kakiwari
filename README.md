@@ -2,11 +2,13 @@
 
 <h1 align="center">Kakiwari</h1>
 
-<p align="center"><b>Slides an AI can typeset.</b></p>
+<p align="center"><b>Slides an AI can typeset — in about half the tokens and half the time.</b></p>
 
 You write what each slide says and which layout idiom says it;
 Kakiwari measures the real text in the real font, lays it out, and reports what does not
 fit — with the line, the amount, and what to do. Nothing is shrunk to fit.
+
+![One cover, written once, in six of Kakiwari's twelve themes](docs/images/covers.png)
 
 ```kakiwari
 deck Kakiwari: slides an AI can typeset
@@ -32,9 +34,10 @@ file that plays in any browser, or a PDF.
 
 Kakiwari is written for AI authors first. An AI that writes a deck in Kakiwari says *what*
 each slide argues and picks a layout idiom; Kakiwari does the typesetting and tells it
-exactly what does not fit. In our measurements, a deck written by Claude with Kakiwari took
-about half the time and half the tokens of the same deck written with Marp, Slidev or
-hand-written HTML ([docs/trials12/measure.md](docs/trials12/measure.md), in Japanese).
+exactly what does not fit. **An AI spends about half the tokens and half the time on a deck.**
+In our measurements, the same deck written by Claude took 3.3 minutes and 266k tokens with
+Kakiwari, against 5.9–6.6 minutes and 490k–563k tokens with Marp, Slidev or hand-written HTML
+([docs/trials12/measure.md](docs/trials12/measure.md), in Japanese; tokens weighed by price).
 
 ## What is here
 
