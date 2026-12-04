@@ -1,6 +1,10 @@
-# <img src="editors/vscode/icon.png" width="40" alt="" align="top"> Kakiwari
+<p align="center"><img src="editors/vscode/icon.png" width="128" alt=""></p>
 
-Slides an AI can typeset. You write what each slide says and which layout idiom says it;
+<h1 align="center">Kakiwari</h1>
+
+<p align="center"><b>Slides an AI can typeset.</b></p>
+
+You write what each slide says and which layout idiom says it;
 Kakiwari measures the real text in the real font, lays it out, and reports what does not
 fit — with the line, the amount, and what to do. Nothing is shrunk to fit.
 
