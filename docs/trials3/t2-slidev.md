@@ -2,7 +2,7 @@
 
 - 題：「空はなぜ青く、夕焼けはなぜ赤いのか」（高校 2 年・15 分）
 - 道具：Slidev v53.2.1（@slidev/theme-default）、書き出しは Playwright の Chromium
-- 成果物（`C:\Users\ytsud\Documents\Slides\trials3\t2\slidev\`）
+- 成果物（`~\Documents\Slides\trials3\t2\slidev\`）
   - `slides.md`（12 枚、全スライドに発表者ノート）
   - `components\*.vue`（図 9 個：SkyPair, Prism, Waves, Scatter, NoonSky, PathLength, Fade, Milk, Ratio）
   - `style.css`

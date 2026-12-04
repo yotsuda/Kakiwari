@@ -1,6 +1,6 @@
 # 試用報告 t2：Kakiwari で「空はなぜ青く、夕焼けはなぜ赤いのか」
 
-- 成果物：`C:\Users\ytsud\Documents\Slides\trials4\t2\kakiwari\deck.kwr`／`deck.pdf`／`deck.pptx`
+- 成果物：`~\Documents\Slides\trials4\t2\kakiwari\deck.kwr`／`deck.pdf`／`deck.pptx`
 - 構成：12 枚（発表 11 枚＋配布資料のみの補足 1 枚 `@handout`）。15 分、高校 2 年生向け
   - 表紙 → 問いかけ（statement）→ 光に色が混ざる（プリズム図）→ 色＝波の細かさ（波の図）→ 空気の粒が青を散らす（散乱図）→ どこを見ても青が届く（観測者図）→ 夕方は道のりが長い（地球と大気の図）→ 青が散りきり赤が残る（`@build` で 4 段階）→ 身近な例：牛乳を数滴まぜた水（実験図）→ まとめ（process/steps）→ 問い「月で昼に空を見上げたら何色？」（deck/closing）→ 補足：波長の 4 乗に反比例（棒グラフ＋説明、handout）
   - 全スライドに発表者ノート。夕焼けのビルドスライドはクリックごとのノート（`@step`）付き

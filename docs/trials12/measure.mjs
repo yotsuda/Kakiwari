@@ -15,7 +15,8 @@ import { readdirSync, readFileSync, writeFileSync, existsSync, statSync } from "
 import { join, basename } from "node:path";
 import { homedir } from "node:os";
 
-const dir = process.env.MEASURE_DIR ?? join(homedir(), ".claude", "projects", "C--Users-ytsud-Documents-Slides-trials12");
+// Claude Code keeps a working folder's conversations under ~/.claude/projects/<the folder's path, ":\/" made "-">.
+const dir = process.env.MEASURE_DIR ?? join(homedir(), ".claude", "projects", process.cwd().replace(/[:\\/]/g, "-"));
 if (!existsSync(dir)) { console.log(`まだ会話がありません: ${dir}`); process.exit(0); }
 
 const read = file => readFileSync(file, "utf8").split("\n").filter(Boolean)

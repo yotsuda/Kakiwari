@@ -1,6 +1,6 @@
 # 試用報告 t2：Kakiwari で「空はなぜ青く、夕焼けはなぜ赤いのか」
 
-- デッキ: `C:\Users\ytsud\Documents\Slides\trials8\t2\kakiwari\deck.kwr`
+- デッキ: `~\Documents\Slides\trials8\t2\kakiwari\deck.kwr`
 - 書き出し: `deck.pdf`（12 ページ、補足 1 枚を含む）、`deck.pptx`（12 枚、補足は非表示スライド）
 - 構成: 表紙／問いかけ（昼と夕方）／①プリズム／②空気の粒が青を散らす／②青と赤の波の長さ（compare）／②昼の空／③夕方の道のり／身近な例（牛乳を垂らした水と懐中電灯）／まとめ（steps）／考えてみよう（月の空は何色？）／締め／補足（4 乗に反比例、`@handout`）
 - 図は 7 枚を `picture/drawing` の SVG で手描きした。全スライドに発表者ノートを書いた。

@@ -9,6 +9,7 @@ deck Kakiwari: slides an AI can typeset
   audience Platform team
   goal Decide to keep building it
   time 10m
+  theme horizon
 
 slide list/cards
   point Three things set it apart
@@ -20,14 +21,52 @@ slide list/cards
     One slide relaid per edit
 ```
 
-- `kakiwari guide` — how to write a deck, in the order a deck gets written
-- `kakiwari story deck.kwr` — the argument: one point per slide, read on its own
-- `kakiwari check deck.kwr [--json]` — every finding, measured
-- `kakiwari build deck.kwr` — SVG and PNG per slide, a PDF, and one image of the whole deck
+A deck is a plain text file (`.kwr`). It exports to an editable PowerPoint file, one HTML
+file that plays in any browser, or a PDF.
 
-The compiler is C# (.NET 10): a Roslyn-style red-green syntax tree, a layout engine that
-measures with SkiaSharp, and a language server. The VS Code extension previews the deck as
-you type and lays out again only the slide you changed.
+## Why
 
-Design notes: [docs/DESIGN.md](docs/DESIGN.md) (Japanese). Guide for AI authors:
-[docs/GUIDE_FOR_LLM.md](docs/GUIDE_FOR_LLM.md).
+Kakiwari is written for AI authors first. An AI that writes a deck in Kakiwari says *what*
+each slide argues and picks a layout idiom; Kakiwari does the typesetting and tells it
+exactly what does not fit. In our measurements, a deck written by Claude with Kakiwari took
+about half the time and half the tokens of the same deck written with Marp, Slidev or
+hand-written HTML ([docs/trials12/measure.md](docs/trials12/measure.md), in Japanese).
+
+## What is here
+
+- **The compiler** (C#, .NET 10): a red-green syntax tree parsed again only round an edit, a
+  layout engine that measures with SkiaSharp, and writers for SVG, PNG, PDF, PowerPoint and HTML.
+- **The VS Code extension** (`editors/vscode`): a preview beside the editor that lays out again
+  only the slide you changed, completion, quick fixes, color tools, presenting, and export.
+- **The MCP server** (`Kakiwari.Mcp`): lets an AI read the guide, write and check decks, see
+  the slides, and export them — from Claude Code, VS Code's chat, or any MCP client.
+- **The command line** (`Kakiwari.Cli`):
+  - `kakiwari guide` — how to write a deck, in the order a deck gets written
+  - `kakiwari story deck.kwr` — the argument: one point per slide, read on its own
+  - `kakiwari check deck.kwr [--json]` — every finding, measured
+  - `kakiwari build deck.kwr [--out dir]` — SVG and PNG per slide, PDF, PowerPoint, HTML
+
+## Building
+
+Needs the .NET 10 SDK, Node.js and PowerShell 7. It is developed and tested on Windows.
+
+```powershell
+dotnet test                          # the compiler's tests
+pwsh tools/Package-And-Install.ps1   # build the VS Code extension and install it
+pwsh tools/Deploy-Mcp.ps1            # place the MCP server and print the command to register it
+```
+
+In VS Code, **File > New File… > Kakiwari Deck** starts a deck, and the command
+**Add the MCP Server to Claude Code** registers the MCP server.
+
+## Documents
+
+- [docs/GUIDE_FOR_LLM.md](docs/GUIDE_FOR_LLM.md) — the guide for AI authors: how to write a deck
+- [docs/DESIGN.md](docs/DESIGN.md) — design notes and the reasons for each decision (Japanese)
+- [samples/](samples/) — decks that show each kind of slide
+
+## License
+
+Apache License 2.0 — see [LICENSE](LICENSE) and [NOTICE](NOTICE). The fonts in `fonts/` are
+under the SIL Open Font License 1.1; third-party works are listed in
+[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).

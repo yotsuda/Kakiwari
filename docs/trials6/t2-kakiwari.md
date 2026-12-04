@@ -2,9 +2,9 @@
 
 - 依頼：高校 2 年生向け 15 分の授業スライド。光の色の混ざり → 空気が青を散らす → 夕方は通り道が長く赤が残る、を図で順に見せる。身近な例を 1 つ、最後に問いを 1 つ、配布資料にだけ残す補足（波長の 4 乗に反比例）を 1 枚、発表者ノートつき。
 - 成果物：
-  - `C:\Users\ytsud\Documents\Slides\trials6\t2\kakiwari\deck.kwr`
-  - `C:\Users\ytsud\Documents\Slides\trials6\t2\kakiwari\deck.pdf`（12 ページ。補足を含む）
-  - `C:\Users\ytsud\Documents\Slides\trials6\t2\kakiwari\deck.pptx`（12 枚。補足は非表示スライド）
+  - `~\Documents\Slides\trials6\t2\kakiwari\deck.kwr`
+  - `~\Documents\Slides\trials6\t2\kakiwari\deck.pdf`（12 ページ。補足を含む）
+  - `~\Documents\Slides\trials6\t2\kakiwari\deck.pptx`（12 枚。補足は非表示スライド）
 - 構成（12 枚、発表 11 枚）：表紙 / 昼と夕方の空（導入の問いかけ） / プリズムで色が分かれる / 色の違い＝波の長さ / 空気の粒が青を散らす / 空全体が青く見えるわけ / 夕方は通り道が長い / 長い道のりで青が散りきり赤が残る / 身近な例：薄めた牛乳とライト / まとめ（3 段階） / 問い「月では昼でも空が真っ黒。なぜ？」（closing） / 補足（@handout）
 - 図は 8 枚が `picture/drawing`（SVG を手で書いた）。光そのものを扱う 4 枚は `tone dark`。
 

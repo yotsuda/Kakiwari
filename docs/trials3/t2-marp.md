@@ -1,6 +1,6 @@
 # 試用 3 / t2 × Marp：「空はなぜ青く、夕焼けはなぜ赤いのか」
 
-- デッキ: `C:\Users\ytsud\Documents\Slides\trials3\t2\marp\deck.md`（12 枚）
+- デッキ: `~\Documents\Slides\trials3\t2\marp\deck.md`（12 枚）
 - 図: `t2\marp\img\*.svg`（9 枚。どれも手で座標を書いた SVG）
 - 書き出し: `deck.pdf`、`deck.pptx`（中のノートが 12 枚あることを確かめた）
 - 確かめ用の画像: `t2\marp\deck.001.png`〜`deck.012.png`（最後の版）

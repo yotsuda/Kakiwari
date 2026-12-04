@@ -382,7 +382,7 @@ trials5 で残った 2 つ: まとめの `process/steps` が小さく、スラ�
 
 ### 5.3p 何も使えない環境の Opus との比べ: 見出しの型、縦いっぱいのカード（2026-12-04）
 
-同じ t2 を、Kakiwari も Slidev も無い環境の Opus が artifacts の Slides 形式（HTML/CSS）で書いた（`C:\Users\ytsud\Documents\Slides\artifacts`）。
+同じ t2 を、Kakiwari も Slidev も無い環境の Opus が artifacts の Slides 形式（HTML/CSS）で書いた（`~\Documents\Slides\artifacts`）。
 図の出来は trials6 と同じくらい。デザインのそろい方は Opus が上: どのページにも見出しの上の小さなラベル（「① 太陽の光」）と下の一行、
 まとめのカードは縦いっぱい。Kakiwari が勝つのは手間（7 回と 50 回あまり）、編集できる PPTX（Opus の図は画像）、図の文字の検査、`@handout`、確かめられること。
 

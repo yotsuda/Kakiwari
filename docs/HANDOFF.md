@@ -5,7 +5,9 @@
 1. このファイルと `docs/DESIGN.md` を読む。
 2. 下の「現在地」はスナップショット。HEAD・テスト数は実物で確かめる。
 3. push はユーザーが行う。こちらからは push しない。
-4. **private で開発する**（2026-12-03 ユーザー決定）。LICENSE を置かない。Lily#（GPL）のコードを写さない。
+4. **Apache-2.0 で、無料で公開する**（2026-12-04 ユーザー決定。マネタイズはしない）。著作権の表示は `NOTICE`、
+   第三者のライセンスは `THIRD-PARTY-NOTICES.md`。依存を足したら、そこに書き足す。Lily#（GPL）のコードは写さない。
+   リポジトリ（github.com/yotsuda/Kakiwari）を公開に切り替えるのはユーザー。
 
 ## 1. 現在地（2026-12-03）
 
@@ -49,13 +51,13 @@
   compare の推す側、2 つの `@key`）も作った。Kakiwari の機能は AI（書き手）が決めてよい（2026-12-03 ユーザー決定）。
   2 回目（docs/trials2）で直したことは DESIGN 5.3k。残り: 本文の文字（32px）が講義室では小さいという声、グラフに描けなかった小さい値の知らせ、
   表の列への `@key`、枝分かれして同じ種類の矢印がたくさん出る図。
-- 3 回目（docs/trials3）: Marp・Slidev と同じ頼みを書かせ、伏せて人が見比べた（`C:\Users\ytsud\Documents\Slides\trials3` の `blind.mjs` と `times.mjs`）。
+- 3 回目（docs/trials3）: Marp・Slidev と同じ頼みを書かせ、伏せて人が見比べた（`~\Documents\Slides\trials3` の `blind.mjs` と `times.mjs`）。
   出来は Slidev > Marp ≫ Kakiwari、速さは Kakiwari が 2.5〜4 倍（docs/trials3/RESULTS.md）。単調さと型にない図が原因で、パレット・`@color`・`picture/drawing` を作った（DESIGN 5.3l）。
   残り: 上付き文字の字形、表の列の `@key`、本文 32px。
 - 4 回目（docs/trials4、t2 だけ）: 図は 7 枚に増え、Slidev との差は縮んだ。ユーザーの評: 太陽が赤い、昼と夕焼けのイラストがない、地球や大気が塗られていない、
   全ページ同じ地。→ 面の色・グラデーション・`tone dark`・ガイドの例をイラストに（DESIGN 5.3m）。ユーザーは答えを知っているので、以後は伏せずに並べて見る。
 - 5 回目（docs/trials5、t2）: 図 8 枚、濃い地と明るい地の交互、グラデーションの空、塗った地球と大気。残り: まとめの process/steps が小さく空きが多い、表紙が文字だけ、式（drawing の上付き字で書けるようになった）。
-- Kakiwari も Slidev も無い環境の Opus（artifacts の Slides、`C:\Users\ytsud\Documents\Slides\artifacts`）: デザインのそろい方（見出しの上のラベル、下の一行、縦いっぱいのカード）が一枚上。
+- Kakiwari も Slidev も無い環境の Opus（artifacts の Slides、`~\Documents\Slides\artifacts`）: デザインのそろい方（見出しの上のラベル、下の一行、縦いっぱいのカード）が一枚上。
   呼び出しは 50 回あまり、PPTX の図は画像、配布用ページは手で止める、未確認が多い → DESIGN 5.3p。
 - 6 回目（docs/trials6、t2）: 表紙に夕焼けの絵が載った。報告から: `@key` が `@color` を消す（2 回目）、本文に上付き字がない、線のグラデーション → DESIGN 5.3o。
 
@@ -79,4 +81,4 @@ code --extensionDevelopmentPath=C:\MyProj\Kakiwari\editors\vscode C:\MyProj\Kaki
 
 ## 3. 次の一手の候補
 
-DESIGN.md §8。和文の分かち書き、VS Code の languageModelTools への登録、flow の長い辺が途中の箱を横切る問題。ライセンスは保留（private）。
+DESIGN.md §8。和文の分かち書き、VS Code の languageModelTools への登録、flow の長い辺が途中の箱を横切る問題。

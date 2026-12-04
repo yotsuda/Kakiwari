@@ -27,8 +27,11 @@ try {
     npm run build
     if ($LASTEXITCODE -ne 0) { throw 'npm run build failed' }
 
+    # The license and the notices go into the package with it, from the repository's root.
+    foreach ($file in 'LICENSE', 'NOTICE', 'THIRD-PARTY-NOTICES.md') { Copy-Item (Join-Path $extension "..\..\$file") $extension }
+
     $vsix = Join-Path $extension 'kakiwari.vsix'
-    npx --yes @vscode/vsce package --allow-missing-repository --skip-license -o $vsix
+    npx --yes @vscode/vsce package -o $vsix
     if ($LASTEXITCODE -ne 0) { throw 'vsce package failed' }
 
     if (-not $NoInstall) {

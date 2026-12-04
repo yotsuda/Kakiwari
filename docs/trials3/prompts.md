@@ -1,6 +1,6 @@
 # 試用 3 のプロンプト（全文）
 
-1 つずつ、新しい会話に貼ってください。作業ディレクトリは `C:\Users\ytsud\Documents\Slides\trials3` です。
+1 つずつ、新しい会話に貼ってください。作業ディレクトリは `~\Documents\Slides\trials3` です。
 
 ## t1 × kakiwari
 

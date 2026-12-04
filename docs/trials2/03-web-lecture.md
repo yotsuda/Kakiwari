@@ -3,7 +3,7 @@
 - 日付: 2026-12-03
 - 書いた人: Claude (Opus 5.5)。Kakiwari MCP から使った
 - 頼まれた内容: DNS、TCP、HTTP、ブラウザの描画を順に扱う。比較の表を 1 枚。専門用語は最小限。最後に要点が 3 つ残る。**発表しないが配布資料には残す補足を 2 枚**
-- できたもの: `C:\Users\ytsud\Documents\Slides\web-page-journey\web-page-journey.kwr`（17 枚: 発表 15 枚＋`@handout` 2 枚、section 7 つ、divider なし、`@build` 1 枚）と `.pptx`・`.pdf`
+- できたもの: `~\Documents\Slides\web-page-journey\web-page-journey.kwr`（17 枚: 発表 15 枚＋`@handout` 2 枚、section 7 つ、divider なし、`@build` 1 枚）と `.pptx`・`.pdf`
 - 道具を呼んだ回数: `readGuide` 1 回、`proposeDeck` 3 回（全文 1 回が拒否 → `edits` 2 回で通った）、`renderSlides` 2 回（3・10・13・14 枚目、このメモのために 4・5・8・9 枚目。`steps` なし）、`export` 2 回（pptx、pdf）
 
 ## 書き直した回数とその理由

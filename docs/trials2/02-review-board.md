@@ -3,7 +3,7 @@
 - 日付: 2026-12-03
 - 書いた人: Claude (Opus 5.5)。Kakiwari MCP から使った
 - 頼まれた内容: 聞き手は役員。知りたいのは「来期の投資を増やすべきか」の判断材料。売上は四半期ごとに伸び、解約率は下がり、地域別の内訳があり、来期の目標が 3 つ。数字はもっともらしいものを自分で決めてよい。**グラフは一度に全部見せず、話に合わせて順に出す**
-- できたもの: `C:\Users\ytsud\Documents\Slides\fy2026-review\fy2026-review.kwr`（13 枚、section 2 つ、divider あり、`@build` 6 枚）と `.pptx`・`.html`
+- できたもの: `~\Documents\Slides\fy2026-review\fy2026-review.kwr`（13 枚、section 2 つ、divider あり、`@build` 6 枚）と `.pptx`・`.html`
 - 道具を呼んだ回数: `readGuide` 1 回、`proposeDeck` 1 回（全文、一度で通った）、`renderSlides` 1 回（5・6・9 枚目、`steps` なし）、`export` 2 回（pptx、html）
 
 ## 書き直した回数とその理由

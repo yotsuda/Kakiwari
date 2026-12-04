@@ -4,6 +4,16 @@
   "description": "%description%",
   "version": "0.1.0",
   "publisher": "yotsuda",
+  "author": "Yoshifumi Tsuda",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/yotsuda/Kakiwari.git"
+  },
+  "homepage": "https://github.com/yotsuda/Kakiwari#readme",
+  "bugs": {
+    "url": "https://github.com/yotsuda/Kakiwari/issues"
+  },
   "private": true,
   "engines": {
     "vscode": "^1.90.0"

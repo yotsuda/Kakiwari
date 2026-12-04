@@ -2,7 +2,7 @@
 
 お題: 部長会への提案 15 分「問い合わせ窓口に、AI の一次回答を入れるか」
 
-できたもの（`C:\Users\ytsud\Documents\Slides\trials3\t1\slidev\`）
+できたもの（`~\Documents\Slides\trials3\t1\slidev\`）
 
 - `slides.md`: デッキ本体。11 枚で、発表者ノートは各スライドの末尾に HTML コメントとして書いた
 - `components\VolumeChart.vue`・`ResponseChart.vue`・`BreakdownChart.vue`・`CostChart.vue`: グラフ 4 つ。手書きの SVG を Vue コンポーネントにし、`v-click` で順に出す

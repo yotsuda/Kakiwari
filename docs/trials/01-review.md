@@ -3,7 +3,7 @@
 - 日付: 2026-12-03
 - 書いた人: Claude (Opus 5.5)。Kakiwari MCP から使った
 - 頼まれた内容: 聞き手は経験 3〜5 年のエンジニア。終わったとき「明日から自分のレビューのやり方を変えよう」と思ってもらう
-- できたもの: `C:\Users\ytsud\Documents\Slides\ai-code-review\ai-code-review.kwr`（9 枚）と `.pptx`
+- できたもの: `~\Documents\Slides\ai-code-review\ai-code-review.kwr`（9 枚）と `.pptx`
 - 道具を呼んだ回数: `readGuide` 1 回、`proposeDeck` 3 回（全文 1 回、edits 2 回）、`renderSlides` 1 回（4・5 枚目）、`export` 1 回
 
 ## 書き直した回数とその理由
@@ -47,7 +47,7 @@ ai-code-review.kwr:48:5: warning KW315: A word is wider than its box and was bro
 - **KW404 の 260 字は、スライドと note のどちらの話か**。「detail goes in `note` (KW404 warns past about 260 characters)」は両方に読める。note を日本語で 100〜150 字書いて何も出なかったので、たぶんスライドの話だと推した。日本語でも 260 字なのかも分からない。
 - **`lang ja` は要るのか**。リファレンスにはあるが、最初の例の brief にはない。中身から自動で決まるのか分からず、念のため書いた。
 - **`deck/cover` の `by` に何を書くか**。発表者の名前を知らなかったので「社内勉強会」と書いた。名前が分からないときに空けてよいのかも分からない。
-- **デッキをどこに置くか**。プロジェクトのフォルダがない場面で、置き場所の決まりがない。`C:\Users\ytsud\Documents\Slides\...` を自分で選んだ（フォルダは作ってくれた。良かった）。
+- **デッキをどこに置くか**。プロジェクトのフォルダがない場面で、置き場所の決まりがない。`~\Documents\Slides\...` を自分で選んだ（フォルダは作ってくれた。良かった）。
 
 ### 4. Kakiwari の外で迷った所（参考）
 

@@ -3,7 +3,7 @@
 - 日付: 2026-12-03
 - 書いた人: Claude (Opus 5.5)。Kakiwari MCP から使った
 - 頼まれた内容: 架空の SaaS 会社の今期の振り返り。売上が四半期ごとに伸びた、解約率が下がった、地域別の売上の内訳、来期の目標 3 つ。聞き手は役員で、知りたいのは「来期の投資を増やすべきか」の判断材料。**グラフは一度に全部見せず、話に合わせて順に出したい**
-- できたもの: `C:\Users\ytsud\Documents\board-review\board-review.kwr`（15 枚、うち 1 枚は `@skip` の予備）と `.pptx`、`.html`。HTML は claude-artifacts に非公開で上げた
+- できたもの: `~\Documents\board-review\board-review.kwr`（15 枚、うち 1 枚は `@skip` の予備）と `.pptx`、`.html`。HTML は claude-artifacts に非公開で上げた
 - 道具を呼んだ回数: `readGuide` 1 回、`proposeDeck` 1 回（全文）、`export` 2 回（pptx、html）。この振り返りを書くために `renderSlides` 1 回（2・6・8・11・12・13 枚目）
 
 ## 書き直した回数とその理由

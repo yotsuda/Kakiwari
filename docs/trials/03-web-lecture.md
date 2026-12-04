@@ -3,7 +3,7 @@
 - 日付: 2026-12-03
 - 書いた人: Claude (Opus 5.5)。Kakiwari MCP から使った
 - 頼まれた内容: 大学 1 年生向けの 20 分の講義。DNS、TCP、HTTP、ブラウザの描画を順に扱う。比較の表を 1 枚入れる。専門用語は最小限にし、最後に要点が 3 つ残るようにする。**発表はしないが配布資料には残す補足スライドを 2 枚**
-- できたもの: `C:\Users\ytsud\Documents\web-page-lecture\web-page-lecture.kwr`（20 枚。発表するのは 18 枚、19・20 枚目は配布資料用の補足）と `.pptx`、`.pdf`
+- できたもの: `~\Documents\web-page-lecture\web-page-lecture.kwr`（20 枚。発表するのは 18 枚、19・20 枚目は配布資料用の補足）と `.pptx`、`.pdf`
 - 道具を呼んだ回数: `readGuide` 1 回、`proposeDeck` 4 回（全文 1 回、`edits` 3 回）、`renderSlides` 3 回（9・11 枚目、2・17 枚目、2・17 枚目）、`export` 4 回（pptx と pdf を 2 回ずつ。最後の直しの前に 1 回出してしまった）
 
 ## 書き直した回数とその理由

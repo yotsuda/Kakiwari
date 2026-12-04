@@ -1,6 +1,6 @@
 # 試用 3 / t1 × Marp：「問い合わせ窓口に、AI の一次回答を入れるか」
 
-- デッキ: `C:\Users\ytsud\Documents\Slides\trials3\t1\marp\deck.md`（17 枚。うち順に出すための続きのページが 5 枚）
+- デッキ: `~\Documents\Slides\trials3\t1\marp\deck.md`（17 枚。うち順に出すための続きのページが 5 枚）
 - グラフ: `t1\marp\charts.mjs`（Node で SVG を 9 枚書き出す）→ `t1\marp\img\*.svg`
 - 書き出し: `deck.pdf`、`deck.pptx`（ノート 17 枚入りを確かめた）
 - 道具: Marp CLI v4.5.1（marp-core v4.4.0）

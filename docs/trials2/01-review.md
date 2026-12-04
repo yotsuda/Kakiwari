@@ -3,7 +3,7 @@
 - 日付: 2026-12-03
 - 書いた人: Claude (Opus 5.5)。Kakiwari MCP から使った
 - 頼まれた内容: 聞き手は経験 3〜5 年のエンジニア。終わったとき「明日から自分のレビューのやり方を変えよう」と思ってもらう（trials/01 と同じお題）
-- できたもの: `C:\Users\ytsud\Documents\Slides\ai-review\ai-review.kwr`（11 枚、section 4 つ、divider なし）と `.pptx`・`.html`
+- できたもの: `~\Documents\Slides\ai-review\ai-review.kwr`（11 枚、section 4 つ、divider なし）と `.pptx`・`.html`
 - 道具を呼んだ回数: `readGuide` 1 回、`proposeDeck` 3 回（全文 1 回は拒否、edits 2 回）、`renderSlides` 1 回（7〜10 枚目）、`export` 2 回（pptx、html）
 
 ## 書き直した回数とその理由
