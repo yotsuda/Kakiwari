@@ -87,7 +87,7 @@ public static class Looks
         },
         "stage" => new("stage", "vivid", "A slanted bar of color across the top, a deep one on the cover. Events, products, announcements.", Stage)
         {
-            Frames = new Dictionary<string, Frame> { ["base"] = Frame.Default with { Top = 176 }, ["cover"] = Frame.Default with { Top = 470 }, ["divider"] = Frame.Default with { Top = 470 }, ["closing"] = Frame.Default with { Top = 470 } },
+            Frames = new Dictionary<string, Frame> { ["base"] = Frame.Default with { Top = 176 }, ["cover"] = Frame.Default with { Top = 330 }, ["divider"] = Frame.Default with { Top = 330 }, ["closing"] = Frame.Default with { Top = 330 } },
         },
         _ => null,
     };
@@ -214,10 +214,10 @@ public static class Looks
     private static readonly IReadOnlyDictionary<string, string> Stage = new Dictionary<string, string>
     {
         ["base"] = Svg("<polygon points=\"0,0 1920,0 1920,72 0,104\" fill=\"emphasis\"/>\n<polygon points=\"0,104 1920,72 1920,84 0,116\" fill=\"color2\"/>"),
-        ["cover"] = Svg("<polygon points=\"0,0 1920,0 1920,300 0,400\" fill=\"emphasis\"/>\n<polygon points=\"0,400 1920,300 1920,322 0,422\" fill=\"color2\"/>"),
-        ["divider"] = Svg("<polygon points=\"0,0 1920,0 1920,300 0,400\" fill=\"emphasis\"/>\n<polygon points=\"0,400 1920,300 1920,322 0,422\" fill=\"color2\"/>"),
+        ["cover"] = Svg("<polygon points=\"0,0 1920,0 1920,160 0,260\" fill=\"emphasis\"/>\n<polygon points=\"0,260 1920,160 1920,182 0,282\" fill=\"color2\"/>"),
+        ["divider"] = Svg("<polygon points=\"0,0 1920,0 1920,160 0,260\" fill=\"emphasis\"/>\n<polygon points=\"0,260 1920,160 1920,182 0,282\" fill=\"color2\"/>"),
         // The cover's deep band, in tints of the words' color.
-        ["closing"] = Svg("<polygon points=\"0,0 1920,0 1920,300 0,400\" fill=\"text\" opacity=\"0.16\"/>\n<polygon points=\"0,400 1920,300 1920,322 0,422\" fill=\"text\" opacity=\"0.45\"/>"),
+        ["closing"] = Svg("<polygon points=\"0,0 1920,0 1920,160 0,260\" fill=\"text\" opacity=\"0.16\"/>\n<polygon points=\"0,260 1920,160 1920,182 0,282\" fill=\"text\" opacity=\"0.45\"/>"),
     };
 
     /// <summary>A preset backdrop as a fence would give it, for the layouter to draw.</summary>

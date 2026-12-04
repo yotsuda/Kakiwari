@@ -34,6 +34,51 @@ public class LookTests
     }
 
     [Fact]
+    public void A_theme_does_not_make_the_front_slides_overflow_that_plain_holds()
+    {
+        // The cover, the dividers and the closing of every sample, under every theme: what fits plain fits there.
+        var samples = Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "samples");
+        static string WithTheme(string text, string look)
+        {
+            var lines = text.Replace("\r\n", "\n").Split('\n').ToList();
+            var at = lines.FindIndex(l => System.Text.RegularExpressions.Regex.IsMatch(l, @"^  theme \S+\s*$"));
+            if (at >= 0) lines[at] = "  theme " + look;
+            else if (lines.FindIndex(l => l.StartsWith("deck", StringComparison.Ordinal)) is var deck and >= 0) lines.Insert(deck + 1, "  theme " + look);
+            return string.Join("\n", lines);
+        }
+        static HashSet<int> Over(Compilation c) => c.Diagnostics.Where(d => d.Code == "KW301")
+            .Select(d => c.Deck.Slides.FindIndex(s => s.Node.Span.Contains(d.Span.Start)))
+            .Where(i => i >= 0 && c.Deck.Slides[i].Kind?.Category == "deck").ToHashSet();
+        foreach (var file in Directory.GetFiles(samples, "*.kwr", SearchOption.AllDirectories))
+        {
+            var text = File.ReadAllText(file);
+            var plain = Over(Compilation.Create(WithTheme(text, "plain"), file));
+            foreach (var look in Looks.Names)
+            {
+                var c = Compilation.Create(WithTheme(text, look), file);
+                var extra = Over(c).Except(plain).ToList();
+                Assert.True(extra.Count == 0, $"{Path.GetFileName(file)} under {look}: slide {string.Join(", ", extra.Select(i => i + 1))} overflows");
+            }
+        }
+    }
+
+    [Fact]
+    public void A_cover_with_no_byline_may_use_the_bottom_margin()
+    {
+        // No footer and no page number on a cover: a sub low on it is not an overflow; with a byline under it, it is kept clear of it.
+        const string art = "  ```svg\n  <svg viewBox=\"0 0 600 640\"><rect width=\"600\" height=\"640\" fill=\"color2\"/></svg>\n  ```\n";
+        // The frame `stage` gave its cover before: the title low, the sub in the bottom margin.
+        var low = "deck d\n\ntheme\n  frame cover 128 470 1792 920\n\nslide deck/cover\n  point 空はなぜ青く、夕焼けはなぜ赤いのか\n  sub 太陽の光と空気の粒の話\n" + art;
+        var c = Compilation.Create(low);
+        var sub = c.Slides[0].Elements.OfType<TextBox>().ElementAt(1);
+        Assert.True(sub.Y + sub.LineHeight > SlideLayouter.SafeBottom + 32, $"the sub should sit low for this test: {sub.Y}");
+        Assert.DoesNotContain(c.Diagnostics, d => d.Code == "KW301");
+        var withBy = Compilation.Create(low.Replace("  sub 太陽の光と空気の粒の話\n", "  sub 太陽の光と空気の粒の話\n  by 理科\n"));
+        Assert.Contains(withBy.Diagnostics, d => d.Code == "KW301");
+    }
+
+
+    [Fact]
     public void A_preset_theme_brings_its_palette_and_draws_its_backdrops_under_the_slides()
     {
         var c = Compilation.Create("deck d\n  theme studio\n" + Body);

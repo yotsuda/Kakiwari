@@ -301,7 +301,10 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
         _out = new SlideLayout { Index = slide.Index, Background = _p.Bg };
         // The theme's frame for this kind of slide: where its content goes, clear of the backdrop.
         _frame = deck.Theme.FrameOf(RoleOf(slide));
-        _bottomLimit = slide.Kind.Name == "cover" ? _frame.Bottom + 32 : _frame.Bottom;
+        // A cover has no footer or page number: with no `by` or `date` under it, its words may go down to 48 px over the
+        // slide's edge (a line's box ends below its letters, which keep some 60 px clear); with them, they keep clear of them.
+        _bottomLimit = slide.Kind.Name != "cover" ? _frame.Bottom
+            : slide.Field("by") is null && slide.Field("date") is null ? H - 48 : _frame.Bottom + 32;
         _overflow = null;
         _maxRight = 0;
         _brokenReported.Clear();
