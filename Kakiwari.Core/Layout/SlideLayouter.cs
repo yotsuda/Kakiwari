@@ -1113,7 +1113,9 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
         {
             var date = TextLayout.Typeset(item.Head, dateStyle, colW, Wrap.Balance, fonts);
             var title = item.Body.Count > 0 ? TextLayout.Typeset(item.Body[0], titleStyle, colW, Wrap.Pretty, fonts) : null;
-            var rest = item.Body.Skip(1).ToList();
+            // The first line under the date is the event's title, the lines after it its text: a part of its own,
+            // not the title broken (KW317 is for a line the author broke, not for the text wrapping in its column).
+            var rest = item.Body.Skip(1).Select((p, j) => j == 0 ? p with { Joined = false } : p).ToList();
             var text = rest.Select(p => TextLayout.Typeset(p, textStyle, colW - (p.Bullet ? BulletIndent : 0), Wrap.Pretty, fonts)).ToList();
             var below = (title?.Height ?? 0) + (text.Count > 0 ? 8 + ParasHeight(rest, text) : 0);
             return (item, date, title, rest, text, below);

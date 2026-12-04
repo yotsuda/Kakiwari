@@ -8,6 +8,18 @@ public class DiagramTests
     private static Compilation Compile(string text) => Compilation.Create(text);
 
     [Fact]
+    public void A_timeline_event_s_text_wrapping_in_its_column_is_not_a_line_broken_again()
+    {
+        static string Event(string time, string text) => $"  - {time}\n    Certificate rotation starts\n{text}";
+        var events = string.Concat(Enumerable.Range(0, 6).Select(i => Event($"18:0{i}", "    Automated, as every 30 days, with the full chain\n")));
+        var c = Compile($"slide process/timeline\n  point p\n{events}");
+        Assert.DoesNotContain(c.Diagnostics, d => d.Code == "KW317");
+        // A text the author broke in two, each half broken again in the column: that is still said.
+        var broken = string.Concat(Enumerable.Range(0, 6).Select(i => Event($"18:0{i}", "    Automated, as every thirty days\n    with the full chain of certificates\n")));
+        Assert.Contains(Compile($"slide process/timeline\n  point p\n{broken}").Diagnostics, d => d.Code == "KW317");
+    }
+
+    [Fact]
     public void A_venn_sets_its_names_smaller_together_before_breaking_one_inside_a_word()
     {
         // The lecture's three sets: バリアンス at the largest size would break as バリア|ンス.
