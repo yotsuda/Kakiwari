@@ -255,6 +255,14 @@ public sealed class Server(JsonRpc rpc)
         },
     }).ToArray();
 
+    /// <summary>A preset's `colors` block as a new deck takes it (indented under `deck`): its lines, `colors` first.</summary>
+    [JsonRpcMethod("kakiwari/presetLines")]
+    public object PresetLines(JsonElement p)
+    {
+        var name = p.TryGetProperty("name", out var n) ? n.GetString() ?? "paper" : "paper";
+        return ColorsEditor.Preset("deck d\n  colors\n", 1, name) is var (_, _, text) ? new { text = "  colors\n" + text } : new { text = "" };
+    }
+
     /// <summary>A preset written into the `colors` block on <c>line</c>: the lines to replace and the new text.</summary>
     [JsonRpcMethod("kakiwari/preset")]
     public async Task<object> Preset(JsonElement p)

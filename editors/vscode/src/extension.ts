@@ -214,13 +214,23 @@ async function newDeck(): Promise<void> {
     if (picked.id === 'blank') {
         const document = await vscode.workspace.openTextDocument({ language: 'kakiwari', content: '' });
         const editor = await vscode.window.showTextDocument(document);
-        const say = (english: string) => vscode.l10n.t(english).replace(/[$}\\]/g, m => '\\' + m);
+        const escape = (text: string) => text.replace(/[$}\\]/g, m => '\\' + m);
+        const say = (english: string) => escape(vscode.l10n.t(english));
+        // The theme a choice among the presets (plain first), and the colors its palette's, written out: both always
+        // there, so the look is in the deck from the start (CodeLens and Ctrl+Shift+Up/Down change them).
+        const names = client ? (await themeList()).map(t => t.name) : ['plain'];
+        const themes = ['plain', ...names.filter(n => n !== 'plain')].join(',');
+        const colors = client
+            ? (await client.sendRequest<{ text: string }>('kakiwari/presetLines', { name: 'paper' })).text
+            : '';
         await editor.insertSnippet(new vscode.SnippetString(
             `deck \${1:${say('Title')}}\n`
             + `  audience \${2:${say('who will see it')}}\n`
             + `  goal \${3:${say('what they should do after it')}}\n`
-            + `  time \${4:10m}\n\n`
-            + `slide deck/cover\n  point \${1}\n  sub \${5:${say('a line under the title')}}\n$0`));
+            + `  time \${4:10m}\n`
+            + `  theme \${5|${themes}|}\n`
+            + escape(colors) + '\n'
+            + `slide deck/cover\n  point \${1}\n  sub \${6:${say('a line under the title')}}\n$0`));
         return;
     }
     const folder = vscode.workspace.workspaceFolders?.[0]?.uri ?? vscode.Uri.file(os.homedir());

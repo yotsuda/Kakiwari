@@ -685,7 +685,7 @@ VS Code の外の AI（Claude Code など）が MCP でデッキを書いても�
 
 #### 新しいデッキ: 「ファイル → 新しいファイル…」（2026-12-04）
 
-「Kakiwari デッキ」を選ぶと、空のデッキか AI で作るかを選ぶ。空のデッキは名前のないファイルに骨組み（brief と表紙）を入れ、題名・audience・goal・time・sub を Tab で順に書く（題名は表紙の point にも同時に入る）。AI で作るは、保存する場所と何のデッキかを聞き、VS Code のチャットをエージェントのモードで開いて「Kakiwari のツールでこのデッキを書いてここに保存して」と頼む。チャットが無ければ頼みの文をコピーし、Claude Code などに貼るよう伝える。
+「Kakiwari デッキ」を選ぶと、空のデッキか AI で作るかを選ぶ。空のデッキは名前のないファイルに骨組み（brief と表紙）を入れ、題名・audience・goal・time・theme・sub を Tab で順に書く（題名は表紙の point にも同時に入る）。theme は 12 のプリセットからの選択（最初は plain）、colors はそのパレット（paper）の 8 行を、言語サーバー（`kakiwari/presetLines`）から書き込む。見た目がはじめからデッキに書いてあるようにするため。AI で作るは、保存する場所と何のデッキかを聞き、VS Code のチャットをエージェントのモードで開いて「Kakiwari のツールでこのデッキを書いてここに保存して」と頼む。チャットが無ければ頼みの文をコピーし、Claude Code などに貼るよう伝える。
 
 そのために、拡張は Kakiwari の MCP サーバーを VS Code 自身にも知らせる（`mcpServerDefinitionProviders`、VS Code 1.101 から）。サーバーは Claude Code に登録するときと同じ置き場所（`%LOCALAPPDATA%\Kakiwari\mcp`）に、拡張の中のもののほうが新しいときだけ写して使い、`--open-in-code` を付ける（AI が書いたデッキはそのまま開く）。
 
