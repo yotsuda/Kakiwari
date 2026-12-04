@@ -80,6 +80,26 @@ public class DrawingTests
     }
 
     [Fact]
+    public void A_label_across_the_edge_of_a_filled_shape_is_reported_inside_it_is_not()
+    {
+        static IEnumerable<string> Codes(string text) => Drawing($"<svg viewBox=\"0 0 400 200\">\n<rect x=\"100\" y=\"50\" width=\"200\" height=\"100\" fill=\"blue-pale\"/>\n{text}\n</svg>").Diagnostics.Select(d => d.Code);
+        Assert.Contains("KW321", Codes("<text x=\"250\" y=\"100\" font-size=\"20\">half in, half out</text>"));
+        Assert.DoesNotContain("KW321", Codes("<text x=\"120\" y=\"100\" font-size=\"20\">inside</text>"));
+        Assert.DoesNotContain("KW321", Codes("<text x=\"120\" y=\"190\" font-size=\"20\">below</text>"));
+    }
+
+    [Fact]
+    public void A_tspan_can_be_raised_for_a_power()
+    {
+        var c = Drawing("<svg viewBox=\"0 0 400 100\">\n<text x=\"20\" y=\"60\" font-size=\"30\">1/λ<tspan baseline-shift=\"super\">4</tspan> of it</text>\n</svg>");
+        var texts = c.Slides[0].Elements.OfType<TextElement>().ToList();
+        var power = texts.Single(t => t.Text == "4");
+        var body = texts.First(t => t.Text.StartsWith("1/", StringComparison.Ordinal));
+        Assert.True(power.Baseline < body.Baseline && power.Size < body.Size);
+        Assert.True(texts.Single(t => t.Text.Contains("of")).X > power.X);   // the line goes on after it
+    }
+
+    [Fact]
     public void A_dark_tone_turns_one_slide_of_a_light_deck_dark()
     {
         var c = Compilation.Create("slide text/statement\n  tone dark\n  point A claim\n\nslide text/statement\n  point Another\n");

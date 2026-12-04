@@ -167,7 +167,8 @@ slide picture/drawing
 ````
 
 - What it reads: `rect` (with `rx`), `circle`, `ellipse`, `line`, `polyline`, `polygon`,
-  `path` (every command, arcs too), `text` (with `tspan` lines), `g`; `transform`, `opacity`,
+  `path` (every command, arcs too), `text` (with `tspan` lines, and `<tspan baseline-shift="super">4</tspan>`
+  for a power, `"sub"` for an index), `g`; `transform`, `opacity`,
   `stroke-dasharray`, `text-anchor`, `font-size`, `font-weight`; `linearGradient` and
   `radialGradient` (in `<defs>`, used as `fill="url(#id)"`). Any `marker-end` (or
   `marker-start`) is an arrowhead: no marker needs defining. A `line` or `polyline` without a
@@ -181,7 +182,8 @@ slide picture/drawing
   `font-size="13"` just makes the 20 px floor, and 24 to 30 reads well. Draw at that shape;
   a taller viewBox leaves the sides empty.
 - Kakiwari checks the drawing as it checks slides, and names the line: a label past the
-  viewBox (KW320), labels on each other or a line through a label (KW321), a label under
+  viewBox (KW320), labels on each other, a line through a label or a label across the edge of a
+  filled shape (KW321), a label under
   20 px on the slide (KW322), a label that does not stand out from what it sits on (KW323).
   It does not check that shapes are where you meant: look at it once (`renderSlides`).
 - Under `@build`, each top-level `<g>` is a step, in the order written, or `data-step="n"`.

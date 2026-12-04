@@ -281,32 +281,65 @@ public sealed partial class SlideLayouter
 
     private void DrawSvgText(XElement e, Affine m, Paint paint, TextSpan span, DrawingState state)
     {
-        // Each <tspan> with its own x, y or dy is a line of its own; otherwise the text is one line.
-        var lines = new List<(string Text, float X, float Y, Paint Paint)>();
-        float x = N(e, "x"), y = N(e, "y");
-        var own = e.Nodes().OfType<XText>().Select(t => t.Value).Aggregate("", (a, b) => a + b).Trim();
-        if (own.Length > 0 || !e.Elements().Any()) lines.Add((Collapse(e.Value), x, y, paint));
-        if (own.Length == 0)
-            foreach (var span2 in e.Elements().Where(c => c.Name.LocalName == "tspan"))
+        // A <tspan> with its own x, y or dy starts a line of its own; one without them is a run in its line,
+        // raised or lowered by `baseline-shift="super"` / `"sub"` (λ⁴, H₂O) and set smaller.
+        static bool Placed(XElement t) => t.Attribute("x") is not null || t.Attribute("y") is not null || t.Attribute("dy") is not null;
+        List<(string Text, Paint Paint, int Shift)> Runs(XElement el, Paint p)
+        {
+            var runs = new List<(string, Paint, int)>();
+            foreach (var node in el.Nodes())
             {
-                x = Length(span2.Attribute("x")?.Value) ?? x;
-                y = Length(span2.Attribute("y")?.Value) ?? y + (Length(span2.Attribute("dy")?.Value) ?? 0);
-                lines.Add((Collapse(span2.Value), x, y, PaintOf(span2, paint)));
+                if (node is XText t) runs.Add((Regex.Replace(t.Value, @"\s+", " "), p, 0));
+                else if (node is XElement { Name.LocalName: "tspan" } ts)
+                {
+                    var shift = (ts.Attribute("baseline-shift")?.Value ?? Regex.Match(ts.Attribute("style")?.Value ?? "", @"baseline-shift\s*:\s*([^;]+)").Groups[1].Value).Trim() switch
+                    {
+                        "super" => 1, "sub" => -1, _ => 0,
+                    };
+                    runs.Add((Regex.Replace(ts.Value, @"\s+", " "), PaintOf(ts, p), shift));
+                }
             }
+            if (runs.Count > 0) runs[0] = (runs[0].Item1.TrimStart(), runs[0].Item2, runs[0].Item3);
+            if (runs.Count > 0) runs[^1] = (runs[^1].Item1.TrimEnd(), runs[^1].Item2, runs[^1].Item3);
+            return runs.Where(r => r.Item1.Length > 0).ToList();
+        }
 
-        foreach (var (text, lx, ly, p) in lines.Where(l => l.Text.Length > 0))
+        var lines = new List<(List<(string Text, Paint Paint, int Shift)> Runs, float X, float Y, Paint Paint)>();
+        float x = N(e, "x"), y = N(e, "y");
+        if (e.Elements().Any(c => c.Name.LocalName == "tspan" && Placed(c)))
+            foreach (var line in e.Elements().Where(c => c.Name.LocalName == "tspan"))
+            {
+                x = Length(line.Attribute("x")?.Value) ?? x;
+                y = Length(line.Attribute("y")?.Value) ?? y + (Length(line.Attribute("dy")?.Value) ?? 0);
+                var p = PaintOf(line, paint);
+                lines.Add((Runs(line, p), x, y, p));
+            }
+        else
+            lines.Add((Runs(e, paint), x, y, paint));
+
+        foreach (var (runs, lx, ly, p) in lines.Where(l => l.Runs.Count > 0))
         {
             var size = p.FontSize * m.Scale;
-            var style = new TextStyle(size, Bold: p.Bold, Leading: 1.2f);
-            var para = Binder.ParsePara(text, span);
-            var block = TextLayout.Typeset(para, style, float.MaxValue, Wrap.None, fonts);
+            var laid = runs.Select(r =>
+            {
+                var style = new TextStyle(r.Paint.FontSize * m.Scale * (r.Shift != 0 ? 0.62f : 1), Bold: r.Paint.Bold, Leading: 1.2f);
+                return (Run: r, Style: style, Block: TextLayout.Typeset(Binder.ParsePara(r.Text, span), style, float.MaxValue, Wrap.None, fonts));
+            }).ToList();
+            var width = laid.Sum(r => r.Block.Width);
             var (sx, sy) = m.Apply(lx, ly);
             sy += p.Baseline switch { "middle" or "central" => size * 0.35f, "hanging" or "text-before-edge" => size * 0.8f, _ => 0 };
-            var left = p.Anchor switch { "middle" => sx - block.Width / 2, "end" => sx - block.Width, _ => sx };
-            var lineTop = sy - Baseline(0, style);
-            var ink = SvgColor(p.Fill is null or "none" ? "fg" : p.Fill, span, state) ?? _p.Fg;
-            Draw(block, left, lineTop, ink, span);
-            state.Labels.Add((left, sy - size * 0.88f, block.Width, size * 1.1f, span, ink, size));
+            var left = p.Anchor switch { "middle" => sx - width / 2, "end" => sx - width, _ => sx };
+            var at = left;
+            var ink = _p.Fg;
+            foreach (var (run, style, block) in laid)
+            {
+                var baseline = sy - run.Shift * size * (run.Shift > 0 ? 0.42f : 0.18f);
+                var runInk = SvgColor(run.Paint.Fill is null or "none" ? "fg" : run.Paint.Fill, span, state) ?? _p.Fg;
+                if (run.Shift == 0) ink = runInk;
+                Draw(block, at, baseline - Baseline(0, style), runInk, span);
+                at += block.Width;
+            }
+            state.Labels.Add((left, sy - size * 0.88f, width, size * 1.1f, span, ink, size));
         }
     }
 
@@ -344,6 +377,10 @@ public sealed partial class SlideLayouter
             if (bw > 0 && bh > 0 && state.Stroked.FirstOrDefault(s => Crosses(s, bx, by, bw, bh)) is { } crossing)
                 _out.Diagnostics.Add(Diagnostic.Warning("KW321", "A line runs through this label.", l.Span,
                     "Move the label off the line (above it, or beside its end), or route the line around it."));
+            // Half on a shape and half off it: the edge of a filled area cuts the words (inside it or clear of it is fine).
+            else if (bw > 0 && bh > 0 && state.Filled.FirstOrDefault(f => f.Shape.Opacity >= 0.3f && Crosses(f.Shape with { Closed = true }, bx, by, bw, bh)).Shape is not null)
+                _out.Diagnostics.Add(Diagnostic.Warning("KW321", "This label lies across the edge of a filled shape.", l.Span,
+                    "Put it wholly inside the shape or wholly outside it."));
             // What the label sits on: the last filled shape under its middle, else the slide.
             var (cx, cy) = (l.X + l.W / 2, l.Y + l.H / 2);
             var under = state.Filled.LastOrDefault(f => Inside(f.Shape.Points, cx, cy)).Shape;
