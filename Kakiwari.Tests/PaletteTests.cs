@@ -8,6 +8,30 @@ public class PaletteTests
     private static List<RectElement> Rects(Compilation c, int slide = 0) => c.Slides[slide].Elements.OfType<RectElement>().ToList();
 
     [Fact]
+    public void Every_preset_reads_and_its_six_are_told_apart_by_name()
+    {
+        var problems = new List<string>();
+        foreach (var name in Hues.Names)
+        {
+            var t = Theme.Get(name);
+            void Need(string what, Rgb a, Rgb b, double floor)
+            {
+                if (Rgb.Contrast(a, b) < floor) problems.Add($"{name}: {what} {Rgb.Contrast(a, b):0.00} < {floor}");
+            }
+            Need("text/background", t.Fg, t.Bg, 7);
+            Need("text/surface", t.Fg, t.Bg2, 4.5);
+            Need("subtext/background", t.Muted, t.Bg, 4.5);
+            Need("subtext/surface", t.Muted, t.Bg2, 4.5);
+            Need("emphasis/background", t.Accent, t.Bg, 3);
+            Need("on-emphasis/emphasis", t.OnAccent, t.Accent, 4.5);
+            var names = Hues.SlotNames.Select(s => Hues.NameOf(t.Hues.Area(s)!.Value)).ToList();
+            if (names.Distinct().Count() != 6) problems.Add($"{name}: six names {string.Join(",", names)}");
+            if (Rgb.Distance(t.Fg, t.Accent) < 25) problems.Add($"{name}: text and emphasis alike");
+        }
+        Assert.Empty(problems);
+    }
+
+    [Fact]
     public void Colors_written_from_a_preset_are_that_preset_and_a_color_outside_the_six_is_reported()
     {
         // A preset written out is the preset: its grounds, its text, its emphasis.

@@ -401,7 +401,7 @@ public sealed record Palette(Rgb Bg, Rgb Surface, Rgb Fg, Rgb Muted, Rgb Accent,
 public sealed record Hues(string Name, IReadOnlyDictionary<string, Rgb> Colors, IReadOnlyList<string> OrderNames)
 {
     /// <summary>The preset color sets the editor offers for a <c>colors</c> block; `paper` is what a deck has without one.</summary>
-    public static readonly IReadOnlyList<string> Names = ["paper", "field", "classic", "calm", "vivid", "ink"];
+    public static readonly IReadOnlyList<string> Names = ["paper", "field", "classic", "calm", "vivid", "ocean", "slate", "dusk", "sakura", "ember", "night", "ink"];
 
     /// <summary>
     /// A preset as the lines of a <c>colors</c> block: eight colors, as a PowerPoint theme shows them, the background,
@@ -479,6 +479,18 @@ public sealed record Hues(string Name, IReadOnlyDictionary<string, Rgb> Colors, 
                 [("blue", "#597795"), ("orange", "#D9A06A"), ("green", "#7BA582"), ("red", "#C97570"), ("purple", "#9F8DBA"), ("teal", "#6AAAA5")]),
             "vivid" => ("#FFFFFF", "#111418",
                 [("blue", "#2270F0"), ("orange", "#FF7A1A"), ("green", "#1DB954"), ("red", "#FF3B2F"), ("purple", "#8A4DFF"), ("yellow", "#FFD21F")]),
+            "ocean" => ("#F1F5F8", "#102230",
+                [("blue", "#1F5F8B"), ("teal", "#2A9D8F"), ("yellow", "#E9C46A"), ("orange", "#F4A261"), ("red", "#E76F51"), ("purple", "#7B5EA7")]),
+            "slate" => ("#F6F7F9", "#1B2430",
+                [("blue", "#2B4C7E"), ("teal", "#3E8E8A"), ("gray", "#8C8C94"), ("orange", "#D08C3E"), ("green", "#6E8B3D"), ("red", "#A8473F")]),
+            "dusk" => ("#F7F1EC", "#2B1F24",
+                [("pink", "#8E3B66"), ("orange", "#E0742C"), ("yellow", "#D9A93A"), ("blue", "#4A6FA5"), ("teal", "#3A9A97"), ("red", "#C2453B")]),
+            "sakura" => ("#FBF6F7", "#2E2328",
+                [("pink", "#B3446C"), ("blue", "#7FA7D9"), ("green", "#9CC5A1"), ("yellow", "#F2C46D"), ("purple", "#B79AD6"), ("red", "#F09A80")]),
+            "ember" => ("#1A1412", "#F1E8E2",
+                [("orange", "#F28C38"), ("yellow", "#F5C451"), ("red", "#E25F4F"), ("blue", "#7FB3D5"), ("green", "#9ACD7E"), ("purple", "#C792DF")]),
+            "night" => ("#0F1726", "#E6ECF5",
+                [("blue", "#4FC3F7"), ("orange", "#F7B955"), ("green", "#7EE0B5"), ("red", "#FF7A85"), ("purple", "#BC9CFF"), ("yellow", "#FFE066")]),
             "mono" => ("#F7F7F5", "#1C1C1C", [("blue", "#2F64A8")]),
             "ink" => ("#15181D", "#ECE9E2",
                 [("orange", "#F0A43A"), ("blue", "#5B9BE6"), ("green", "#5CC08A"), ("red", "#EF6B5B"), ("purple", "#A68BEB"), ("yellow", "#F2D04A")]),

@@ -70,6 +70,12 @@ and the text on the emphasis are made from them.
 | `classic` | #FAFAF8 | #1C1C1C | #3976CB (blue), #F58C2B (orange), #43A65A (green), #E04A3F (red), #8E63C9 (purple), #F7C631 (yellow) |
 | `calm` | #F4F3EF | #2A2A28 | #597795 (blue), #D9A06A (orange), #7BA582 (green), #C97570 (red), #9F8DBA (purple), #6AAAA5 (teal) |
 | `vivid` | #FFFFFF | #111418 | #2270F0 (blue), #FF7A1A (orange), #1DB954 (green), #FF3B2F (red), #8A4DFF (purple), #FFD21F (yellow) |
+| `ocean` | #F1F5F8 | #102230 | #1F5F8B (blue), #2A9D8F (teal), #E9C46A (yellow), #F4A261 (orange), #E76F51 (red), #7B5EA7 (purple) |
+| `slate` | #F6F7F9 | #1B2430 | #2B4C7E (blue), #3E8E8A (teal), #8C8C94 (gray), #D08C3E (orange), #6E8B3D (green), #A8473F (red) |
+| `dusk` | #F7F1EC | #2B1F24 | #8E3B66 (pink), #E0742C (orange), #D9A93A (yellow), #4A6FA5 (blue), #3A9A97 (teal), #C2453B (red) |
+| `sakura` | #FBF6F7 | #2E2328 | #B3446C (pink), #7FA7D9 (blue), #9CC5A1 (green), #F2C46D (yellow), #B79AD6 (purple), #F09A80 (red) |
+| `ember` (dark) | #1A1412 | #F1E8E2 | #F28C38 (orange), #F5C451 (yellow), #E25F4F (red), #7FB3D5 (blue), #9ACD7E (green), #C792DF (purple) |
+| `night` (dark) | #0F1726 | #E6ECF5 | #4FC3F7 (blue), #F7B955 (orange), #7EE0B5 (green), #FF7A85 (red), #BC9CFF (purple), #FFE066 (yellow) |
 | `ink` (dark) | #15181D | #ECE9E2 | #F0A43A (orange), #5B9BE6 (blue), #5CC08A (green), #EF6B5B (red), #A68BEB (purple), #F2D04A (yellow) |
 
 ```kakiwari
