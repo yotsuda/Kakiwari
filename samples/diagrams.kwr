@@ -5,9 +5,7 @@ deck 図の型
   time 5m
   colors
     background #EEF1EC
-    surface #DDE5DB
     text #16231C
-    subtext #4A5A50
     emphasis #2A7A5E
     color2 #3B78A8
     color3 #E08A35

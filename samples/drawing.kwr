@@ -3,9 +3,7 @@ deck 空はなぜ青いのか
   goal 空の色を、光と空気の粒で説明できる
   colors
     background #FFFFFF
-    surface #F0F2F5
     text #111418
-    subtext #4B5360
     emphasis #2477FF
     color2 #FF7A1A
     color3 #1DB954

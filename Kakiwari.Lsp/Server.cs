@@ -195,6 +195,25 @@ public sealed class Server(JsonRpc rpc)
         finally { _gate.Release(); }
     }
 
+    /// <summary>
+    /// Ctrl+Shift+Down/Up on a `colors` line: the next or previous preset written into the block (the fixed lines
+    /// kept), with ends; a block changed by hand goes to its nearest preset first.
+    /// </summary>
+    [JsonRpcMethod("kakiwari/stepPreset")]
+    public async Task<object> StepPreset(JsonElement p)
+    {
+        await _gate.WaitAsync();   // after the last edit is in
+        try
+        {
+            if (!_documents.TryGetValue(p.GetProperty("uri").GetString()!, out var doc) || doc.Compilation is not { } c) return new { };
+            var (name, edit, end) = ColorsEditor.StepPreset(c.Tree.Text.Text, p.GetProperty("line").GetInt32(), p.GetProperty("step").GetInt32());
+            return end is not null ? new { end, name = ColorsEditor.PresetOf(c.Tree.Text.Text, p.GetProperty("line").GetInt32()).Name }
+                : edit is var (start, stop, text) ? new { name, start, end = stop, text, version = doc.Version, place = Hues.Names.ToList().IndexOf(name!) + 1, of = Hues.Names.Count }
+                : new { };
+        }
+        finally { _gate.Release(); }
+    }
+
     /// <summary>After a color in a `colors` block was changed by hand: the block with the others (not `@fixed`) made to go with it.</summary>
     [JsonRpcMethod("kakiwari/adjustColors")]
     public async Task<object> AdjustColors(JsonElement p)
@@ -564,7 +583,7 @@ public sealed class Server(JsonRpc rpc)
                 lenses.Add(new
                 {
                     range = Range(text, new TextSpan(at, 0)),
-                    command = new { title = Say("Colors: choose a preset…", "色: プリセットを選ぶ…"), command = "kakiwari.choosePreset", arguments = new object[] { uri, line } },
+                    command = new { title = PresetTitle(text.Text, line), command = "kakiwari.choosePreset", arguments = new object[] { uri, line } },
                 });
             }
             return lenses;
@@ -573,6 +592,15 @@ public sealed class Server(JsonRpc rpc)
         {
             _gate.Release();
         }
+    }
+
+    /// <summary>What the CodeLens over a `colors` line says: the preset it is (or is nearest) and how to change it.</summary>
+    private string PresetTitle(string text, int line)
+    {
+        var (name, exact) = ColorsEditor.PresetOf(text, line);
+        return exact
+            ? Say($"Colors: {name} · Ctrl+Shift+↑/↓ to change · choose…", $"色: {name} · Ctrl+Shift+↑/↓ で切り替え · 一覧から選ぶ…")
+            : Say($"Colors: adjusted, nearest {name} · Ctrl+Shift+↑/↓ to a preset · choose…", $"色: 調整済み（{name} に近い） · Ctrl+Shift+↑/↓ でプリセットへ · 一覧から選ぶ…");
     }
 
     [JsonRpcMethod("textDocument/documentSymbol")]

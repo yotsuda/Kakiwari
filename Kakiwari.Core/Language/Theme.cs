@@ -221,16 +221,11 @@ public sealed record Theme(string Name, Rgb Bg, Rgb Bg2, Rgb Fg, Rgb Muted, Rgb 
                 t = t.WithColor("background", t.Fg.Luminance > 0.4 ? Rgb.FromHsl(hue, 0.15, 0.09) : Rgb.FromHsl(hue, 0.08, 0.97))!;
             var light = t.Bg.Luminance > 0.2;
             if (!keys.Contains("surface") && (keys.Contains("background") || keys.Contains("text") || Rgb.Contrast(t.Fg, t.Bg2) < 4.5))
-                t = t.WithColor("surface", t.Bg.Mix(keys.Contains("text") ? t.Fg : light ? Darkest() : Lightest(), light ? 0.06 : 0.08))!;
+                t = t.WithColor("surface", Hues.SurfaceFor(t.Bg, t.Fg))!;
             // The text: the dark or the light one, whichever reads better on both grounds.
             if (!keys.Contains("text") && Math.Min(Rgb.Contrast(t.Fg, t.Bg), Rgb.Contrast(t.Fg, t.Bg2)) < 7)
                 t = t.WithColor("text", new[] { Darkest(), Lightest() }.MaxBy(c => Math.Min(Rgb.Contrast(c, t.Bg), Rgb.Contrast(c, t.Bg2))))!;
-            if (!keys.Contains("subtext"))
-            {
-                var muted = t.Fg.Mix(t.Bg, 0.38);
-                for (var i = 0; i < 10 && (Rgb.Contrast(muted, t.Bg) < 4.6 || Rgb.Contrast(muted, t.Bg2) < 4.6); i++) muted = muted.Mix(t.Fg, 0.12);
-                t = t.WithColor("subtext", muted)!;
-            }
+            if (!keys.Contains("subtext")) t = t.WithColor("subtext", Hues.SubtextFor(t.Bg, t.Bg2, t.Fg))!;
             if (!keys.Contains("line")) t = t.WithColor("line", t.Bg.Mix(t.Fg, 0.18))!;
 
             // What is written but not fixed gives way where it cannot read with the rest: the text first, then the
@@ -410,13 +405,13 @@ public sealed record Hues(string Name, IReadOnlyDictionary<string, Rgb> Colors, 
     public static readonly IReadOnlyList<string> Names = ["paper", "field", "classic", "calm", "vivid", "ink"];
 
     /// <summary>
-    /// A preset as the lines of a <c>colors</c> block: the background, the surface, the text, the subtext and the
-    /// six (each with its name). The line and the text on the emphasis are left to be made from them.
+    /// A preset as the lines of a <c>colors</c> block: eight colors, as a PowerPoint theme shows them, the background,
+    /// the text and the six. The surface, the subtext, the line and the text on the emphasis are made from them.
     /// </summary>
     public static IReadOnlyList<(string Role, Rgb Color, string? Name)>? Preset(string name)
     {
         if (Get(name) is not { } h) return null;
-        var lines = new List<(string, Rgb, string?)> { ("background", h.Bg, null), ("surface", h.Bg2, null), ("text", h.Fg, null), ("subtext", h.Muted, null) };
+        var lines = new List<(string, Rgb, string?)> { ("background", h.Bg, null), ("text", h.Fg, null) };
         lines.AddRange(h.OrderNames.Select((n, i) => (SlotNames[i], h.Areas[n], (string?)n)));
         return lines;
     }
@@ -488,28 +483,46 @@ public sealed record Hues(string Name, IReadOnlyDictionary<string, Rgb> Colors, 
         // text, then six colors in the order parallel things take them, the first being the accent. The six are
         // in their true tones (a sunny yellow, not mustard): areas keep them, lines and words get them darkened
         // (on a dark ground, lightened) to 3:1 by `On`.
-        (string Bg, string Bg2, string Fg, string Muted, (string Name, string Hex)[] Six)? p = name switch
+        // Eight colors each, as a PowerPoint theme shows them: the background, the text, then six in the order
+        // parallel things take them, the first being the emphasis. The surface and the subtext are made from the
+        // background and the text (SurfaceFor, SubtextFor), the same as when a deck writes its own. The six are in
+        // their true tones (a sunny yellow, not mustard): areas keep them, lines and words get them darkened (on a
+        // dark ground, lightened) to 3:1 by `On`.
+        (string Bg, string Fg, (string Name, string Hex)[] Six)? p = name switch
         {
-            "paper" => ("#F5F2EA", "#E9E3D5", "#1F1D1A", "#5A544B",
+            "paper" => ("#F5F2EA", "#1F1D1A",
                 [("red", "#C0502A"), ("blue", "#3E6E9E"), ("green", "#5F8A3E"), ("yellow", "#E8B33F"), ("purple", "#7D5A8C"), ("orange", "#E07B2E")]),
-            "field" => ("#EEF1EC", "#DDE5DB", "#16231C", "#4A5A50",
+            "field" => ("#EEF1EC", "#16231C",
                 [("green", "#2A7A5E"), ("blue", "#3B78A8"), ("orange", "#E08A35"), ("red", "#C9503F"), ("purple", "#7A5FA6"), ("yellow", "#EBC43F")]),
-            "classic" => ("#FAFAF8", "#EDEDEA", "#1C1C1C", "#555555",
+            "classic" => ("#FAFAF8", "#1C1C1C",
                 [("blue", "#3D7DD8"), ("orange", "#F58C2B"), ("green", "#43A65A"), ("red", "#E04A3F"), ("purple", "#8E63C9"), ("yellow", "#F7C631")]),
-            "calm" => ("#F4F3EF", "#E6E4DD", "#2A2A28", "#5E5D58",
+            "calm" => ("#F4F3EF", "#2A2A28",
                 [("blue", "#6E93B8"), ("orange", "#D9A06A"), ("green", "#7BA582"), ("red", "#C97570"), ("purple", "#9F8DBA"), ("teal", "#6AAAA5")]),
-            "vivid" => ("#FFFFFF", "#F0F2F5", "#111418", "#4B5360",
+            "vivid" => ("#FFFFFF", "#111418",
                 [("blue", "#2477FF"), ("orange", "#FF7A1A"), ("green", "#1DB954"), ("red", "#FF3B2F"), ("purple", "#8A4DFF"), ("yellow", "#FFD21F")]),
-            "mono" => ("#F7F7F5", "#EAEAE6", "#1C1C1C", "#575757", [("blue", "#2F64A8")]),
-            "ink" => ("#15181D", "#21262E", "#ECE9E2", "#A9AEB6",
+            "mono" => ("#F7F7F5", "#1C1C1C", [("blue", "#2F64A8")]),
+            "ink" => ("#15181D", "#ECE9E2",
                 [("orange", "#F0A43A"), ("blue", "#5B9BE6"), ("green", "#5CC08A"), ("red", "#EF6B5B"), ("purple", "#A68BEB"), ("yellow", "#F2D04A")]),
             _ => null,
         };
-        if (p is not var (bg, bg2, fg, muted, six)) return null;
+        if (p is not var (bgHex, fgHex, six)) return null;
         var colors = six.ToDictionary(c => c.Name, c => Rgb.Parse(c.Hex));
         // `mono` has one color and no order: parallel things take tints of the accent.
         IReadOnlyList<string> order = name == "mono" ? [] : six.Select(c => c.Name).ToList();
-        return new Hues(name, colors, order) { Areas = colors, Bg = Rgb.Parse(bg), Bg2 = Rgb.Parse(bg2), Fg = Rgb.Parse(fg), Muted = Rgb.Parse(muted) };
+        var (bg, fg) = (Rgb.Parse(bgHex), Rgb.Parse(fgHex));
+        var bg2 = SurfaceFor(bg, fg);
+        return new Hues(name, colors, order) { Areas = colors, Bg = bg, Bg2 = bg2, Fg = fg, Muted = SubtextFor(bg, bg2, fg) };
+    }
+
+    /// <summary>The surface a background and text make: the background a shade toward the text.</summary>
+    public static Rgb SurfaceFor(Rgb bg, Rgb fg) => bg.Mix(fg, bg.Luminance > 0.2 ? 0.07 : 0.08);
+
+    /// <summary>The subtext: between the text and the background, as near the background as still reads on both grounds (4.5:1).</summary>
+    public static Rgb SubtextFor(Rgb bg, Rgb bg2, Rgb fg)
+    {
+        var muted = fg.Mix(bg, 0.42);
+        for (var i = 0; i < 12 && (Rgb.Contrast(muted, bg) < 4.6 || Rgb.Contrast(muted, bg2) < 4.6); i++) muted = muted.Mix(fg, 0.1);
+        return muted;
     }
 
     /// <summary>What each color name stands for, to find the nearest color of a palette that lacks it, and to name a color made.</summary>

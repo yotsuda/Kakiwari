@@ -104,6 +104,26 @@ function onColorEdited(e: vscode.TextDocumentChangeEvent): void {
     }, 700));
 }
 
+/**
+ * Ctrl+Shift+Down/Up on a `colors` line: the next or previous preset, written in at once (the `@fixed` lines
+ * kept), so the look can be stepped through in the preview. The presets have ends; each step is one edit.
+ */
+async function stepPreset(editor: vscode.TextEditor, line: number, step: number): Promise<void> {
+    const uri = editor.document.uri.toString();
+    const version = editor.document.version;
+    const answer = await client!.sendRequest<{ name?: string; start?: number; end?: number | string; text?: string; version?: number; place?: number; of?: number }>(
+        'kakiwari/stepPreset', { uri, line, step });
+    if (typeof answer.end === 'string') {
+        vscode.window.setStatusBarMessage(answer.end === 'first'
+            ? vscode.l10n.t('Kakiwari: {0} is the first preset', answer.name ?? '')
+            : vscode.l10n.t('Kakiwari: {0} is the last preset', answer.name ?? ''), 2000);
+        return;
+    }
+    if (answer.text === undefined || editor.document.version !== version) return;
+    await replaceLines(uri, { start: answer.start, end: answer.end as number, text: answer.text });
+    vscode.window.setStatusBarMessage(vscode.l10n.t('Kakiwari: colors {0} ({1}/{2})', answer.name ?? '', answer.place ?? 0, answer.of ?? 0), 2000);
+}
+
 async function replaceLines(uri: string, answer: { start?: number; end?: number; text?: string }): Promise<void> {
     if (answer.start === undefined || answer.end === undefined || answer.text === undefined) return;
     const document = vscode.workspace.textDocuments.find(d => d.uri.toString() === uri);
@@ -122,10 +142,15 @@ async function replaceLines(uri: string, answer: { start?: number; end?: number;
 
 let onKind = false;
 
-/** The kind word of a `slide` or `panel` line, when the cursor is on it (or just after it). */
+/**
+ * Where the stepping keys work: on the kind word of a `slide` or `panel` line (or just after it), or anywhere
+ * on a `colors` line, where they step through the presets.
+ */
 function kindAt(editor: vscode.TextEditor): { keyword: string; kind: string; range: vscode.Range } | undefined {
     if (editor.document.languageId !== 'kakiwari' || !editor.selection.isEmpty) return undefined;
     const pos = editor.selection.active;
+    const colors = /^(\s*)colors\s*$/.exec(editor.document.lineAt(pos.line).text);
+    if (colors) return { keyword: 'colors', kind: '', range: new vscode.Range(pos.line, colors[1].length, pos.line, colors[1].length + 6) };
     const m = /^(\s*)(slide|panel)( +)(\S+)/.exec(editor.document.lineAt(pos.line).text);
     if (!m || (m[2] === 'slide') !== (m[1].length === 0)) return undefined;
     const start = m[1].length + m[2].length + m[3].length;
@@ -152,6 +177,10 @@ async function stepKind(step: number, by: 'kind' | 'category'): Promise<void> {
     const editor = vscode.window.activeTextEditor;
     const at = editor ? kindAt(editor) : undefined;
     if (!editor || !client || !at) return;
+    if (at.keyword === 'colors') {
+        if (by === 'kind') await stepPreset(editor, at.range.start.line, step);
+        return;
+    }
     const version = editor.document.version;
     const answer = await client.sendRequest<{ kind?: string; end?: 'first' | 'last'; from?: string }>('kakiwari/nextKind',
         { uri: editor.document.uri.toString(), line: at.range.start.line, step, by });

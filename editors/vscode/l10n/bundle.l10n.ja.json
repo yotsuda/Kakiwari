@@ -16,6 +16,9 @@
   "Kakiwari: the language server (kakiwari-lsp) was not found. Build Kakiwari.Lsp, or set kakiwari.server.path.": "Kakiwari: 言語サーバー（kakiwari-lsp）が見つかりません。Kakiwari.Lsp をビルドするか、kakiwari.server.path を設定してください。",
   "Kakiwari: {0} is the first kind": "Kakiwari: {0} が最初の型です",
   "Kakiwari: {0} is the last kind": "Kakiwari: {0} が最後の型です",
+  "Kakiwari: colors {0} ({1}/{2})": "Kakiwari: 色 {0}（{1}/{2}）",
+  "Kakiwari: {0} is the first preset": "Kakiwari: {0} が最初のプリセットです",
+  "Kakiwari: {0} is the last preset": "Kakiwari: {0} が最後のプリセットです",
   "Kakiwari: a preset for every color role (lines marked @fixed are kept)": "Kakiwari: すべての色の役割に当てるプリセット（@fixed の行はそのまま）",
 
 

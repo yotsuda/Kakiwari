@@ -5,9 +5,7 @@ deck 画像の見せ方
   time 5m
   colors
     background #15181D
-    surface #21262E
     text #ECE9E2
-    subtext #A9AEB6
     emphasis #F0A43A
     color2 #5B9BE6
     color3 #5CC08A

@@ -51,6 +51,41 @@ public static class ColorsEditor
     }
 
     /// <summary>
+    /// The preset the block is, or is nearest (its colors as close as can be to one of the presets): the name,
+    /// and whether it is that preset exactly. A block with no colors in it is `paper`, the deck's default.
+    /// </summary>
+    public static (string Name, bool Exact) PresetOf(string text, int colorsLine)
+    {
+        var (all, _, start, end) = Read(text, colorsLine);
+        var free = all.Where(e => !e.Fixed).ToList();
+        if (free.Count == 0) return ("paper", true);
+        // Exactly a preset: the block is what writing that preset into it gives (its fixed lines and all).
+        var block = string.Join("\n", text.Split('\n').Skip(start).Take(end - start).Select(l => l.TrimEnd('\r'))) + "\n";
+        if (Hues.Names.FirstOrDefault(n => Preset(text, colorsLine, n)?.Text == block) is { } exact) return (exact, true);
+        var nearest = Hues.Names.MinBy(n =>
+        {
+            var lines = Hues.Preset(n)!;
+            return free.Sum(e => lines.Where(l => l.Role == e.Role).Select(l => Rgb.Distance(l.Color, e.Color)).DefaultIfEmpty(0).First());
+        })!;
+        return (nearest, false);
+    }
+
+    /// <summary>
+    /// The next or previous preset written into the block (Ctrl+Shift+Down/Up on the `colors` line), along
+    /// the presets in their order, with ends. A block that has been changed by hand steps to the preset it is
+    /// nearest first. The name it steps to and the edit; or, at an end, which end.
+    /// </summary>
+    public static (string? Name, (int Start, int End, string Text)? Edit, string? End) StepPreset(string text, int colorsLine, int step)
+    {
+        var (now, exact) = PresetOf(text, colorsLine);
+        var names = Hues.Names.ToList();
+        var target = exact ? names.IndexOf(now) + Math.Sign(step) : names.IndexOf(now);
+        if (target < 0) return (null, null, "first");
+        if (target >= names.Count) return (null, null, "last");
+        return (names[target], Preset(text, colorsLine, names[target]), null);
+    }
+
+    /// <summary>
     /// After the color on <paramref name="changedLine"/> was changed by hand: the block with every other color
     /// not marked <c>@fixed</c> made again to go with it and with the fixed ones (from one of the six, the
     /// others around the wheel; from the background or the text, the surface, subtext and line).

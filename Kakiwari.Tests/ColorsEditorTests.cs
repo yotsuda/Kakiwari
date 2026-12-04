@@ -14,7 +14,7 @@ public class ColorsEditorTests
         Assert.Equal(9, end);
         Assert.Contains("    background #15181D\n", text);
         Assert.Contains("    color2 orange @fixed\n", text);   // kept as written, a name and all
-        Assert.Equal(10, text.Split('\n', StringSplitOptions.RemoveEmptyEntries).Length);
+        Assert.Equal(8, text.Split('\n', StringSplitOptions.RemoveEmptyEntries).Length);   // eight colors: background, text and the six
         // What it writes compiles to a clean deck.
         var lines = Deck.Split('\n').ToList();
         lines.RemoveRange(start, end - start);
@@ -70,6 +70,37 @@ public class ColorsEditorTests
         // Written by hand alone, the deck makes the same: the surface written, the rest made to read.
         var alone = Compilation.Create("deck d\n  colors\n    surface #106448\n\nslide text/statement\n  point p\n");
         Assert.DoesNotContain(alone.Diagnostics, d => d.Code == "KW205");
+    }
+
+    [Fact]
+    public void The_keys_step_through_the_presets_with_ends_from_the_nearest()
+    {
+        static string Apply(string text, (int Start, int End, string Text) edit)
+        {
+            var lines = text.Split('\n').ToList();
+            lines.RemoveRange(edit.Start, edit.End - edit.Start);
+            lines.Insert(edit.Start, edit.Text.TrimEnd('\n'));
+            return string.Join("\n", lines);
+        }
+        var deck = "deck d\n  colors\n\nslide text/statement\n  point p\n";
+        Assert.Equal(("paper", true), ColorsEditor.PresetOf(deck, 1));               // nothing written: paper
+        var (name, edit, end) = ColorsEditor.StepPreset(deck, 1, 1);
+        Assert.Equal("field", name);
+        deck = Apply(deck, edit!.Value);
+        Assert.Equal(("field", true), ColorsEditor.PresetOf(deck, 1));
+        Assert.Equal("first", ColorsEditor.StepPreset(Apply(deck, ColorsEditor.Preset(deck, 1, "paper")!.Value), 1, -1).End);
+        Assert.Equal("last", ColorsEditor.StepPreset(Apply(deck, ColorsEditor.Preset(deck, 1, "ink")!.Value), 1, 1).End);
+        // Changed by hand: the first step goes to the nearest preset, not past it.
+        var touched = deck.Replace("emphasis #2A7A5E", "emphasis #2B7B5F");
+        Assert.Equal(("field", false), ColorsEditor.PresetOf(touched, 1));
+        Assert.Equal("field", ColorsEditor.StepPreset(touched, 1, 1).Name);
+        // A fixed line kept, the steps still go on.
+        var kept = deck.Replace("  colors\n", "  colors\n    emphasis #1B3A6B @fixed\n");
+        var step1 = ColorsEditor.StepPreset(kept, 1, 1);
+        kept = Apply(kept, step1.Edit!.Value);
+        Assert.Contains("emphasis #1B3A6B @fixed", kept);
+        Assert.Equal((step1.Name!, true), ColorsEditor.PresetOf(kept, 1));
+        Assert.NotEqual(step1.Name, ColorsEditor.StepPreset(kept, 1, 1).Name);
     }
 
     [Fact]

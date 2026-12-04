@@ -58,24 +58,25 @@ deck Quarterly review
     emphasis #1B3A6B
 ```
 
-For a whole look, write a preset out (the editor's CodeLens over `colors` does the same):
+For a whole look, write a preset out (the editor's CodeLens over `colors` does the same, and
+Ctrl+Shift+↑/↓ on the `colors` line steps through them). A preset is eight colors, as a PowerPoint
+theme shows its colors: the background, the text and the six; the surface, the subtext, the line
+and the text on the emphasis are made from them.
 
-| preset | background | surface | text | subtext | emphasis, color2 … color6 |
-|---|---|---|---|---|---|
-| `paper` (the default) | #F5F2EA | #E9E3D5 | #1F1D1A | #5A544B | #C0502A (red), #3E6E9E (blue), #5F8A3E (green), #E8B33F (yellow), #7D5A8C (purple), #E07B2E (orange) |
-| `field` | #EEF1EC | #DDE5DB | #16231C | #4A5A50 | #2A7A5E (green), #3B78A8 (blue), #E08A35 (orange), #C9503F (red), #7A5FA6 (purple), #EBC43F (yellow) |
-| `classic` | #FAFAF8 | #EDEDEA | #1C1C1C | #555555 | #3D7DD8 (blue), #F58C2B (orange), #43A65A (green), #E04A3F (red), #8E63C9 (purple), #F7C631 (yellow) |
-| `calm` | #F4F3EF | #E6E4DD | #2A2A28 | #5E5D58 | #6E93B8 (blue), #D9A06A (orange), #7BA582 (green), #C97570 (red), #9F8DBA (purple), #6AAAA5 (teal) |
-| `vivid` | #FFFFFF | #F0F2F5 | #111418 | #4B5360 | #2477FF (blue), #FF7A1A (orange), #1DB954 (green), #FF3B2F (red), #8A4DFF (purple), #FFD21F (yellow) |
-| `ink` (dark) | #15181D | #21262E | #ECE9E2 | #A9AEB6 | #F0A43A (orange), #5B9BE6 (blue), #5CC08A (green), #EF6B5B (red), #A68BEB (purple), #F2D04A (yellow) |
+| preset | background | text | emphasis, color2 … color6 |
+|---|---|---|---|
+| `paper` (the default) | #F5F2EA | #1F1D1A | #C0502A (red), #3E6E9E (blue), #5F8A3E (green), #E8B33F (yellow), #7D5A8C (purple), #E07B2E (orange) |
+| `field` | #EEF1EC | #16231C | #2A7A5E (green), #3B78A8 (blue), #E08A35 (orange), #C9503F (red), #7A5FA6 (purple), #EBC43F (yellow) |
+| `classic` | #FAFAF8 | #1C1C1C | #3D7DD8 (blue), #F58C2B (orange), #43A65A (green), #E04A3F (red), #8E63C9 (purple), #F7C631 (yellow) |
+| `calm` | #F4F3EF | #2A2A28 | #6E93B8 (blue), #D9A06A (orange), #7BA582 (green), #C97570 (red), #9F8DBA (purple), #6AAAA5 (teal) |
+| `vivid` | #FFFFFF | #111418 | #2477FF (blue), #FF7A1A (orange), #1DB954 (green), #FF3B2F (red), #8A4DFF (purple), #FFD21F (yellow) |
+| `ink` (dark) | #15181D | #ECE9E2 | #F0A43A (orange), #5B9BE6 (blue), #5CC08A (green), #EF6B5B (red), #A68BEB (purple), #F2D04A (yellow) |
 
 ```kakiwari
 deck Night sky
   colors
     background #15181D
-    surface #21262E
     text #ECE9E2
-    subtext #A9AEB6
     emphasis #F0A43A
     color2 #5B9BE6
     color3 #5CC08A
