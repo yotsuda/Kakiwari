@@ -26,7 +26,7 @@ public class ThemeTests : IDisposable
         var path = Path.Combine(Samples, "acme", "review.kwr");
         var c = Compilation.Create(File.ReadAllText(path), path);
         Assert.Empty(c.Diagnostics.Where(d => d.Severity != Severity.Info));
-        Assert.Equal("Noto Serif JP", c.Deck.Theme.HeadFamily);
+        Assert.Equal("Noto Sans JP", c.Deck.Theme.HeadFamily);
         Assert.Equal(Rgb.Parse("#1B3A6B"), c.Deck.Theme.Accent);
 
         var content = c.Slides[2];

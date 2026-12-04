@@ -8,8 +8,9 @@ theme plain
     emphasis #1B3A6B
     on-emphasis #F7F6F2
     line #CBD3DE
+  // A face every machine has: the ones Kakiwari ships. A face not installed is measured with Noto Sans JP (KW210).
   fonts
-    head Noto Serif JP
+    head Noto Sans JP
     body Noto Sans JP
   logo logo.png
   logo-inverse logo-inverse.png

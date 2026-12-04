@@ -16,8 +16,8 @@ jobs:
   test:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: '10.0.x'
       - run: dotnet test -c Release
@@ -47,13 +47,13 @@ jobs:
           - { rid: osx-x64,        target: darwin-x64   }
           - { rid: osx-arm64,      target: darwin-arm64 }
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: '10.0.x'
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
-          node-version: '20'
+          node-version: '22'
       - name: Publish the language server and the MCP server (${{ matrix.rid }})
         # Both into server/: they share every file they both have. Self-contained, so no .NET is
         # needed on the user's machine; not single-file, so nothing is unpacked at each start.
@@ -98,8 +98,8 @@ jobs:
       matrix:
         rid: [ win-x64, win-arm64, linux-x64, linux-arm64, osx-x64, osx-arm64 ]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: '10.0.x'
       - name: Publish kakiwari and kakiwari-mcp (${{ matrix.rid }})
