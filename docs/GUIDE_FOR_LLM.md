@@ -54,11 +54,15 @@ template of its own).
 A backdrop is drawn in the deck's colors by role, so a `colors` block repaints it: choose the
 theme for its shapes and the colors for the subject. A theme also frames the content: the larger
 its design (`band`, `panel`, `arc`, `bold`), the narrower the room it leaves, and a `side` headline
-stands in a column at the left, up to four lines, with the content beside it. A dense deck (four
-cards in a row, wide tables, long headlines) fits best in `plain`, `studio`, `frame` or `stage`.
+stands in a column at the left, up to four lines, with the content beside it; a slide whose content
+does not fit beside the column (long code lines, a wide chart) is laid out again with its headline at
+the top across the slide, the theme's design made thin (`wide`), so a theme never makes a slide
+overflow that `plain` holds. A dense deck (four cards in a row, wide tables, long headlines) still
+reads most evenly in `plain`, `studio`, `frame` or `stage`.
 Kakiwari lays every slide out in its theme's frame and measures it there, so nothing is left to
 fit by hand. A `theme` block can draw its own with `backdrop`
-(`base`, `cover`, `divider`, `closing`) and a ```svg fence (viewBox 0 0 1920 1080, colors as
+(`base`, `cover`, `divider`, `closing`, and `wide` for the slides laid out wide under a headline
+column) and a ```svg fence (viewBox 0 0 1920 1080, colors as
 roles), or none with `backdrop cover` and nothing under it; `frame base 640 128 1792 920` gives a
 role its content's rectangle, and `headline side 520` (`on emphasis` over a band of it) its
 headline column. In PowerPoint each backdrop is a

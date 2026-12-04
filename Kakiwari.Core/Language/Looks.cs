@@ -45,7 +45,7 @@ public sealed record Headline(string Place, float Width = 0, string? Ground = nu
 public static class Looks
 {
     /// <summary>The roles a backdrop is drawn for: content slides, the cover, a section's divider, the closing slide.</summary>
-    public static readonly IReadOnlyList<string> Roles = ["base", "cover", "divider", "closing"];
+    public static readonly IReadOnlyList<string> Roles = ["base", "cover", "divider", "closing", "wide"];
 
     /// <summary>The presets, in alphabetical order (as the editor lists and steps through them); `plain` is what a deck has without one.</summary>
     public static readonly IReadOnlyList<string> Names = ["arc", "band", "bold", "column", "frame", "horizon", "notebook", "panel", "plain", "ribbon", "stage", "studio"];
@@ -78,7 +78,8 @@ public static class Looks
         "frame" => new("frame", "paper", "A fine frame round the slide with squares at its corners. Formal talks, history, culture.", FrameLook),
         "notebook" => new("notebook", "sakura", "Ruled lines, a margin line and punched holes, like a notebook. Classes, study notes, children.", Notebook)
         {
-            Frames = new Dictionary<string, Frame> { ["base"] = Frame.Default with { Left = 176 }, ["cover"] = Frame.Default with { Left = 176 }, ["divider"] = Frame.Default with { Left = 176 }, ["closing"] = Frame.Default with { Left = 176 } },
+            // Paper's margin at the left (the holes and the margin line), a narrower one at the right.
+            Frames = new Dictionary<string, Frame> { ["base"] = Frame.Default with { Left = 176, Right = 1840 }, ["cover"] = Frame.Default with { Left = 176, Right = 1840 }, ["divider"] = Frame.Default with { Left = 176, Right = 1840 }, ["closing"] = Frame.Default with { Left = 176, Right = 1840 } },
         },
         "panel" => new("panel", "calm", "A pale panel down the left holding the headline, the content beside it. Explaining, comparing, reading slides.", Panel)
         {
@@ -153,6 +154,8 @@ public static class Looks
         ["cover"] = Svg(Rect(0, 0, 220, 1080, "emphasis") + "\n" + Rect(220, 0, 12, 1080, "color2")),
         ["divider"] = Svg(Rect(0, 0, 640, 1080, "emphasis") + "\n" + Rect(640, 0, 10, 1080, "color2")),
         ["closing"] = Svg(Rect(0, 0, 112, 1080, "text") + "\n" + Rect(112, 0, 12, 1080, "color2")),
+        // A slide whose content needs the width (it overflowed beside the band): the band thin, the headline at the top.
+        ["wide"] = Svg(Rect(0, 0, 48, 1080, "emphasis") + "\n" + Rect(48, 0, 8, 1080, "color2")),
     };
 
     private const string BoldLeft = "<polygon points=\"0,0 420,0 600,1080 0,1080\" fill=\"emphasis\"/>\n<polygon points=\"432,0 482,0 662,1080 612,1080\" fill=\"color2\"/>";
@@ -174,6 +177,7 @@ public static class Looks
         ["divider"] = Svg(Rect(0, 0, 96, 1080, "emphasis") + "\n" + Rect(96, 0, 8, 1080, "color2")),
         ["closing"] = Svg(Rect(0, 0, 96, 1080, "text", "0.9") + "\n" + Rect(96, 0, 8, 1080, "text", "0.4") + "\n"
             + "<circle cx=\"1920\" cy=\"0\" r=\"300\" fill=\"none\" stroke=\"text\" stroke-width=\"10\" opacity=\"0.35\"/>"),
+        ["wide"] = Svg(Rect(0, 0, 48, 1080, "emphasis") + "\n" + Rect(48, 0, 6, 1080, "color2")),
     };
 
     private static readonly string FrameLines = string.Join("\n",
@@ -209,6 +213,8 @@ public static class Looks
         ["divider"] = Svg(Rect(1100, 0, 820, 1080, "surface") + "\n" + Rect(1100, 0, 12, 940, "emphasis")),
         // On the emphasis, the panel in a lighter tint of it, its edge a line of the words' color.
         ["closing"] = Svg(Rect(0, 0, 700, 1080, "text", "0.14") + "\n" + Rect(700, 0, 10, 1080, "text", "0.6")),
+        // A slide whose content needs the width: the panel a thin strip, the headline at the top.
+        ["wide"] = Svg(Rect(0, 0, 56, 1080, "surface")),
     };
 
     private static readonly IReadOnlyDictionary<string, string> Stage = new Dictionary<string, string>

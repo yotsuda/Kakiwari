@@ -34,9 +34,26 @@ public class LookTests
     }
 
     [Fact]
-    public void A_theme_does_not_make_the_front_slides_overflow_that_plain_holds()
+    public void A_slide_too_full_beside_the_headline_column_is_laid_out_wide()
     {
-        // The cover, the dividers and the closing of every sample, under every theme: what fits plain fits there.
+        // band: a short slide keeps its headline in the band; one with a line of code wider than beside it goes wide,
+        // the headline at the top, over the band made thin.
+        const string head = "deck d\n  theme band\n\n";
+        var fits = Compilation.Create(head + "slide list/cards\n  point Short\n  - One\n  - Two\n");
+        var wide = Compilation.Create(head + "slide text/code\n  point Long lines\n  ```csharp\n  var reused = Reuse(green, previous.Green, everything, that, was, kept, from, the, last, tree);\n  ```\n");
+        Assert.DoesNotContain(wide.Diagnostics, d => d.Code is "KW301" or "KW302");
+        float HeadlineLeft(Compilation c) => c.Slides[0].Elements.OfType<TextBox>().First().X;
+        float BandWidth(Compilation c) => c.Slides[0].Elements.Take(c.Slides[0].Backdrop).OfType<ShapeElement>().Max(s => s.Box.X + s.Box.W);
+        Assert.True(BandWidth(fits) > 600 && HeadlineLeft(fits) < 600, "the headline on the band");
+        Assert.True(BandWidth(wide) < 100 && HeadlineLeft(wide) >= Frame.Default.Left, "the band thin, the headline at the top");
+    }
+
+
+    [Fact]
+    public void A_theme_does_not_make_a_slide_overflow_that_plain_holds()
+    {
+        // Every slide of every sample, under every theme: what fits plain fits there (a slide too full beside a
+        // headline column is laid out wide).
         var samples = Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "samples");
         static string WithTheme(string text, string look)
         {
@@ -46,9 +63,8 @@ public class LookTests
             else if (lines.FindIndex(l => l.StartsWith("deck", StringComparison.Ordinal)) is var deck and >= 0) lines.Insert(deck + 1, "  theme " + look);
             return string.Join("\n", lines);
         }
-        static HashSet<int> Over(Compilation c) => c.Diagnostics.Where(d => d.Code == "KW301")
-            .Select(d => c.Deck.Slides.FindIndex(s => s.Node.Span.Contains(d.Span.Start)))
-            .Where(i => i >= 0 && c.Deck.Slides[i].Kind?.Category == "deck").ToHashSet();
+        static HashSet<int> Over(Compilation c) => c.Diagnostics.Where(d => d.Code is "KW301" or "KW302" or "KW311")
+            .Select(d => c.Deck.Slides.FindIndex(s => s.Node.Span.Contains(d.Span.Start))).Where(i => i >= 0).ToHashSet();
         foreach (var file in Directory.GetFiles(samples, "*.kwr", SearchOption.AllDirectories))
         {
             var text = File.ReadAllText(file);

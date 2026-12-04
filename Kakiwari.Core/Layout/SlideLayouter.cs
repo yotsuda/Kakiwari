@@ -50,13 +50,32 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
     /// <summary>This slide's frame, from the theme: where its content goes.</summary>
     private Frame _frame = Frame.Default;
 
-    /// <summary>The kind of slide a theme draws and frames apart: the cover, a divider, the closing slide, or the rest (none for a photo).</summary>
-    private static string? RoleOf(Slide slide) => slide.Kind.Name switch
+    /// <summary>
+    /// The kind of slide a theme draws and frames apart: the cover, a divider, the closing slide, or the rest (none for a
+    /// photo); the rest laid out wide (<see cref="_wide"/>) is the theme's `wide`.
+    /// </summary>
+    private string? RoleOf(Slide slide) => slide.Kind.Name switch
     {
         "photo" => null,
         "cover" or "divider" or "closing" => slide.Kind.Name,
-        _ => "base",
+        _ => _wide ? "wide" : "base",
     };
+
+    /// <summary>
+    /// A slide of a theme with a headline column, laid out again with the headline at the top and the content across
+    /// the frame, because beside the column it overflowed: its frame and backdrop are the theme's `wide`.
+    /// </summary>
+    private bool _wide;
+
+    /// <summary>
+    /// Whether a slide may be laid out wide: a body slide under a headline column, where the theme draws a `wide`
+    /// backdrop (or puts the column on no ground, so its `base` serves).
+    /// </summary>
+    private bool CanWiden(Slide slide) => slide.Kind.Name is not ("photo" or "cover" or "divider" or "closing")
+        && deck.Theme.Headline is { Side: true } column && (column.Ground is null || deck.Theme.Backdrops.ContainsKey("wide"));
+
+    /// <summary>What a slide too full beside a headline column reports: an overflow, a line too wide, a headline too long.</summary>
+    private static int Crowded(SlideLayout layout) => layout.Diagnostics.Count(d => d.Code is "KW301" or "KW302" or "KW311");
     private Palette _p = null!;
     private Slide _slide = null!;
     private float _bottomLimit;
@@ -99,7 +118,20 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
     public SlideLayout Layout(Slide slide)
     {
         _grow = 1;
+        _wide = false;
         var layout = Pass(slide, null);
+        // Too full beside a headline column: laid out again with the headline at the top, kept if it reports less.
+        if (CanWiden(slide) && Crowded(layout) > 0)
+        {
+            _wide = true;
+            var wide = Pass(slide, null);
+            if (Crowded(wide) < Crowded(layout)) layout = wide;
+            else
+            {
+                _wide = false;
+                layout = Pass(slide, null);   // the parts of a build are read from the last pass
+            }
+        }
         // A few short items under a headline leave most of the slide empty, and small text in it is what the back
         // of the room cannot read. Such a slide is set again larger (up to 1.5 times), so that its content fills
         // about three quarters of the room; the larger setting is kept only if it reports nothing new (no
@@ -1413,7 +1445,7 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
             var heading = Typeset(point, Sub with { Bold = true, Leading = 1.3f }, AreaWidth, Wrap.Balance);
             return Draw(heading, AreaLeft, AreaTop, _p.Fg, point.Span) + 28;
         }
-        if (deck.Theme.Headline is { Side: true } column) return SideHeadline(point, column);
+        if (!_wide && deck.Theme.Headline is { Side: true } column) return SideHeadline(point, column);
         var top = Kicker(AreaTop);
         if (point is null) return BodyStarts(Tags(top, top));
         var blocks = Typeset(point, Head, AreaWidth, Wrap.Balance);
