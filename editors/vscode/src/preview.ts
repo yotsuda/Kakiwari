@@ -410,13 +410,15 @@ ${faces}
         el = document.createElement('div');
         el.className = 'slide';
         el.innerHTML = '<div class="label"></div><div class="frame"></div>';
-        // A click goes to what it lands on: the smallest block of text, shape or item under it; elsewhere, the slide's first line.
+        // A click goes to what it lands on: the smallest block of text, shape or item under it; elsewhere, or with two or
+        // three slides to a row, the slide's first line.
         // The server knows the shapes: it says what the click lands on, by their outlines, not their boxes.
         el.addEventListener('click', e => {
           clickedAt = Date.now();
           const svg = el.querySelector('.frame svg');
           const start = Number(el.dataset.start);
-          if (!svg) { vscode.postMessage({ type: 'reveal', line: start }); return; }
+          // Two or three to a row is for finding a slide: a click goes to its first line. One to a row, to what it lands on.
+          if (!svg || main.dataset.columns !== '1') { vscode.postMessage({ type: 'reveal', line: start }); return; }
           const r = svg.getBoundingClientRect();
           vscode.postMessage({ type: 'hit', slide: Number(el.dataset.index), x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height, line: start });
         });
