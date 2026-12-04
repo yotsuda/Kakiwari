@@ -7,11 +7,11 @@ deck 図の型
     background #EEF1EC
     text #16231C
     emphasis #2A7A5E
+    inv-emphasis #599882
     color2 #3B78A8
     color3 #E08A35
     color4 #C9503F
     color5 #EBC43F
-    inv-emphasis #599882
 
 slide process/timeline
   point アイデアから公開まで、1 年で進める

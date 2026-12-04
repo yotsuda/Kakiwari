@@ -127,7 +127,7 @@ public sealed record Theme(string Name, Rgb Bg, Rgb Bg2, Rgb Fg, Rgb Muted, Rgb 
     /// series), the `on-emphasis` text set on it, `color2` … `color5`, the colors of the next series and items, and
     /// `inv-emphasis`, the emphasis of an inverse page.
     /// </summary>
-    public static readonly IReadOnlyList<string> ColorNames = ["background", "surface", "text", "subtext", "line", "emphasis", "on-emphasis", "color2", "color3", "color4", "color5", "inv-emphasis"];
+    public static readonly IReadOnlyList<string> ColorNames = ["background", "surface", "text", "subtext", "line", "emphasis", "inv-emphasis", "on-emphasis", "color2", "color3", "color4", "color5"];
 
     /// <summary>
     /// The theme with one role given a color of the author's own (a corporate color): a ground, the text, the
@@ -422,8 +422,10 @@ public sealed record Hues(string Name, IReadOnlyDictionary<string, Rgb> Colors, 
     {
         if (Get(name) is not { } h) return null;
         var lines = new List<(string, Rgb, string?)> { ("background", h.Bg, null), ("text", h.Fg, null) };
-        lines.AddRange(h.OrderNames.Select(n => (n, h.Areas[n], (string?)null)));
+        // The emphasis and the inverse page's emphasis together, then the other four.
+        lines.AddRange(h.OrderNames.Take(1).Select(n => (n, h.Areas[n], (string?)null)));
         lines.Add(("inv-emphasis", h.Inv, null));
+        lines.AddRange(h.OrderNames.Skip(1).Select(n => (n, h.Areas[n], (string?)null)));
         return lines;
     }
 

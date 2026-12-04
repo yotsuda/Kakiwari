@@ -62,9 +62,9 @@ colors its things by itself: you do not color anything, the roles do.
 | `subtext` | notes, captions, labels, axes, the `sub` line |
 | `line` | rules and gridlines |
 | `emphasis` | a `@key`, a `**strong**` word, a kicker, a closing slide, the first series |
+| `inv-emphasis` | the emphasis on a `tone inverse` page |
 | `on-emphasis` | words set on the emphasis |
 | `color2` … `color5` | the next series, slices, cards, steps |
-| `inv-emphasis` | the emphasis on a `tone inverse` page |
 
 A `tone inverse` slide is the page the other way round: the `text` color is its ground and the
 `background` color its words (a dark page in a light deck: light, a night sky, a drawing that
@@ -93,32 +93,31 @@ Ctrl+Shift+↑/↓ on the `colors` line steps through them). A preset is eight c
 theme shows its colors: the background, the text, the five and `inv-emphasis`; the surface, the
 subtext, the line and the text on the emphasis are made from them.
 
-| preset | background | text | emphasis, color2 … color5 | inv-emphasis |
-|---|---|---|---|---|
-| `paper` (the default) | #F5F2EA | #1F1D1A | #C0502A (red), #3E6E9E (blue), #5F8A3E (green), #E8B33F (yellow), #E07B2E (orange) | #CB6D4E |
-| `field` | #EEF1EC | #16231C | #2A7A5E (green), #3B78A8 (blue), #E08A35 (orange), #C9503F (red), #EBC43F (yellow) | #599882 |
-| `classic` | #FAFAF8 | #1C1C1C | #3976CB (blue), #F58C2B (orange), #43A65A (green), #E04A3F (red), #F7C631 (yellow) | #5086D1 |
-| `calm` | #F4F3EF | #2A2A28 | #597795 (blue), #D9A06A (orange), #7BA582 (green), #C97570 (red), #6AAAA5 (teal) | #7D95AC |
-| `vivid` | #FFFFFF | #111418 | #2270F0 (blue), #FF7A1A (orange), #1DB954 (green), #FF3B2F (red), #FFD21F (yellow) | #2F79F1 |
-| `ocean` | #F1F5F8 | #102230 | #1F5F8B (blue), #2A9D8F (teal), #E9C46A (yellow), #F4A261 (orange), #E76F51 (red) | #618FAE |
-| `slate` | #F6F7F9 | #1B2430 | #2B4C7E (blue), #3E8E8A (teal), #D08C3E (orange), #6E8B3D (green), #A8473F (red) | #7E91B1 |
-| `dusk` | #F7F1EC | #2B1F24 | #8E3B66 (pink), #E0742C (orange), #D9A93A (yellow), #4A6FA5 (blue), #C2453B (red) | #B47D99 |
-| `sakura` | #FBF6F7 | #2E2328 | #B3446C (pink), #7FA7D9 (blue), #9CC5A1 (green), #F2C46D (yellow), #B79AD6 (purple) | #C87996 |
-| `ember` (dark) | #1A1412 | #F1E8E2 | #F28C38 (orange), #F5C451 (yellow), #E25F4F (red), #7FB3D5 (blue), #9ACD7E (green) | #A76027 |
-| `night` (dark) | #0F1726 | #E6ECF5 | #4FC3F7 (blue), #F7B955 (orange), #7EE0B5 (green), #FF7A85 (red), #FFE066 (yellow) | #337C9C |
-| `ink` (dark) | #15181D | #ECE9E2 | #F0A43A (orange), #5B9BE6 (blue), #5CC08A (green), #EF6B5B (red), #F2D04A (yellow) | #986825 |
-
+| preset | background | text | emphasis | inv-emphasis | color2 … color5 |
+|---|---|---|---|---|---|
+| `paper` (the default) | #F5F2EA | #1F1D1A | #C0502A (red) | #CB6D4E | #3E6E9E (blue), #5F8A3E (green), #E8B33F (yellow), #E07B2E (orange) |
+| `field` | #EEF1EC | #16231C | #2A7A5E (green) | #599882 | #3B78A8 (blue), #E08A35 (orange), #C9503F (red), #EBC43F (yellow) |
+| `classic` | #FAFAF8 | #1C1C1C | #3976CB (blue) | #5086D1 | #F58C2B (orange), #43A65A (green), #E04A3F (red), #F7C631 (yellow) |
+| `calm` | #F4F3EF | #2A2A28 | #597795 (blue) | #7D95AC | #D9A06A (orange), #7BA582 (green), #C97570 (red), #6AAAA5 (teal) |
+| `vivid` | #FFFFFF | #111418 | #2270F0 (blue) | #2F79F1 | #FF7A1A (orange), #1DB954 (green), #FF3B2F (red), #FFD21F (yellow) |
+| `ocean` | #F1F5F8 | #102230 | #1F5F8B (blue) | #618FAE | #2A9D8F (teal), #E9C46A (yellow), #F4A261 (orange), #E76F51 (red) |
+| `slate` | #F6F7F9 | #1B2430 | #2B4C7E (blue) | #7E91B1 | #3E8E8A (teal), #D08C3E (orange), #6E8B3D (green), #A8473F (red) |
+| `dusk` | #F7F1EC | #2B1F24 | #8E3B66 (pink) | #B47D99 | #E0742C (orange), #D9A93A (yellow), #4A6FA5 (blue), #C2453B (red) |
+| `sakura` | #FBF6F7 | #2E2328 | #B3446C (pink) | #C87996 | #7FA7D9 (blue), #9CC5A1 (green), #F2C46D (yellow), #B79AD6 (purple) |
+| `ember` (dark) | #1A1412 | #F1E8E2 | #F28C38 (orange) | #A76027 | #F5C451 (yellow), #E25F4F (red), #7FB3D5 (blue), #9ACD7E (green) |
+| `night` (dark) | #0F1726 | #E6ECF5 | #4FC3F7 (blue) | #337C9C | #F7B955 (orange), #7EE0B5 (green), #FF7A85 (red), #FFE066 (yellow) |
+| `ink` (dark) | #15181D | #ECE9E2 | #F0A43A (orange) | #986825 | #5B9BE6 (blue), #5CC08A (green), #EF6B5B (red), #F2D04A (yellow) |
 ```kakiwari
 deck Night sky
   colors
     background #15181D
     text #ECE9E2
     emphasis #F0A43A
+    inv-emphasis #986825
     color2 #5B9BE6
     color3 #5CC08A
     color4 #EF6B5B
     color5 #F2D04A
-    inv-emphasis #986825
 ```
 
 `@key` puts the key in the emphasis and quiets the rest. Five colors keep a deck of a piece:

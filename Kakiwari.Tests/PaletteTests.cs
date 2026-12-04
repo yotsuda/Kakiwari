@@ -55,6 +55,8 @@ public class PaletteTests
         var bar = teal.Slides[0].Elements.OfType<RectElement>().First(r => r.H <= 10 && r.W > 100);
         Assert.Equal(teal.Deck.Theme.Hues.Color("teal"), bar.Fill);
         Assert.Equal(5, Hues.Get("classic")!.OrderNames.Count);
+        // A preset is written with the inverse page's emphasis right under the emphasis.
+        Assert.Equal(["background", "text", "emphasis", "inv-emphasis", "color2", "color3", "color4", "color5"], Hues.Preset("classic")!.Select(l => l.Role).ToList());
         // `@fixed` is the editor's: the deck reads the color as written.
         Assert.DoesNotContain(Compilation.Create("deck d\n  colors\n    emphasis #1B3A6B @fixed\n\nslide text/statement\n  point p\n").Diagnostics, d => d.Severity == Severity.Error);
     }
