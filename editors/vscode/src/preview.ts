@@ -177,7 +177,6 @@ ${faces}
   header .group { display: flex; align-items: center; gap: 6px; }
   header .sep { width: 1px; height: 20px; background: var(--vscode-panel-border); }
   header .spacer { flex: 1 1 0; }
-  header .title { font-weight: 600; font-size: 13px; max-width: 30ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   header button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 28px; padding: 0 11px;
                   border: 1px solid color-mix(in srgb, var(--vscode-foreground) 24%, transparent); border-radius: 4px; line-height: 1; font: inherit; cursor: pointer;
                   background: var(--vscode-button-secondaryBackground, transparent); color: var(--vscode-button-secondaryForeground, inherit); }
@@ -254,7 +253,6 @@ ${faces}
 <body>
 <header>
   <span class="group">
-    <span class="title" id="deckTitle"></span>
     <button id="export" class="primary" title="${say('exportTitle')}"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 9.5v4h11v-4"/><path d="M8 2v8.5"/><path d="M4.8 5.2 8 2l3.2 3.2"/></svg><span>${say('export')}</span></button>
   </span>
   <span class="sep"></span>
@@ -456,7 +454,6 @@ ${faces}
     const errors = incoming.reduce((n, s) => n + s.errors, 0);
     const warnings = incoming.reduce((n, s) => n + s.warnings, 0);
     lastSlides = incoming;
-    document.getElementById('deckTitle').textContent = message.title || '';
     stats.textContent = fill(T.slidesCount, incoming.length);
     document.getElementById('timing').textContent = fill(T.timing, message.laidOut, Math.round(message.ms));
     const badge = (id, count, text) => {
