@@ -68,6 +68,11 @@ public sealed partial class SlideLayouter
         var three = items.Count == 3;
         var available = AreaBottom - top;
         var cx = AreaCenter;
+        if (!three)
+        {
+            Venn2(items, _slide.Field("center"), top, available);
+            return;
+        }
 
         // The circles for a spread s (the distance of each center from the middle, in radii). Three circles
         // reach (1 + 0.9 s) r above the middle and (1 + 0.68 s) r below it; across, (1 + s) r either way.
@@ -116,11 +121,7 @@ public sealed partial class SlideLayouter
         for (var k = 0; k < items.Count; k++)
         {
             using var part = Part(items[k].Span);
-            var tint = AnyKey || E(items[k]) == Emphasis.Muted
-                ? (E(items[k]) == Emphasis.Key ? _p.Accent : _p.Muted)
-                : items[k].Color is not null || _p.Hues.Order.Count > 0 ? AccentOf(items[k])
-                : k == 0 ? _p.Accent : _p.Accent.Mix(_p.Muted, 0.35f + 0.3f * k);
-            _out.Elements.Add(new EllipseElement(centers[k].X, centers[k].Y, radius, tint) { Alpha = 0.28f });
+            _out.Elements.Add(new EllipseElement(centers[k].X, centers[k].Y, radius, VennTint(items[k], k)) { Alpha = 0.28f });
             Check(centers[k].Y + radius, items[k].Span);
         }
 
@@ -153,6 +154,90 @@ public sealed partial class SlideLayouter
                 DrawCentered(fallback, cx, centers.Average(c => c.Y) - fallback.Sum(b => b.Height) / 2, center.Span);
             }
         }
+    }
+
+    /// <summary>A set's circle: the key's accent and the others quiet beside a key, else the palette's colors in turn.</summary>
+    private Rgb VennTint(Item item, int k) => AnyKey || E(item) == Emphasis.Muted
+        ? (E(item) == Emphasis.Key ? _p.Accent : _p.Muted)
+        : item.Color is not null || _p.Hues.Order.Count > 0 ? AccentOf(item)
+        : k == 0 ? _p.Accent : _p.Accent.Mix(_p.Muted, 0.35f + 0.3f * k);
+
+    /// <summary>
+    /// Two circles side by side, their words in a row across the middle: the left set's, the shared, the right
+    /// set's. Across the row the six gaps are equal: from the left circle's edge to the left set's words, from those
+    /// to the overlap's edge, from there to the shared words, and the same on the right. The left circle's own part
+    /// (2sr across) holds its words and two gaps, the overlap (2r(1 − s)) the shared words and two gaps, which fixes
+    /// how far apart the circles stand. The sets' words share one width, the wider of the two, so both sides match.
+    /// The shared words keep their size first (40, 32, then 24 px), as long as every gap is at least 12 px.
+    /// </summary>
+    private void Venn2(List<Item> items, TextValue? center, float top, float available)
+    {
+        const float leastGap = 12;
+        var cx = AreaCenter;
+        var cy = top + available / 2;
+        float Radius(float s) => MathF.Min(available / 2 * 0.985f, AreaWidth / (2 * (1 + s)) * 0.98f);
+        float Widest(IEnumerable<TextBlock> blocks) => blocks.SelectMany(b => b.Lines).Select(l => l.Width).DefaultIfEmpty(0).Max();
+
+        (float S, float R, float Gap, TextStyle Label, List<(TextBlock Label, List<TextBlock> Body)> Sets, float W, List<TextBlock> Shared) Lay(TextStyle? sharedStyle)
+        {
+            var s = 0.62f;
+            (float, float, float, TextStyle, List<(TextBlock, List<TextBlock>)>, float, List<TextBlock>) laid = default;
+            for (var pass = 0; pass < 4; pass++)
+            {
+                var r = Radius(s);
+                var least = r * 0.9f;
+                var labelStyle = new[] { Sub, Body }.Select(st => st with { Bold = true, Leading = 1.25f })
+                    .FirstOrDefault(st => items.All(i => TextLayout.Typeset(i.Head, st, least, Wrap.Balance, fonts) is { Broken: false, Lines.Count: <= 2 }))
+                    ?? Body with { Bold = true, Leading = 1.25f };
+                var sets = items.Select(i => (TextLayout.Typeset(i.Head, labelStyle, least, Wrap.Balance, fonts),
+                    i.Body.Select(p => TextLayout.Typeset(p, Small, least, Wrap.Pretty, fonts)).ToList())).ToList();
+                var w = sets.Max(st => Widest(st.Item2.Prepend(st.Item1)));
+                var shared = center is null || sharedStyle is null ? [] : center.Lines.Select(p => TextLayout.Typeset(p, sharedStyle, r * 1.2f, Wrap.Balance, fonts)).ToList();
+                var wc = Widest(shared);
+                // 2sr = w + 2g and 2r(1 − s) = wc + 2g: the same gap g in the own parts and in the overlap.
+                s = Math.Clamp((2 * r - wc + w) / (4 * r), 0.2f, 0.94f);
+                r = Radius(s);
+                var gap = MathF.Min((2 * s * r - w) / 2, (2 * r * (1 - s) - wc) / 2);
+                laid = (s, r, gap, labelStyle, sets, w, shared);
+            }
+            return laid;
+        }
+
+        var sizes = center is null ? [null] : new TextStyle?[] { Sub with { Bold = true, Leading = 1.25f }, Body with { Bold = true, Leading = 1.25f }, Small with { Bold = true, Leading = 1.25f } };
+        var chosen = sizes.Select(Lay).FirstOrDefault(l => l.Gap >= leastGap);
+        var fits = chosen.Sets is not null;
+        if (!fits) chosen = Lay(sizes[^1]);
+        var (spread, radius, _, _, laidSets, width, sharedBlocks) = chosen;
+
+        float[] xs = [cx - spread * radius, cx + spread * radius];
+        for (var k = 0; k < 2; k++)
+        {
+            using var part = Part(items[k].Span);
+            _out.Elements.Add(new EllipseElement(xs[k], cy, radius, VennTint(items[k], k)) { Alpha = 0.28f });
+            Check(cy + radius, items[k].Span);
+        }
+        for (var k = 0; k < 2; k++)
+        {
+            using var part = Part(items[k].Span);
+            var (label, body) = laidSets[k];
+            // In the middle of the circle's own part: halfway between its outer edge and the overlap's edge.
+            var lx = k == 0 ? cx - radius : cx + radius;
+            var y = cy - (label.Height + body.Sum(b => 8 + b.Height)) / 2;
+            y = Draw(label, lx - width / 2, y, _p.Fg, items[k].Head.Span, centerIn: width);
+            foreach (var (block, para) in body.Zip(items[k].Body))
+                y = Draw(block, lx - width / 2, y + 8, _p.Muted, para.Span, centerIn: width);
+            if (label.Lines.Count > 2 || label.Broken)
+                _out.Diagnostics.Add(Diagnostic.Warning("KW307", "This label does not fit in its circle.", items[k].Head.Span, "Shorten it to a word or two."));
+            Region(items[k].Span, xs[k] - radius, cy - radius, 2 * radius, 2 * radius);
+        }
+        if (center is null) return;
+        DrawCentered(sharedBlocks, cx, cy - sharedBlocks.Sum(b => b.Height) / 2, center.Span);
+        if (!fits)
+            _out.Diagnostics.Add(Diagnostic.Warning("KW307", "What the sets share does not fit where the circles overlap.", center.Span,
+                "Shorten `center` to a word or two."));
+        else if (sharedBlocks.Count > 0 && sharedBlocks[0].Style.Size == Small.Size)
+            _out.Diagnostics.Add(Diagnostic.Info("KW307", "What the sets share fits the overlap only in small type.", center.Span,
+                "A word or two reads larger: shorten `center`."));
     }
 
     /// <summary>How far inside the overlap the shared words keep when the sets' words keep inside their circles.</summary>

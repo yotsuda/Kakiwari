@@ -20,6 +20,30 @@ public class DiagramTests
     }
 
     [Fact]
+    public void Two_circles_leave_the_six_gaps_across_alike()
+    {
+        // From the left edge: the left set's words, the overlap, the shared words, the overlap's end, the right set's words.
+        var c = Compile("slide relation/venn\n  point p\n  center 汎化誤差\n  - バイアス^2^\n    モデルが単純すぎて、真の関数からずれる\n  - バリアンス\n    データが変わるたびに、予測が大きく揺れる\n");
+        var circles = c.Slides[0].Elements.OfType<EllipseElement>().OrderBy(e => e.Cx).ToList();
+        var r = circles[0].R;
+        var (outerLeft, overlapLeft, overlapRight, outerRight) = (circles[0].Cx - r, circles[1].Cx - r, circles[0].Cx + r, circles[1].Cx + r);
+        var fonts = FontSet.Default;
+        var words = c.Slides[0].Elements.OfType<TextElement>().Where(t => MathF.Abs(t.Baseline - circles[0].Cy) < r && t.Text.Trim().Length > 0)
+            .Select(t => (Left: t.X, Right: t.X + fonts.Measure(t.Face, t.Size, t.Text))).ToList();
+        var left = words.Where(w => (w.Left + w.Right) / 2 < overlapLeft).ToList();
+        var right = words.Where(w => (w.Left + w.Right) / 2 > overlapRight).ToList();
+        var shared = words.Except(left).Except(right).ToList();
+        float[] gaps =
+        [
+            left.Min(w => w.Left) - outerLeft, overlapLeft - left.Max(w => w.Right),
+            shared.Min(w => w.Left) - overlapLeft, overlapRight - shared.Max(w => w.Right),
+            right.Min(w => w.Left) - overlapRight, outerRight - right.Max(w => w.Right),
+        ];
+        Assert.All(gaps, g => Assert.True(g >= 12, string.Join(", ", gaps)));
+        Assert.True(gaps.Max() - gaps.Min() <= 16, string.Join(", ", gaps));
+    }
+
+    [Fact]
     public void A_venn_s_shared_part_is_as_small_as_its_words()
     {
         float Spread(string center)
