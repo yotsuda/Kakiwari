@@ -1,3 +1,5 @@
+<img src="editors/vscode/images/icon.png" width="96" alt="" align="right">
+
 # Kakiwari
 
 Slides an AI can typeset. You write what each slide says and which layout idiom says it;
