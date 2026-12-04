@@ -48,6 +48,13 @@ hand-written HTML ([docs/trials12/measure.md](docs/trials12/measure.md), in Japa
   - `kakiwari check deck.kwr [--json]` — every finding, measured
   - `kakiwari build deck.kwr [--out dir]` — SVG and PNG per slide, PDF, PowerPoint, HTML
 
+## Installing
+
+Install **Kakiwari** from the VS Code Marketplace (publisher `yotsuda`); it carries everything
+it needs. For the command line and the MCP server without VS Code, download the archive for
+your system from [Releases](https://github.com/yotsuda/Kakiwari/releases) and register
+`kakiwari-mcp` with your MCP client, e.g. `claude mcp add --scope user kakiwari -- /path/to/kakiwari-mcp`.
+
 ## Building
 
 Needs the .NET 10 SDK, Node.js and PowerShell 7. It is developed and tested on Windows.

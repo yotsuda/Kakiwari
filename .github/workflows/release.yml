@@ -1,0 +1,129 @@
+name: Release
+
+# Pushing a tag such as v0.1.0 runs the tests, builds the VS Code extension for each platform with
+# its own .NET inside, builds the command line and the MCP server for each platform, attaches them
+# all to a GitHub Release, and publishes the extension to the Marketplace (when the VSCE_PAT secret
+# is set). The release notes are the topmost section of CHANGELOG.md. docs/RELEASE.md has the steps.
+
+on:
+  push:
+    tags: [ 'v*' ]
+
+permissions:
+  contents: write   # create the GitHub Release and upload its files
+
+jobs:
+  test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - run: dotnet test -c Release
+
+  vsix:
+    needs: test
+    runs-on: ubuntu-latest
+    env:
+      # Empty when the secret is not set: then the extension is attached to the Release, not published.
+      VSCE_PAT: ${{ secrets.VSCE_PAT }}
+    # One VSIX per platform, each carrying its own .NET runtime, so the extension needs nothing
+    # installed: VS Code hands each user the one for their machine.
+    strategy:
+      # One leg at a time: the first time the Marketplace sees an extension, legs running together
+      # would each try to create it, and all but one fail (Lily# 0.4.0 learnt this). A version can
+      # never be published twice, so a half-published release cannot be retried, only bumped.
+      max-parallel: 1
+      fail-fast: false
+      matrix:
+        include:
+          - { rid: win-x64,        target: win32-x64    }
+          - { rid: win-arm64,      target: win32-arm64  }
+          - { rid: linux-x64,      target: linux-x64    }
+          - { rid: linux-arm64,    target: linux-arm64  }
+          - { rid: linux-arm,      target: linux-armhf  }
+          - { rid: linux-musl-x64, target: alpine-x64   }
+          - { rid: osx-x64,        target: darwin-x64   }
+          - { rid: osx-arm64,      target: darwin-arm64 }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Publish the language server and the MCP server (${{ matrix.rid }})
+        # Both into server/: they share every file they both have. Self-contained, so no .NET is
+        # needed on the user's machine; not single-file, so nothing is unpacked at each start.
+        run: |
+          for project in Kakiwari.Lsp Kakiwari.Mcp; do
+            dotnet publish $project/$project.csproj -c Release -r ${{ matrix.rid }} --self-contained \
+              -p:PublishReadyToRun=true -p:Version=${GITHUB_REF_NAME#v} -o editors/vscode/server
+          done
+      - name: Mark the servers executable
+        # Before vsce zips them: without +x they fail to start on macOS and Linux. No-op for Windows.
+        run: chmod +x editors/vscode/server/kakiwari-lsp editors/vscode/server/kakiwari-mcp || true
+      - name: Bundle the license, the notices and the changelog
+        run: cp LICENSE NOTICE THIRD-PARTY-NOTICES.md CHANGELOG.md editors/vscode/
+      - name: Build the VSIX
+        working-directory: editors/vscode
+        run: |
+          npm version --no-git-tag-version "${GITHUB_REF_NAME#v}" --allow-same-version
+          npm ci
+          npm run build
+          npx --yes @vscode/vsce package --target ${{ matrix.target }} \
+            --baseContentUrl https://github.com/yotsuda/Kakiwari/blob/main/editors/vscode \
+            --baseImagesUrl https://github.com/yotsuda/Kakiwari/raw/main/editors/vscode
+      - name: Extract the release notes
+        run: awk '/^## /{n++; next} n==1' CHANGELOG.md > RELEASE_NOTES.md
+      - name: Attach to the GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          body_path: RELEASE_NOTES.md
+          files: editors/vscode/*.vsix
+      - name: Publish to the VS Code Marketplace
+        # The PAT is a Marketplace token of the Microsoft account that owns the publisher "yotsuda".
+        if: ${{ env.VSCE_PAT != '' }}
+        working-directory: editors/vscode
+        run: npx --yes @vscode/vsce publish --packagePath *.vsix -p "$VSCE_PAT"
+
+  cli:
+    needs: test
+    runs-on: ubuntu-latest
+    # The command line and the MCP server for use without VS Code (Claude Code, other MCP clients).
+    strategy:
+      fail-fast: false
+      matrix:
+        rid: [ win-x64, win-arm64, linux-x64, linux-arm64, osx-x64, osx-arm64 ]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Publish kakiwari and kakiwari-mcp (${{ matrix.rid }})
+        run: |
+          for project in Kakiwari.Cli Kakiwari.Mcp; do
+            dotnet publish $project/$project.csproj -c Release -r ${{ matrix.rid }} --self-contained \
+              -p:PublishReadyToRun=true -p:Version=${GITHUB_REF_NAME#v} -o publish/${{ matrix.rid }}
+          done
+          chmod +x publish/${{ matrix.rid }}/kakiwari publish/${{ matrix.rid }}/kakiwari-mcp || true
+      - name: Archive
+        run: |
+          cp LICENSE NOTICE THIRD-PARTY-NOTICES.md publish/${{ matrix.rid }}/
+          cd publish/${{ matrix.rid }}
+          if [[ "${{ matrix.rid }}" == win-* ]]; then
+            zip -qr ../../kakiwari-${{ github.ref_name }}-${{ matrix.rid }}.zip .
+          else
+            tar czf ../../kakiwari-${{ github.ref_name }}-${{ matrix.rid }}.tar.gz .
+          fi
+      - name: Extract the release notes
+        run: awk '/^## /{n++; next} n==1' CHANGELOG.md > RELEASE_NOTES.md
+      - name: Attach to the GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          body_path: RELEASE_NOTES.md
+          files: |
+            kakiwari-*.zip
+            kakiwari-*.tar.gz

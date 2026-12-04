@@ -8,13 +8,14 @@
 4. **Apache-2.0 で、無料で公開する**（2026-12-04 ユーザー決定。マネタイズはしない）。著作権の表示は `NOTICE`、
    第三者のライセンスは `THIRD-PARTY-NOTICES.md`。依存を足したら、そこに書き足す。Lily#（GPL）のコードは写さない。
    リポジトリ（github.com/yotsuda/Kakiwari）を公開に切り替えるのはユーザー。
+5. リリースはタグ駆動（`docs/RELEASE.md`）。タグの push と Marketplace のトークンはユーザー。
 
 ## 1. 現在地（2026-12-03）
 
 試作 0.2。動くもの:
 
 - 構文（red-green、完全に戻せる、ブロック単位の再利用）、binder、組版、SVG/PNG/PDF/一覧画像
-- 型 34 種、名前は `分類/名前`（DESIGN 5.3g）: deck/{cover,divider,closing}, text/{statement,plain,quote,code},
+- 型 35 種、名前は `分類/名前`（DESIGN 5.3g）: deck/{cover,divider,closing}, text/{statement,plain,quote,code},
   list/{cards,stats}, process/{steps,chevron,cycle,timeline,gantt,flow,sequence,funnel}, relation/{venn,radial,matrix,compare},
   hierarchy/{tree,pyramid}, chart/{column,bar,line,stacked,waterfall,pie,table}, picture/{image,figure,photo,drawing}, layout/split
 - すべての型が同じ中身（point, sub, body, `- 項目` の木, 表の行, コード, edge）を読む。描けない中身はエラーにせず KW211（情報）

@@ -6,7 +6,7 @@ node_modules/
 .vs/
 *.user
 editors/vscode/server/
-editors/vscode/mcp/
+editors/vscode/CHANGELOG.md
 editors/vscode/LICENSE
 editors/vscode/NOTICE
 editors/vscode/THIRD-PARTY-NOTICES.md

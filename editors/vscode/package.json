@@ -9,18 +9,31 @@
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
-    "url": "https://github.com/yotsuda/Kakiwari.git"
+    "url": "https://github.com/yotsuda/Kakiwari.git",
+    "directory": "editors/vscode"
   },
   "homepage": "https://github.com/yotsuda/Kakiwari#readme",
   "bugs": {
     "url": "https://github.com/yotsuda/Kakiwari/issues"
   },
-  "private": true,
   "engines": {
     "vscode": "^1.90.0"
   },
   "categories": [
-    "Programming Languages"
+    "Programming Languages",
+    "Visualization",
+    "AI"
+  ],
+  "keywords": [
+    "slides",
+    "presentation",
+    "deck",
+    "powerpoint",
+    "pptx",
+    "typesetting",
+    "mcp",
+    "ai",
+    "japanese"
   ],
   "activationEvents": [
     "onLanguage:kakiwari",

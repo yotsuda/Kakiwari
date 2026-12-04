@@ -14,21 +14,23 @@ $ErrorActionPreference = 'Stop'
 $extension = Join-Path $PSScriptRoot '..\editors\vscode' | Resolve-Path
 Push-Location $extension
 try {
-    # The server ships in server/, framework-dependent (.NET 10 must be installed), for this machine only.
+    # The language server and the MCP server ship together in server/ (they share every file they both have):
+    # framework-dependent here (.NET 10 must be installed), for this machine only. A release builds them
+    # self-contained, per platform (.github/workflows/release.yml). The command "Add the MCP Server to
+    # Claude Code" copies server/ out to a place of its own.
     if (Test-Path server) { Remove-Item server -Recurse -Force }
+    if (Test-Path mcp) { Remove-Item mcp -Recurse -Force }
     $rid = [System.Runtime.InteropServices.RuntimeInformation]::RuntimeIdentifier
     dotnet publish ..\..\Kakiwari.Lsp\Kakiwari.Lsp.csproj -c Release -r $rid --no-self-contained -o server --nologo -v q
     if ($LASTEXITCODE -ne 0) { throw 'dotnet publish failed' }
-    # The MCP server ships beside it, in mcp/: the command "Add the MCP Server to Claude Code" copies it out.
-    if (Test-Path mcp) { Remove-Item mcp -Recurse -Force }
-    dotnet publish ..\..\Kakiwari.Mcp\Kakiwari.Mcp.csproj -c Release -r $rid --no-self-contained -o mcp --nologo -v q
+    dotnet publish ..\..\Kakiwari.Mcp\Kakiwari.Mcp.csproj -c Release -r $rid --no-self-contained -o server --nologo -v q
     if ($LASTEXITCODE -ne 0) { throw 'dotnet publish failed (mcp)' }
 
     npm run build
     if ($LASTEXITCODE -ne 0) { throw 'npm run build failed' }
 
-    # The license and the notices go into the package with it, from the repository's root.
-    foreach ($file in 'LICENSE', 'NOTICE', 'THIRD-PARTY-NOTICES.md') { Copy-Item (Join-Path $extension "..\..\$file") $extension }
+    # The license, the notices and the changelog go into the package with it, from the repository's root.
+    foreach ($file in 'LICENSE', 'NOTICE', 'THIRD-PARTY-NOTICES.md', 'CHANGELOG.md') { Copy-Item (Join-Path $extension "..\..\$file") $extension }
 
     $vsix = Join-Path $extension 'kakiwari.vsix'
     npx --yes @vscode/vsce package -o $vsix

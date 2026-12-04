@@ -466,7 +466,7 @@ function mcpPlace(context: vscode.ExtensionContext): { source: string; target: s
     const exeName = process.platform === 'win32' ? 'kakiwari-mcp.exe' : 'kakiwari-mcp';
     const home = process.env.LOCALAPPDATA ?? path.join(os.homedir(), process.platform === 'darwin' ? 'Library/Application Support' : '.local/share');
     const target = path.join(home, 'Kakiwari', 'mcp');
-    return { source: path.join(context.extensionPath, 'mcp'), target, exe: path.join(target, exeName), exeName };
+    return { source: path.join(context.extensionPath, 'server'), target, exe: path.join(target, exeName), exeName };
 }
 
 /**
