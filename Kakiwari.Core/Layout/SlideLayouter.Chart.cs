@@ -11,11 +11,28 @@ public sealed partial class SlideLayouter
     /// marked `@key`, or the first series) and muted tones for the rest, a legend only when there is more than
     /// one series. Labels are measured like all text: a category label that does not fit its slot is reported.
     /// </summary>
+    /// <summary>
+    /// Gridlines and a table's rules are read against the ground. Where the backdrop draws thin lines across the room a
+    /// chart stands in (a notebook's rules), the room is laid in the slide's ground first, so the chart's lines are
+    /// never mistaken for the page's.
+    /// </summary>
+    private void ClearGround(float top)
+    {
+        var room = (X: AreaLeft, Y: top, W: AreaWidth, H: AreaBottom - top);
+        static bool Meets((float X, float Y, float W, float H) a, (float X, float Y, float W, float H) b) =>
+            a.X < b.X + b.W && a.X + a.W > b.X && a.Y < b.Y + b.H && a.Y + a.H > b.Y;
+        var ruled = _out.Elements.Take(_out.Backdrop).Any(e => (e is LineElement || MathF.Min(e.Box.W, e.Box.H) <= 4) && Meets(e.Box, room));
+        if (!ruled) return;
+        const float pad = 24;
+        _out.Elements.Add(new RectElement(room.X - pad, room.Y - pad / 2, room.W + 2 * pad, room.H + pad, _p.Bg, 12));
+    }
+
     private void Chart(string type)
     {
         var top = Headline();
         var series = _slide.Series.Where(s => s.Points.Count > 0).ToList();
         if (series.Count == 0) return;
+        ClearGround(top);
         var unit = _slide.Field("unit")?.Plain.Trim();
 
         var categories = series.SelectMany(s => s.Points.Select(p => p.Label)).Distinct().ToList();
@@ -147,6 +164,7 @@ public sealed partial class SlideLayouter
         var top = Headline();
         var series = _slide.Series.Where(s => s.Points.Count > 0).ToList();
         if (series.Count == 0) return;
+        ClearGround(top);
         var unit = _slide.Field("unit")?.Plain.Trim();
         var categories = series.SelectMany(s => s.Points.Select(p => p.Label)).Distinct().ToList();
         foreach (var p in series.SelectMany(s => s.Points).Where(p => p.Value < 0))
@@ -223,6 +241,7 @@ public sealed partial class SlideLayouter
         var top = Headline();
         var points = _slide.Series.FirstOrDefault()?.Points.ToList() ?? [];
         if (points.Count == 0) return;
+        ClearGround(top);
         if (_slide.Series.Count > 1)
             _out.Diagnostics.Add(Diagnostic.Info("KW211", "A waterfall shows one series; the others are not shown.", _slide.Series[1].Span,
                 "Choose `chart/stacked` to show several."));

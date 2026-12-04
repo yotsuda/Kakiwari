@@ -770,6 +770,7 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
         var top = Headline();
         var (rows, hasHeader, marks) = TableRows();
         if (rows.Count == 0) return;
+        ClearGround(top);
         var columns = rows.Max(r => r.Count);
         const float padX = 24, padY = 16;
         var cell = Body with { Leading = 1.45f };

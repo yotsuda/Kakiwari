@@ -8,6 +8,22 @@ public class ChartTests
     private static Compilation Compile(string text) => Compilation.Create(text);
 
     [Fact]
+    public void A_chart_on_a_ruled_page_stands_on_a_clear_ground()
+    {
+        // A notebook's rules cross the chart's room: the room is laid in the slide's ground over them, under the chart.
+        const string slides = "slide chart/column\n  point p\n  - A 1\n  - B 2\n\nslide chart/table\n  point p\n  | a | b |\n  | x | 1 |\n";
+        foreach (var (look, cleared) in new[] { ("notebook", true), ("plain", false) })
+        {
+            var c = Compilation.Create($"deck d\n  theme {look}\n\n{slides}");
+            foreach (var slide in c.Slides)
+            {
+                var ground = slide.Elements.Skip(slide.Backdrop).OfType<RectElement>().FirstOrDefault(r => r.Fill == slide.Background && r.W > 1000);
+                Assert.Equal(cleared, ground is not null);
+            }
+        }
+    }
+
+    [Fact]
     public void A_chart_given_a_table_reads_it_as_its_data()
     {
         // Two columns: one series, a point a row, the row's mark on its point.
