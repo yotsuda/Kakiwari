@@ -448,6 +448,15 @@ fixed を付けた役割の色は固定される。
     別の組は触らない（背景を替えて 6 色まで変わったら困る）。拡張は自分の編集を手の編集と見なさない。どちらも普通の編集で、Ctrl+Z で戻る。
   - `textDocument/documentColor` と `colorPresentation` で、デッキのすべての `#RRGGBB` に VS Code の色の四角とピッカー。前の色見本の装飾と、palette の Ctrl+Shift+↑/↓ は無くした。
 
+### 5.3t 色の値に名前、後ろの名前は無くした（2026-12-04）
+
+ユーザーの問い: color2 や orange のキーワードは必要か。RGB の代わりに orange と書けるなら便利かもしれない。
+
+- `color2` … `color6` は役割（何番目の系列の色か）なので残す。
+- 6 色の後ろに添えていた名前（`color2 #E8A33D yellow`）は無くした。どの色も、いちばん近い色の名前で呼ばれる（`Rgb.Distance`。`@color(orange)` は 6 色のうちいちばん橙のもの）。
+- 値に色の名前を書ける: `emphasis orange`。その名前の標準の色（`Hues.Reference`: red, blue, green, orange, purple, teal, yellow, pink, brown, gray）。
+  エディタは名前で書いた行を名前のまま残す（`@fixed` の行でも、ほかの色を作り直すときでも）。プリセットとエディタが書く行は `#RRGGBB` だけ。
+
 ### 5.4 編集できる PPTX
 
 - レイアウトの要素をそのまま PowerPoint の図形に写す（`Render/PptxWriter.cs`）。矩形・角丸・楕円は既定の図形、

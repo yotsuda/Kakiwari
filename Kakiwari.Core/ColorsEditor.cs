@@ -11,10 +11,11 @@ namespace Kakiwari;
 /// </summary>
 public static class ColorsEditor
 {
-    private sealed record Entry(int Line, string Role, Rgb Color, string? Name, bool Fixed);
+    /// <param name="Written">The color name the line has in place of a value (`emphasis orange`), kept as written.</param>
+    private sealed record Entry(int Line, string Role, Rgb Color, string? Name, bool Fixed, string? Written = null);
 
     private static readonly Regex ColorsLine = new(@"^(\s*)colors\s*$");
-    private static readonly Regex RoleLine = new(@"^(\s+)(\S+)\s+(#[0-9A-Fa-f]{6})(?:\s+([a-z]+))?(\s+@fixed)?\s*$");
+    private static readonly Regex RoleLine = new(@"^(\s+)(\S+)\s+(#[0-9A-Fa-f]{6}|[a-z]+)(\s+@fixed)?\s*$");
 
     /// <summary>The <c>colors</c> lines of a document, by line number: where the editor offers its presets.</summary>
     public static IReadOnlyList<int> Blocks(string text) =>
@@ -45,7 +46,7 @@ public static class ColorsEditor
         var theme = Theme.Get(hues).WithAuthored(kept.Select(e => (e.Role, e.Color, e.Name)).ToList()).Theme;
         var roles = lines.Select(l => l.Role).Concat(kept.Select(e => e.Role)).Distinct().ToList();
         var body = string.Join("\n", roles.Select(role =>
-            kept.FirstOrDefault(e => e.Role == role) is { } k ? Format(indent, k.Role, k.Color, k.Name, true) : Format(indent, role, theme, null)));
+            kept.FirstOrDefault(e => e.Role == role) is { } k ? Format(indent, k, true) : Format(indent, role, theme)));
         return (start, end, body + "\n");
     }
 
@@ -67,7 +68,7 @@ public static class ColorsEditor
         var anchors = all.Where(e => e.Fixed || e == changed || OfTheSix(e.Role) != OfTheSix(changed.Role)).Select(e => (e.Role, e.Color, e.Name)).ToList();
         var theme = now.WithAuthored(anchors).Theme;
         var body = string.Join("\n", all.Select(e =>
-            e.Fixed || e == changed || OfTheSix(e.Role) != OfTheSix(changed.Role) ? Format(indent, e.Role, e.Color, e.Name, e.Fixed) : Format(indent, e.Role, theme, e.Name)));
+            e.Fixed || e == changed || OfTheSix(e.Role) != OfTheSix(changed.Role) ? Format(indent, e, e.Fixed) : Format(indent, e.Role, theme)));
         var old = string.Join("\n", text.Split('\n').Skip(start).Take(end - start).Select(l => l.TrimEnd('\r')));
         return body == old ? null : (start, end, body + "\n");
     }
@@ -82,15 +83,21 @@ public static class ColorsEditor
         for (var i = colorsLine + 1; i < lines.Length && (lines[i].Trim().Length == 0 ? false : Indent(lines[i]) > own); i++)
         {
             end = i + 1;
-            if (RoleLine.Match(lines[i]) is not { Success: true } m || !Rgb.TryParse(m.Groups[3].Value, out var rgb)) continue;
+            if (RoleLine.Match(lines[i]) is not { Success: true } m) continue;
+            var value = m.Groups[3].Value;
+            if (!Rgb.TryParse(value, out var rgb) && !Hues.Reference.TryGetValue(value, out rgb)) continue;
             indent = m.Groups[1].Value;
-            entries.Add(new Entry(i, m.Groups[2].Value, rgb, m.Groups[4].Success ? m.Groups[4].Value : null, m.Groups[5].Success));
+            entries.Add(new Entry(i, m.Groups[2].Value, rgb, null, m.Groups[4].Success, value[0] != '#' ? value : null));
         }
         return (entries, indent, colorsLine + 1, end);
     }
 
-    /// <summary>A role's line with the color the theme has for it (one of the six named as the theme names it).</summary>
-    private static string Format(string indent, string role, Theme theme, string? name)
+    /// <summary>A line kept as it is: its value as written (a color name stays a name).</summary>
+    private static string Format(string indent, Entry e, bool isFixed) =>
+        $"{indent}{e.Role} {e.Written ?? e.Color.Hex}{(isFixed ? " @fixed" : "")}";
+
+    /// <summary>A role's line with the color the theme has for it.</summary>
+    private static string Format(string indent, string role, Theme theme)
     {
         var slot = Hues.SlotOf(role);
         var slotName = slot is { } s && s < theme.Hues.OrderNames.Count ? theme.Hues.OrderNames[s] : null;
@@ -104,11 +111,8 @@ public static class ColorsEditor
             "on-emphasis" => theme.OnAccent,
             _ => slotName is not null ? theme.Hues.Area(slotName)!.Value : theme.Accent,
         };
-        return Format(indent, role, color, slotName ?? name, false);
+        return $"{indent}{role} {color.Hex}";
     }
-
-    private static string Format(string indent, string role, Rgb color, string? name, bool isFixed) =>
-        $"{indent}{role} {color.Hex}{(name is null ? "" : " " + name)}{(isFixed ? " @fixed" : "")}";
 
     private static int Indent(string line) => line.Length - line.TrimStart(' ').Length;
 }

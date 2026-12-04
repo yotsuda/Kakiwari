@@ -11,7 +11,7 @@ public class PaletteTests
     public void Colors_written_from_a_preset_are_that_preset_and_a_color_outside_the_six_is_reported()
     {
         // A preset written out is the preset: its grounds, its text, its emphasis.
-        static string Block(string preset) => "deck d\n  colors\n" + string.Concat(Hues.Preset(preset)!.Select(l => $"    {l.Role} {l.Color.Hex}{(l.Name is null ? "" : " " + l.Name)}\n"));
+        static string Block(string preset) => "deck d\n  colors\n" + string.Concat(Hues.Preset(preset)!.Select(l => $"    {l.Role} {l.Color.Hex}\n"));
         var field = Compilation.Create(Block("field") + "\nslide text/statement\n  point p\n");
         Assert.Equal(Theme.Get("field").Bg, field.Deck.Theme.Bg);
         Assert.Equal(Theme.Get("field").Fg, field.Deck.Theme.Fg);

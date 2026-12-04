@@ -33,7 +33,7 @@
 - slide 行の CodeLens: 発表でのページ（`p. 3 / 12`、スライドに印刷される番号）。`@skip` は「skipped · not presented」
 - 画面の言葉は英語が元で、表示言語が日本語なら日本語（VS Code 拡張・CodeLens・HTML の再生。DESIGN 7）
 - 動きのテーマ: `deck` の `motion calm | lively | none`。部分の出方は型が決める（棒は軸から伸び、扇は開き、カードは浮き上がる）。HTML の再生と PPTX で動く（DESIGN 5.3）
-- 色: brief か theme の `colors` に役割（background・surface・text・subtext・line・emphasis・on-emphasis・color2〜6）を `#RRGGBB` で書く。`palette` は無くした。書いていない役割は書いたものに合わせて作る。エディタは `colors` の上の CodeLens でプリセット（paper・field・classic・calm・vivid・ink）を書き込み、色を手で替えると `@fixed` でない同じ組の色を作り直す。`#RRGGBB` には色の四角とピッカー（DESIGN 5.3s）
+- 色: brief か theme の `colors` に役割（background・surface・text・subtext・line・emphasis・on-emphasis・color2〜6）を `#RRGGBB` か色の名前（`emphasis orange`）で書く。`palette` は無くした。書いていない役割は書いたものに合わせて作る。エディタは `colors` の上の CodeLens でプリセット（paper・field・classic・calm・vivid・ink）を書き込み、色を手で替えると `@fixed` でない同じ組の色を作り直す。`#RRGGBB` には色の四角とピッカー（DESIGN 5.3s）
 - `picture/drawing`: 型にない絵を ```svg で書く。編集できる図形とテキストボックスにし、ラベルのはみ出し・重なり・小ささ・見分けにくさを測る（KW320〜325）
 - 絵の色: 面はパレットの元の色（`yellow` は明るい黄）、線と文字は 3:1 まで暗く。`blue-light` / `blue-pale`。グラデーション（直線・放射）は HTML・PDF・PPTX でそのまま。スライドの `tone dark`（DESIGN 5.3m）
 - 空きが多いと大きく組む（steps・cards・stats・compare・timeline・chevron・cycle・plain、最大 1.5 倍、見出しより大きくしない）。表紙の ```svg は右半分の絵（DESIGN 5.3n）

@@ -237,7 +237,7 @@ public class LspTests
         Assert.Equal(2, preset.GetProperty("start").GetInt32());
         Assert.Contains("background #15181D", preset.GetProperty("text").GetString());
         Assert.Contains("emphasis #1B3A6B @fixed", preset.GetProperty("text").GetString());   // the fixed line kept
-        await Open("deck d\n  colors\n    background #FAFAF8\n    text #1C1C1C\n    emphasis #1B3A6B\n    color2 #F58C2B orange\n\nslide text/statement\n  point p\n");
+        await Open("deck d\n  colors\n    background #FAFAF8\n    text #1C1C1C\n    emphasis #1B3A6B\n    color2 #F58C2B\n\nslide text/statement\n  point p\n");
         var adjusted = await rpc.InvokeWithParameterObjectAsync<JsonElement>("kakiwari/adjustColors", new { uri = cyclingUri, line = 4 });
         Assert.DoesNotContain("#F58C2B", adjusted.GetProperty("text").GetString());   // color2 made again around the navy
         var squares = await rpc.InvokeWithParameterObjectAsync<JsonElement>("textDocument/documentColor", new { textDocument = new { uri = cyclingUri } });

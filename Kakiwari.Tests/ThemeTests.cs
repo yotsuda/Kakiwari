@@ -60,10 +60,10 @@ public class ThemeTests : IDisposable
         Assert.Equal("from the template", t.Footer);
 
         // The brief's colors over the template's; the deck's own theme over both.
-        var corporate = Compile("deck d\n  template t.kwt\n  colors\n    background #EEF1EC\n\ntheme\n  colors\n    emphasis #0B5394\n    color2 #E8A33D yellow\n\nslide list/cards\n  point p\n  - A @color(yellow)\n");
+        var corporate = Compile("deck d\n  template t.kwt\n  colors\n    background #EEF1EC\n\ntheme\n  colors\n    emphasis #0B5394\n    color2 yellow\n\nslide list/cards\n  point p\n  - A @color(yellow)\n");
         Assert.Equal(Rgb.Parse("#EEF1EC"), corporate.Deck.Theme.Bg);
         Assert.Equal(Rgb.Parse("#0B5394"), corporate.Deck.Theme.Accent);   // dark enough to stand as it is
-        Assert.Equal(Rgb.Parse("#E8A33D"), corporate.Deck.Theme.Hues.Area("yellow"));
+        Assert.Equal(Hues.Reference["yellow"], corporate.Deck.Theme.Hues.Area("yellow"));   // a color by name, in its standard tone
         Assert.Equal("yellow", corporate.Deck.Theme.Hues.OrderNames[1]);
         Assert.Equal(6, corporate.Deck.Theme.Hues.OrderNames.Distinct().Count());   // the other four made to go with them, each its own name
         Assert.DoesNotContain(corporate.Diagnostics, d => d.Code == "KW206");

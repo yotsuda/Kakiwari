@@ -8,12 +8,12 @@ deck 画像の見せ方
     surface #21262E
     text #ECE9E2
     subtext #A9AEB6
-    emphasis #F0A43A orange
-    color2 #5B9BE6 blue
-    color3 #5CC08A green
-    color4 #EF6B5B red
-    color5 #A68BEB purple
-    color6 #F2D04A yellow
+    emphasis #F0A43A
+    color2 #5B9BE6
+    color3 #5CC08A
+    color4 #EF6B5B
+    color5 #A68BEB
+    color6 #F2D04A
 
 slide picture/photo
   point 写真の上でも、文字は必ず読める

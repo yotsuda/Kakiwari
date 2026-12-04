@@ -6,12 +6,12 @@ deck 空はなぜ青いのか
     surface #F0F2F5
     text #111418
     subtext #4B5360
-    emphasis #2477FF blue
-    color2 #FF7A1A orange
-    color3 #1DB954 green
-    color4 #FF3B2F red
-    color5 #8A4DFF purple
-    color6 #FFD21F yellow
+    emphasis #2477FF
+    color2 #FF7A1A
+    color3 #1DB954
+    color4 #FF3B2F
+    color5 #8A4DFF
+    color6 #FFD21F
 
 slide deck/cover
   point 空はなぜ青く、夕焼けはなぜ赤いのか

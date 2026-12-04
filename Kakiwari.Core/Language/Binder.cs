@@ -245,8 +245,8 @@ public sealed class Binder
     }
 
     /// <summary>
-    /// A <c>colors</c> block, in the brief or a theme: every line read first (`role #RRGGBB`, a color name after
-    /// one of the six, `@fixed` for the editor to keep), then what is written is set and the rest made to go
+    /// A <c>colors</c> block, in the brief or a theme: every line read first (`role #RRGGBB` or `role orange`,
+    /// `@fixed` for the editor to keep), then what is written is set and the rest made to go
     /// with it. `@fixed` changes nothing here: it tells the editor which colors not to touch when it adjusts.
     /// </summary>
     private Theme ApplyColors(SyntaxNode child, Theme theme, Action<Diagnostic> report, TextSpan? external, ref TextSpan? colorsSpan)
@@ -262,22 +262,17 @@ public sealed class Binder
                 report(Diagnostic.Error("KW201", $"There is no color role `{key}`.", span,
                     s is not null ? $"Did you mean `{s}`?" : "Roles: " + string.Join(", ", Theme.ColorNames) + "."));
             }
-            else if (rest.Split(' ', StringSplitOptions.RemoveEmptyEntries) is [var hex, ..] parts && Rgb.TryParse(hex, out var rgb))
+            else if (rest.Split(' ', StringSplitOptions.RemoveEmptyEntries) is [var value] && ColorValue(value) is { } rgb)
             {
-                // `color2 #E8A33D yellow`: one of the six, its color, and the name `@color` calls it (else the nearest).
-                var slotName = parts.Length > 1 ? parts[1] : null;
-                var isSlot = Hues.SlotOf(key) is not null;
-                if (parts.Length > 2 || (slotName is not null && (!isSlot || !Hues.ColorNames.Contains(slotName))))
-                    report(Diagnostic.Error("KW206", isSlot ? $"`{slotName}` is not a color name." : $"`{key}` takes only a color (and `@fixed`).", span,
-                        isSlot ? "Names: " + string.Join(", ", Hues.ColorNames) + "." : $"Write `{key} {hex}`."));
-                else
-                {
-                    written.Add((key, rgb, slotName));
-                    spans[key] = span;
-                }
+                written.Add((key, rgb, null));
+                spans[key] = span;
             }
-            else report(Diagnostic.Error("KW205", $"`{key}` needs a color written `#RRGGBB`.", span));
+            else report(Diagnostic.Error("KW205", $"`{key}` takes one color: `#RRGGBB`, or a color name.", span,
+                "Names: " + string.Join(", ", Hues.ColorNames) + " (each its standard tone)."));
         }
+        // `emphasis orange`: a color by its name, in its standard tone; `#RRGGBB` as written.
+        static Rgb? ColorValue(string value) =>
+            Rgb.TryParse(value, out var rgb) ? rgb : Hues.Reference.TryGetValue(value, out var named) ? named : null;
         var (authored, missing) = theme.WithAuthored(written);
         foreach (var key in missing)
             report(Diagnostic.Error("KW206", $"These colors have no `{key}`: `mono` has one color, its `emphasis`.", spans[key]));

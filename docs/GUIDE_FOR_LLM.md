@@ -41,13 +41,14 @@ colors its things by itself: you do not color anything, the roles do.
 | `on-emphasis` | words set on the emphasis |
 | `color2` … `color6` | the next series, slices, cards, steps |
 
-Without a `colors` block a deck has the `paper` preset. Write only what you need, and what is not
-written is made to go with what is: one corporate color as `emphasis`, and the other five are made
-around the color wheel (its complement first); a `background` alone, and the surface, the subtext,
-the line and, if the old one no longer reads, the text follow. A color name after one of the six is
-what `@color` calls it (`color2 #E8A33D yellow`); without one, it is called the color it is nearest.
-`@fixed` at the end of a line tells the editor to keep that color when a person changes another
-and the editor adjusts the rest; to the deck it means nothing.
+Without a `colors` block a deck has the `paper` preset. A role's value is `#RRGGBB`, or a color
+name in its standard tone (`emphasis orange`: red, blue, green, orange, purple, teal, yellow, pink,
+brown, gray). Write only what you need, and what is not written is made to go with what is: one
+corporate color as `emphasis`, and the other five are made around the color wheel (its complement
+first); a `background` alone, and the surface, the subtext, the line and, if the old one no longer
+reads, the text follow. Each of the six answers to the color name it is nearest (`@color(orange)`
+is whichever of the six is most orange). `@fixed` at the end of a line tells the editor to keep that
+color when a person changes another and the editor adjusts the rest; to the deck it means nothing.
 
 ```kakiwari
 deck Quarterly review
@@ -59,12 +60,12 @@ For a whole look, write a preset out (the editor's CodeLens over `colors` does t
 
 | preset | background | surface | text | subtext | emphasis, color2 … color6 |
 |---|---|---|---|---|---|
-| `paper` (the default) | #F5F2EA | #E9E3D5 | #1F1D1A | #5A544B | #C0502A red, #3E6E9E blue, #5F8A3E green, #E8B33F yellow, #7D5A8C purple, #E07B2E orange |
-| `field` | #EEF1EC | #DDE5DB | #16231C | #4A5A50 | #2A7A5E green, #3B78A8 blue, #E08A35 orange, #C9503F red, #7A5FA6 purple, #EBC43F yellow |
-| `classic` | #FAFAF8 | #EDEDEA | #1C1C1C | #555555 | #3D7DD8 blue, #F58C2B orange, #43A65A green, #E04A3F red, #8E63C9 purple, #F7C631 yellow |
-| `calm` | #F4F3EF | #E6E4DD | #2A2A28 | #5E5D58 | #6E93B8 blue, #D9A06A orange, #7BA582 green, #C97570 red, #9F8DBA purple, #6AAAA5 teal |
-| `vivid` | #FFFFFF | #F0F2F5 | #111418 | #4B5360 | #2477FF blue, #FF7A1A orange, #1DB954 green, #FF3B2F red, #8A4DFF purple, #FFD21F yellow |
-| `ink` (dark) | #15181D | #21262E | #ECE9E2 | #A9AEB6 | #F0A43A orange, #5B9BE6 blue, #5CC08A green, #EF6B5B red, #A68BEB purple, #F2D04A yellow |
+| `paper` (the default) | #F5F2EA | #E9E3D5 | #1F1D1A | #5A544B | #C0502A (red), #3E6E9E (blue), #5F8A3E (green), #E8B33F (yellow), #7D5A8C (purple), #E07B2E (orange) |
+| `field` | #EEF1EC | #DDE5DB | #16231C | #4A5A50 | #2A7A5E (green), #3B78A8 (blue), #E08A35 (orange), #C9503F (red), #7A5FA6 (purple), #EBC43F (yellow) |
+| `classic` | #FAFAF8 | #EDEDEA | #1C1C1C | #555555 | #3D7DD8 (blue), #F58C2B (orange), #43A65A (green), #E04A3F (red), #8E63C9 (purple), #F7C631 (yellow) |
+| `calm` | #F4F3EF | #E6E4DD | #2A2A28 | #5E5D58 | #6E93B8 (blue), #D9A06A (orange), #7BA582 (green), #C97570 (red), #9F8DBA (purple), #6AAAA5 (teal) |
+| `vivid` | #FFFFFF | #F0F2F5 | #111418 | #4B5360 | #2477FF (blue), #FF7A1A (orange), #1DB954 (green), #FF3B2F (red), #8A4DFF (purple), #FFD21F (yellow) |
+| `ink` (dark) | #15181D | #21262E | #ECE9E2 | #A9AEB6 | #F0A43A (orange), #5B9BE6 (blue), #5CC08A (green), #EF6B5B (red), #A68BEB (purple), #F2D04A (yellow) |
 
 ```kakiwari
 deck Night sky
@@ -73,12 +74,12 @@ deck Night sky
     surface #21262E
     text #ECE9E2
     subtext #A9AEB6
-    emphasis #F0A43A orange
-    color2 #5B9BE6 blue
-    color3 #5CC08A green
-    color4 #EF6B5B red
-    color5 #A68BEB purple
-    color6 #F2D04A yellow
+    emphasis #F0A43A
+    color2 #5B9BE6
+    color3 #5CC08A
+    color4 #EF6B5B
+    color5 #A68BEB
+    color6 #F2D04A
 ```
 
 `@key` puts the key in the emphasis and quiets the rest. Six colors keep a deck of a piece: choose

@@ -8,12 +8,12 @@ deck 図の型
     surface #DDE5DB
     text #16231C
     subtext #4A5A50
-    emphasis #2A7A5E green
-    color2 #3B78A8 blue
-    color3 #E08A35 orange
-    color4 #C9503F red
-    color5 #7A5FA6 purple
-    color6 #EBC43F yellow
+    emphasis #2A7A5E
+    color2 #3B78A8
+    color3 #E08A35
+    color4 #C9503F
+    color5 #7A5FA6
+    color6 #EBC43F
 
 slide process/timeline
   point アイデアから公開まで、1 年で進める
