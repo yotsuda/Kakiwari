@@ -63,5 +63,20 @@
   "Present from the slide at the cursor, or the first one in view (F5)": "カーソルのある枚から発表する。なければ、いま見えている最初の枚から（F5）",
   "Reveal in File Explorer": "エクスプローラーで表示",
   "Reveal in Finder": "Finder で表示",
-  "Open Containing Folder": "含まれているフォルダーを開く"
+  "Open Containing Folder": "含まれているフォルダーを開く",
+  "Blank deck": "空のデッキ",
+  "A brief and a cover slide, to write yourself.": "概要と表紙だけ。自分で書いていく",
+  "Create with AI": "AI で作る",
+  "Say what it is about; the AI writes the deck with Kakiwari's tools.": "何のデッキかを伝えると、AI が Kakiwari のツールで書く",
+  "Kakiwari: a new deck": "Kakiwari: 新しいデッキ",
+  "Title": "題名",
+  "who will see it": "誰に見せるか",
+  "what they should do after it": "見た人にどうなってほしいか",
+  "a line under the title": "題名の下の一行",
+  "Kakiwari deck": "Kakiwari デッキ",
+  "Kakiwari: where the AI saves the deck": "Kakiwari: AI がデッキを保存する場所",
+  "What is the deck about? Who will see it, how long, what it should show.": "何のデッキですか？ 誰に見せるか、何分か、何を見せたいか。",
+  "A 15-minute talk for new staff on how we review code": "新人向けに、コードレビューの進め方を 15 分で",
+  "Write a Kakiwari deck with the kakiwari tools and save it as {0}: {1}": "Kakiwari のツール（kakiwari）でデッキを書いて、{0} に保存して。内容: {1}",
+  "Kakiwari: the request is copied. Paste it to your AI (Claude Code, with Kakiwari's MCP server added).": "Kakiwari: 頼みの文をコピーしました。AI（Kakiwari の MCP サーバーを追加した Claude Code など）に貼ってください。"
 }

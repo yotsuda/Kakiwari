@@ -10,6 +10,7 @@
   "command.nextCategory": "First Kind of the Next Category (on a slide or panel line)",
   "command.previousCategory": "First Kind of this or the Previous Category (on a slide or panel line)",
   "command.present": "Present (from the slide at the cursor)",
+  "command.newDeck": "Kakiwari Deck",
   "command.installMcp": "Add the MCP Server to Claude Code",
   "config.serverPath": "The language server (kakiwari-lsp). Empty: the one shipped with the extension, or in development the repository's build."
 }

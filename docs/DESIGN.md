@@ -683,6 +683,13 @@ VS Code の外の AI（Claude Code など）が MCP でデッキを書いても�
 これは `--open-in-code <VS Code のコマンド>` を付けて起動したときだけ。VS Code の「Claude Code に MCP サーバーを追加する」が、VS Code の置き場所から `bin/code.cmd` を見つけて付ける。そこから登録する人は VS Code を使う人だから。手で登録した環境では、勝手にエディタを起動しない。付けたときは、サーバーの説明に「新しいデッキは VS Code で開かれるので、自分で開かない」と一文足し、書いた答えにも「(opened in VS Code)」と書く。標準出力は MCP のやりとりなので、`code` の出力はサーバーの出力に混ぜない。
 
 
+#### 新しいデッキ: 「ファイル → 新しいファイル…」（2026-12-04）
+
+「Kakiwari デッキ」を選ぶと、空のデッキか AI で作るかを選ぶ。空のデッキは名前のないファイルに骨組み（brief と表紙）を入れ、題名・audience・goal・time・sub を Tab で順に書く（題名は表紙の point にも同時に入る）。AI で作るは、保存する場所と何のデッキかを聞き、VS Code のチャットをエージェントのモードで開いて「Kakiwari のツールでこのデッキを書いてここに保存して」と頼む。チャットが無ければ頼みの文をコピーし、Claude Code などに貼るよう伝える。
+
+そのために、拡張は Kakiwari の MCP サーバーを VS Code 自身にも知らせる（`mcpServerDefinitionProviders`、VS Code 1.101 から）。サーバーは Claude Code に登録するときと同じ置き場所（`%LOCALAPPDATA%\Kakiwari\mcp`）に、拡張の中のもののほうが新しいときだけ写して使い、`--open-in-code` を付ける（AI が書いたデッキはそのまま開く）。
+
+
 ### 5.6 発表: HTML の再生（Render/Player）
 
 - 発表は書き出した HTML の再生だけで行う（2026-12-03 に WPF のビューア Kakiwari.Show をやめた）。理由: 段・動き・黒い画面などを

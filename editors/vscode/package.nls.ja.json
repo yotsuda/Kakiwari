@@ -10,6 +10,7 @@
   "command.nextCategory": "次の分類の先頭の型（slide 行・panel 行で）",
   "command.previousCategory": "この分類か前の分類の先頭の型（slide 行・panel 行で）",
   "command.present": "発表する（カーソルのあるスライドから）",
+  "command.newDeck": "Kakiwari デッキ",
   "command.installMcp": "Claude Code に MCP サーバーを追加する",
   "config.serverPath": "言語サーバー（kakiwari-lsp）。空なら拡張に同梱のもの、開発中はリポジトリのビルド。"
 }

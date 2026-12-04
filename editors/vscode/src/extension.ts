@@ -13,6 +13,7 @@ let preview: Preview | undefined;
 const latest = new Map<string, PreviewMessage>();
 
 export async function activate(context: vscode.ExtensionContext): Promise<void> {
+    offerMcpToChat(context);
     const server = serverPath(context);
     if (!server) {
         void vscode.window.showErrorMessage(
@@ -38,6 +39,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
         vscode.commands.registerCommand('kakiwari.exportHtml', () => exportAs('html')),
         vscode.commands.registerCommand('kakiwari.exportPdf', () => exportAs('pdf')),
         vscode.commands.registerCommand('kakiwari.present', () => present(context)),
+        vscode.commands.registerCommand('kakiwari.newDeck', () => newDeck()),
     vscode.commands.registerCommand('kakiwari.installMcp', () => installMcp(context)),
         vscode.commands.registerCommand('kakiwari.nextKind', () => stepKind(1, 'kind')),
         vscode.commands.registerCommand('kakiwari.previousKind', () => stepKind(-1, 'kind')),
@@ -197,6 +199,53 @@ function toHex(h: number, s: number, l: number): string {
         return Math.round(255 * (ll - a * Math.max(-1, Math.min(k - 3, 9 - k, 1))));
     };
     return '#' + [f(0), f(8), f(4)].map(v => v.toString(16).padStart(2, '0')).join('').toUpperCase();
+}
+
+/**
+ * File > New File… > Kakiwari Deck: a blank deck to write (its brief and a cover, the places to fill in stepped
+ * through with Tab), or one an AI writes (where to save it and what it is about, asked of VS Code's chat agent with
+ * Kakiwari's tools; with no chat here, the request is copied for another AI, Claude Code say).
+ */
+async function newDeck(): Promise<void> {
+    const blank = { label: '$(file) ' + vscode.l10n.t('Blank deck'), detail: vscode.l10n.t('A brief and a cover slide, to write yourself.'), id: 'blank' };
+    const ai = { label: '$(sparkle) ' + vscode.l10n.t('Create with AI'), detail: vscode.l10n.t("Say what it is about; the AI writes the deck with Kakiwari's tools."), id: 'ai' };
+    const picked = await vscode.window.showQuickPick([blank, ai], { placeHolder: vscode.l10n.t('Kakiwari: a new deck') });
+    if (!picked) return;
+    if (picked.id === 'blank') {
+        const document = await vscode.workspace.openTextDocument({ language: 'kakiwari', content: '' });
+        const editor = await vscode.window.showTextDocument(document);
+        const say = (english: string) => vscode.l10n.t(english).replace(/[$}\\]/g, m => '\\' + m);
+        await editor.insertSnippet(new vscode.SnippetString(
+            `deck \${1:${say('Title')}}\n`
+            + `  audience \${2:${say('who will see it')}}\n`
+            + `  goal \${3:${say('what they should do after it')}}\n`
+            + `  time \${4:10m}\n\n`
+            + `slide deck/cover\n  point \${1}\n  sub \${5:${say('a line under the title')}}\n$0`));
+        return;
+    }
+    const folder = vscode.workspace.workspaceFolders?.[0]?.uri ?? vscode.Uri.file(os.homedir());
+    const where = await vscode.window.showSaveDialog({
+        defaultUri: vscode.Uri.joinPath(folder, 'deck.kwr'),
+        filters: { [vscode.l10n.t('Kakiwari deck')]: ['kwr'] },
+        title: vscode.l10n.t('Kakiwari: where the AI saves the deck'),
+    });
+    if (!where) return;
+    const about = await vscode.window.showInputBox({
+        prompt: vscode.l10n.t('What is the deck about? Who will see it, how long, what it should show.'),
+        placeHolder: vscode.l10n.t('A 15-minute talk for new staff on how we review code'),
+        ignoreFocusOut: true,
+    });
+    if (!about) return;
+    const request = vscode.l10n.t('Write a Kakiwari deck with the kakiwari tools and save it as {0}: {1}', where.fsPath, about);
+    const commands = await vscode.commands.getCommands(true);
+    if (commands.includes('workbench.action.chat.open')) {
+        try {
+            await vscode.commands.executeCommand('workbench.action.chat.open', { query: request, mode: 'agent' });
+            return;
+        } catch { /* no chat to open: the request is copied below */ }
+    }
+    await vscode.env.clipboard.writeText(request);
+    void vscode.window.showInformationMessage(vscode.l10n.t("Kakiwari: the request is copied. Paste it to your AI (Claude Code, with Kakiwari's MCP server added)."));
 }
 
 type ThemeInfo = { name: string; description: string; palette: string };
@@ -365,16 +414,51 @@ async function stepKind(step: number, by: 'kind' | 'category'): Promise<void> {
  * and registered with Claude Code for the user. A file a running server holds is renamed aside, not
  * overwritten (Windows will not overwrite it): running servers keep their files, the next start runs the new.
  */
-async function installMcp(context: vscode.ExtensionContext): Promise<void> {
+/** Where the MCP server runs from: a place of its own that outlives the extension's updates (tools/Deploy-Mcp.ps1 uses it too). */
+function mcpPlace(context: vscode.ExtensionContext): { source: string; target: string; exe: string; exeName: string } {
     const exeName = process.platform === 'win32' ? 'kakiwari-mcp.exe' : 'kakiwari-mcp';
-    const source = path.join(context.extensionPath, 'mcp');
+    const home = process.env.LOCALAPPDATA ?? path.join(os.homedir(), process.platform === 'darwin' ? 'Library/Application Support' : '.local/share');
+    const target = path.join(home, 'Kakiwari', 'mcp');
+    return { source: path.join(context.extensionPath, 'mcp'), target, exe: path.join(target, exeName), exeName };
+}
+
+/**
+ * The MCP server in its place, copied there from the extension when the extension's is newer (or it is not there
+ * yet): for VS Code's own chat, which asks for it as an MCP server definition. Undefined if the extension has none.
+ */
+function deployedMcp(context: vscode.ExtensionContext): string | undefined {
+    const { source, target, exe, exeName } = mcpPlace(context);
+    const inside = path.join(source, exeName);
+    if (!fs.existsSync(inside)) return fs.existsSync(exe) ? exe : undefined;
+    try {
+        if (!fs.existsSync(exe) || fs.statSync(inside).mtimeMs > fs.statSync(exe).mtimeMs + 1000)
+            copyAside(source, target, new Date().toISOString().replace(/\D/g, '').slice(0, 14));
+    } catch { /* the one there serves */ }
+    return fs.existsSync(exe) ? exe : undefined;
+}
+
+/**
+ * Kakiwari's MCP server offered to VS Code's own chat (its agent), as Claude Code has it once registered: a deck it
+ * creates is opened here. Only where VS Code knows MCP server definitions (1.101 and later).
+ */
+function offerMcpToChat(context: vscode.ExtensionContext): void {
+    const lm = vscode.lm as typeof vscode.lm | undefined;
+    if (!lm || typeof lm.registerMcpServerDefinitionProvider !== 'function') return;
+    context.subscriptions.push(lm.registerMcpServerDefinitionProvider('kakiwari.mcp', {
+        provideMcpServerDefinitions: () => {
+            const exe = deployedMcp(context);
+            const cli = codeCommand();
+            return exe ? [new vscode.McpStdioServerDefinition('Kakiwari', exe, cli ? ['--open-in-code', cli] : [])] : [];
+        },
+    }));
+}
+
+async function installMcp(context: vscode.ExtensionContext): Promise<void> {
+    const { source, target, exe, exeName } = mcpPlace(context);
     if (!fs.existsSync(path.join(source, exeName))) {
         void vscode.window.showErrorMessage(vscode.l10n.t('Kakiwari: this extension has no MCP server inside it (build it with tools/Package-And-Install.ps1).'));
         return;
     }
-    const home = process.env.LOCALAPPDATA ?? path.join(os.homedir(), process.platform === 'darwin' ? 'Library/Application Support' : '.local/share');
-    const target = path.join(home, 'Kakiwari', 'mcp');
-    const exe = path.join(target, exeName);
     try {
         await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: vscode.l10n.t('Kakiwari: adding the MCP server…') }, async () => {
             copyAside(source, target, new Date().toISOString().replace(/\D/g, '').slice(0, 14));

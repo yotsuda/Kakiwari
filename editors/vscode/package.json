@@ -12,7 +12,8 @@
     "Programming Languages"
   ],
   "activationEvents": [
-    "onLanguage:kakiwari"
+    "onLanguage:kakiwari",
+    "onMcpCollection:kakiwari.mcp"
   ],
   "main": "./out/extension.js",
   "l10n": "./l10n",
@@ -105,9 +106,25 @@
         "title": "%command.present%",
         "category": "Kakiwari",
         "icon": "$(play)"
+      },
+      {
+        "command": "kakiwari.newDeck",
+        "title": "%command.newDeck%"
+      }
+    ],
+    "mcpServerDefinitionProviders": [
+      {
+        "id": "kakiwari.mcp",
+        "label": "Kakiwari"
       }
     ],
     "menus": {
+      "file/newFile": [
+        {
+          "command": "kakiwari.newDeck",
+          "group": "file"
+        }
+      ],
       "editor/title": [
         {
           "command": "kakiwari.openPreview",
