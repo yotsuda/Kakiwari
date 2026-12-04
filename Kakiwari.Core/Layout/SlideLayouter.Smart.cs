@@ -114,8 +114,12 @@ public sealed partial class SlideLayouter
             Check(centers[k].Y + radius, items[k].Span);
         }
 
-        var labelStyle = Sub with { Bold = true, Leading = 1.25f };
+        // The sets' names at one size, the largest at which each fits its circle whole: in two lines at most,
+        // no word broken inside (バリア|ンス). The center's words step down the same way.
         var room = radius * 0.9f;
+        var labelStyle = new[] { Sub, Body }.Select(s => s with { Bold = true, Leading = 1.25f })
+            .FirstOrDefault(s => items.All(i => TextLayout.Typeset(i.Head, s, room, Wrap.Balance, fonts) is { Broken: false, Lines.Count: <= 2 }))
+            ?? Body with { Bold = true, Leading = 1.25f };
         for (var k = 0; k < items.Count; k++)
         {
             using var part = Part(items[k].Span);

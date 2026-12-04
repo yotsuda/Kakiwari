@@ -7,6 +7,19 @@ public class DiagramTests
 {
     private static Compilation Compile(string text) => Compilation.Create(text);
 
+    [Fact]
+    public void A_venn_sets_its_names_smaller_together_before_breaking_one_inside_a_word()
+    {
+        // The lecture's three sets: バリアンス at the largest size would break as バリア|ンス.
+        var c = Compile("deck d\n  theme notebook\n\nslide relation/venn\n  point 誤差は、偏り（バイアス）とばらつき（バリアンス）とノイズの和になる\n  center 汎化誤差\n"
+            + "  - バイアス^2^\n    モデルが単純すぎて、真の関数からずれる\n  - バリアンス\n    データが変わるたびに、予測が大きく揺れる\n  - ノイズ σ^2^\n    どんなモデルでも消せない\n");
+        Assert.DoesNotContain(c.Diagnostics, d => d.Code is "KW315" or "KW307");
+        var words = c.Slides[0].Elements.OfType<TextElement>().ToList();
+        Assert.Contains(words, t => t.Text == "バリアンス");
+        var sizes = words.Where(t => t.Text is "バリアンス" or "バイアス" or "ノイズ σ" or "ノイズ").Select(t => t.Size).Distinct();
+        Assert.Single(sizes);                                   // the names at one size
+    }
+
     private const string Tree = """
         slide hierarchy/tree
           point p
