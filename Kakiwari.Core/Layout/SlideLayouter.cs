@@ -1835,12 +1835,13 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
                 var strong = run.Style.HasFlag(InlineStyle.Strong);
                 var face = TextLayout.FaceOf(run.Style, block.Style);
                 var fill = run.Color is { } own ? ColorOf(own, _p.Accent) : strong ? _strongInk ?? _p.Accent : color;
-                if (run.Color is { } named && span is { } at && _paletteReported.Add(named) && Binder.NotInPalette(named, deck.Theme.Hues, at) is { } outside)
+                if (run.Color is { } named && span is { } at && _paletteReported.Add(named) && Binder.NotInPalette(named, deck.Theme.Hues, ColorAt(named, at)) is { } outside)
                     _out.Diagnostics.Add(outside);
                 // Words in a color of their own on a ground it does not stand out from (the palette's deep blue
                 // on an inverse page, whose roles turn round while a named color stays as defined).
-                if (run.Color is { } dim && span is { } where)
+                if (run.Color is { } dim && span is { } block0)
                 {
+                    var where = ColorAt(dim, block0);
                     var ground = Rgb.Contrast(color, _p.Bg) >= Rgb.Contrast(color, _p.Accent) ? _p.Bg : _p.Accent;
                     var ratio = Rgb.Contrast(fill, ground);
                     if (ratio < 3 && _paletteReported.Add("dim " + dim))
@@ -1895,6 +1896,14 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
         lineTop + (style.LineHeight - style.Size) / 2 + style.Size * 0.88f;
 
     private void Region(TextSpan span, float x, float y, float w, float h) => _out.Regions.Add((span, x, y, w, h));
+
+    /// <summary>Where a color written on strong words stands (its `{…}`), within the text it is in; else the text.</summary>
+    private TextSpan ColorAt(string name, TextSpan within)
+    {
+        foreach (var (n, at) in deck.InlineColors)
+            if (n == name && at.Start >= within.Start && at.Start < within.End) return at;
+        return within;
+    }
 
     private void Check(float bottom, TextSpan span)
     {

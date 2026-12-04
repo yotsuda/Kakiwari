@@ -101,6 +101,7 @@ public sealed class Binder
 
         ComposeTheme();
         CheckPaletteColors();
+        FindInlineColors(root);
         CheckDeck(root, sawDeck);
     }
 
@@ -131,6 +132,15 @@ public sealed class Binder
             .Where(m => m.Name == "color" && m.Arg is not null);
         foreach (var m in marks)
             if (NotInPalette(m.Arg!.Trim(), hues, m.Span) is { } d) _diagnostics.Add(d);
+    }
+
+    /// <summary>Every `**words**{color}` of the text lines, with where its `{…}` stands (<see cref="Deck.InlineColors"/>).</summary>
+    private void FindInlineColors(SyntaxNode root)
+    {
+        foreach (var token in root.DescendantTokens().Where(t => t.Kind is SyntaxKind.ValueToken or SyntaxKind.TextToken))
+            foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(token.Text, @"\*\*.+?\*\*(\{\s*([^}]+?)\s*\})"))
+                if (Hues.IsColor(m.Groups[2].Value))
+                    _deck.InlineColors.Add((m.Groups[2].Value, new TextSpan(token.Span.Start + m.Groups[1].Index, m.Groups[1].Length)));
     }
 
     // ---- the theme ------------------------------------------------------------------------------

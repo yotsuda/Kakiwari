@@ -172,6 +172,11 @@ public sealed class Deck
     public TextSpan TitleSpan { get; set; }
     public Dictionary<string, TextValue> Brief { get; } = new(StringComparer.Ordinal);
     public Theme Theme { get; set; } = Theme.Get("paper");
+    /// <summary>
+    /// Each color written on strong words (`**青い光**{blue}`), with where its `{…}` stands: what is said about the color
+    /// (outside the palette, sinking into its slide) is said there, not over the whole text it is in.
+    /// </summary>
+    public List<(string Name, TextSpan Span)> InlineColors { get; } = [];
     /// <summary>Where the faces were chosen: what a missing font is reported against.</summary>
     public TextSpan? FontsSpan { get; set; }
     public string Lang { get; set; } = "ja";

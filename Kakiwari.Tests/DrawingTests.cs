@@ -285,6 +285,22 @@ public class DrawingTests
 
 
     [Fact]
+    public void What_is_said_about_a_color_on_strong_words_is_said_at_the_color()
+    {
+        // Outside the palette (KW206) and sinking into its slide (KW215): over the `{…}`, not the whole headline it is in,
+        // which runs over two lines here.
+        var deck = "deck d\n  colors\n    background #1A1416\n    text #ECE9E2\n    emphasis #C06485\n\n"
+            + "slide text/statement\n  point 同じ太陽の光なのに、\n    昼の空は**青く**{blue}、夕焼けは**赤い**{red}\n\n"
+            + "slide text/statement\n  tone inverse\n  point **青い光**{#7CC0FF}をよく散らす\n";
+        var c = Compilation.Create(deck);
+        var said = c.Diagnostics.Where(d => d.Code is "KW206" or "KW215").Select(d => (d.Code, deck.Substring(d.Span.Start, d.Span.Length))).ToList();
+        Assert.Contains(("KW206", "{red}"), said);
+        Assert.All(said, s => Assert.Matches(@"^\{[^}]+\}$", s.Item2));
+        Assert.Contains(("KW215", "{#7CC0FF}"), said);
+    }
+
+
+    [Fact]
     public void A_click_on_the_slide_lands_on_the_source_of_what_is_there()
     {
         // Several elements on one line, as an AI often writes them; a diagonal line whose box is mostly empty.
