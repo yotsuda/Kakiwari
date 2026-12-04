@@ -129,21 +129,20 @@ public static class Spec
         new("goal", "What the audience should do or decide after it. Every point should serve it."),
         new("time", "How long the talk is, as `10m`. About one slide a minute; KW402 warns past two."),
         new("lang", "The language of the text, as `ja` or `en`, for the exported HTML (screen readers, search). Left out, it is `ja` if the deck has Japanese in it, else `en`. Line breaking reads Japanese and Latin text alike either way."),
-        new("template", "A theme file (`.kwt`), relative to the deck: palette, colors, faces and the frame every page shares. The brief's `palette` and the deck's own `theme` blocks go over it."),
+        new("template", "A theme file (`.kwt`), relative to the deck: colors, faces and the frame every page shares. The brief's `colors` and the deck's own `theme` blocks go over it."),
         new("motion", "How built slides move, the same on every page: `calm` (short and quiet, the default), `lively` (parts follow one another and settle with a small bounce) or `none`. Over the template's."),
-        new("palette", "The deck's colors, a whole scheme as a PowerPoint theme is, each color with a role that Kakiwari gives its things on its own: `background`, `surface` (cards, table headers, code), `text`, `subtext` (notes, labels, axes), `line`, `emphasis` (a key, a strong word, a kicker, a closing slide, the first series) and `color2` … `color6` (the next series and items). `paper` (warm light, the default: red, blue, green, yellow, purple, orange), `field` (cool light: green, blue, orange, red, purple, yellow), `classic` (neutral light: blue, orange, green, red, purple, yellow), `calm` (soft light: blue, orange, green, red, purple, teal), `vivid` (white, saturated: blue, orange, green, red, purple, yellow), `mono` (neutral light, one blue: everything in it and its tints), `ink` (dark: orange, blue, green, red, purple, yellow); the six listed are emphasis then color2 … color6. Only where a role's color is not what you mean, name another: `@color(blue)` or `@color(color3)`. A color the palette lacks is drawn in its nearest and reported (KW206): six colors keep a deck of a piece; `#RRGGBB` is for the one that must stand apart."),
+        new("colors", "The deck's colors, one role a line under it, `role #RRGGBB`; each role colors its things on its own: `background` (the slide), `surface` (cards, table headers, code), `text`, `subtext` (notes, labels, axes, the `sub` line), `line` (rules, grids), `emphasis` (a key, a strong word, a kicker, a closing slide, the first series), `on-emphasis` (words set on it), `color2` … `color6` (the next series and items). Write what you need and the rest is made to go with it: one of the six, and the others are made around the color wheel (its complement first); the background or the text, and the surface, subtext and line follow. A color name after one of the six is what `@color` calls it (`color2 #E8A33D yellow`). `@fixed` at the end of a line tells the editor not to touch that color when it adjusts the others. Left out, the deck has the `paper` preset; the editor's CodeLens over `colors` writes a preset (paper, field, classic, calm, vivid, ink), and the guide lists them. Checked for contrast (KW205)."),
     ];
 
     public static readonly IReadOnlyList<FieldSpec> ThemeFields =
     [
-        new("colors", "The palette's roles given colors of your own (a corporate color), one per line under it, each `#RRGGBB`: `background`, `surface`, `text`, `subtext`, `line`, `emphasis`, `on-emphasis` (text set on the emphasis), `color2` … `color6`. A color name after one of the six is what `@color` calls it: `color2 #E8A33D yellow`; without one it is called the color it is nearest. What is not written is made to go with what is: from one of the six, the others around the color wheel (its complement first); from the background or the text, the surface, the subtext and the line. Checked for contrast (KW205)."),
+        new("colors", "The deck's colors, as in the brief's `colors` (roles, `@fixed`, the rest made to go with what is written). A deck's own `colors` go over the template's."),
         new("fonts", "Typefaces, one per line under it: `head` (headlines, drawn bold), `body`, `mono`, each an installed family name."),
         new("logo", "An image shown on every page: small at the bottom left, larger on the cover. Relative to the theme's file."),
         new("logo-inverse", "The logo for slides on the accent color (a light version). Without it those slides show no logo."),
         new("footer", "A line on every page, at the bottom right before the page number."),
         new("section-label", "`on` shows the section's number and title above each headline."),
         new("motion", "How built slides move: `calm`, `lively` or `none`. The deck's own `motion` wins."),
-        new("palette", "The palette to start from (see the brief's `palette`), before `colors` changes any."),
     ];
 
     public static readonly IReadOnlyList<string> FontRoles = ["head", "body", "mono"];
@@ -398,9 +397,9 @@ public static class Spec
 
     public static readonly IReadOnlyDictionary<string, string> TopLevel = new Dictionary<string, string>
     {
-        ["deck"] = "The deck: its title, then the brief indented under it (audience, goal, time, palette).",
+        ["deck"] = "The deck: its title, then the brief indented under it (audience, goal, time, colors).",
         ["section"] = "A part of the story: its title, then `story` with one sentence. Slides below it belong to it.",
-        ["theme"] = "The look of every page: `palette`, `colors`, `fonts`, `logo`, `footer`, `section-label` indented under it. In the deck, or in a `.kwt` file the deck names with `template`.",
+        ["theme"] = "The look of every page: `colors`, `fonts`, `logo`, `footer`, `section-label` indented under it. In the deck, or in a `.kwt` file the deck names with `template`.",
         ["slide"] = "A slide: `slide <category>/<kind>`, then its content indented under it: `point`, `- items`, fields. Categories: "
                     + string.Join(", ", Categories.Keys) + ".",
     };

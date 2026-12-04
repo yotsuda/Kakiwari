@@ -4,7 +4,6 @@ deck 部分を順に見せる
   audience Kakiwari で発表する人
   goal @build と @build(focus) を使い分けられる
   time 5m
-  palette paper
   motion calm
 
 slide list/cards @build

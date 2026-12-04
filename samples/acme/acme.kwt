@@ -1,6 +1,5 @@
 // ACME（架空の会社）のテーマ。デッキは `template acme.kwt` で読み込む。
 theme ACME
-  palette paper
   colors
     background #F7F6F2
     surface #E8ECF2

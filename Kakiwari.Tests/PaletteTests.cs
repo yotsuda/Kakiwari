@@ -8,22 +8,25 @@ public class PaletteTests
     private static List<RectElement> Rects(Compilation c, int slide = 0) => c.Slides[slide].Elements.OfType<RectElement>().ToList();
 
     [Fact]
-    public void A_chosen_palette_gives_the_accent_and_an_unknown_one_is_reported()
+    public void Colors_written_from_a_preset_are_that_preset_and_a_color_outside_the_six_is_reported()
     {
-        // A palette is the whole scheme: its grounds and text, and its first color as the accent.
-        var field = Compilation.Create("deck d\n  palette field\n\nslide text/statement\n  point p\n");
-        var hues = Hues.Get("field")!;
-        Assert.Equal(hues.Bg, field.Deck.Theme.Bg);
-        Assert.Equal(hues.Fg, field.Deck.Theme.Fg);
-        Assert.Equal("green", hues.AccentName);
+        // A preset written out is the preset: its grounds, its text, its emphasis.
+        static string Block(string preset) => "deck d\n  colors\n" + string.Concat(Hues.Preset(preset)!.Select(l => $"    {l.Role} {l.Color.Hex}{(l.Name is null ? "" : " " + l.Name)}\n"));
+        var field = Compilation.Create(Block("field") + "\nslide text/statement\n  point p\n");
+        Assert.Equal(Theme.Get("field").Bg, field.Deck.Theme.Bg);
+        Assert.Equal(Theme.Get("field").Fg, field.Deck.Theme.Fg);
         Assert.Equal(Theme.Get("field").Accent, field.Deck.Theme.Accent);
-        var ink = Compilation.Create("deck d\n  palette ink\n\nslide text/statement\n  point p\n");
+        Assert.DoesNotContain(field.Diagnostics, d => d.Code is "KW205" or "KW206");
+        var ink = Compilation.Create(Block("ink") + "\nslide text/statement\n  point p\n");
         Assert.True(ink.Deck.Theme.Bg.Luminance < 0.05);   // ink is the dark one
-        Assert.Contains(Compilation.Create("deck d\n  palette fielld\n\nslide text/statement\n  point p\n").Diagnostics, d => d.Code == "KW206" && d.Hint!.Contains("`field`"));
-        // Six colors: a name the palette lacks is drawn in its nearest, and reported.
-        var teal = Compilation.Create("deck d\n  palette classic\n\nslide list/cards\n  point p\n  - A @color(teal)\n  - B @color(color2)\n");
+        // No colors written: paper.
+        Assert.Equal(Theme.Get("paper").Bg, Compilation.Create("slide text/statement\n  point p\n").Deck.Theme.Bg);
+        // Six colors: a name the deck lacks is drawn in its nearest, and reported.
+        var teal = Compilation.Create(Block("classic") + "\nslide list/cards\n  point p\n  - A @color(teal)\n  - B @color(color2)\n");
         Assert.Contains(teal.Diagnostics, d => d.Code == "KW206" && d.Message.Contains("`teal`") && d.Message.Contains("`blue`"));
         Assert.Equal(6, Hues.Get("classic")!.OrderNames.Count);
+        // `@fixed` is the editor's: the deck reads the color as written.
+        Assert.DoesNotContain(Compilation.Create("deck d\n  colors\n    emphasis #1B3A6B @fixed\n\nslide text/statement\n  point p\n").Diagnostics, d => d.Severity == Severity.Error);
     }
 
     [Fact]

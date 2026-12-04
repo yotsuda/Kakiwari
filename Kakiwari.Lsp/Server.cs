@@ -72,6 +72,7 @@ public sealed class Server(JsonRpc rpc)
             hoverProvider = true,
             documentSymbolProvider = true,
             codeLensProvider = new { resolveProvider = false },
+            colorProvider = true,
         },
         serverInfo = new { name = "kakiwari-lsp", version = "0.1" },
     };
@@ -135,8 +136,7 @@ public sealed class Server(JsonRpc rpc)
     /// (Ctrl+Shift+PgUp/PgDn: the head of the next category; back, the head of this one, or of the one
     /// before when already there). The list has ends: past them there is no kind, and the answer says
     /// which end. Every kind reads the same content, so a step changes only how it is drawn. Answers
-    /// also the word it was computed from (the client checks it is still there). On a `palette` line the
-    /// same keys step through the palettes, with ends as well.
+    /// also the word it was computed from (the client checks it is still there).
     /// </summary>
     [JsonRpcMethod("kakiwari/nextKind")]
     public object NextKind(JsonElement p)
@@ -144,20 +144,6 @@ public sealed class Server(JsonRpc rpc)
         if (!_documents.TryGetValue(p.GetProperty("uri").GetString()!, out var doc) || doc.Compilation is not { } c)
             return new { };
         var lineText = LineText(c.Tree.Text, p.GetProperty("line").GetInt32());
-        // `palette vivid`: the same keys step through the palettes, which have ends too.
-        var value = System.Text.RegularExpressions.Regex.Match(lineText, @"^\s+(palette) +(\S+)");
-        if (value.Success)
-        {
-            if (p.TryGetProperty("by", out var valueBy) && valueBy.GetString() == "category") return new { };
-            var values = Hues.Names;
-            var now = value.Groups[2].Value;
-            var i = values.ToList().IndexOf(now);
-            if (i < 0) return new { };
-            var next = i + (p.GetProperty("step").GetInt32() > 0 ? 1 : -1);
-            return next >= 0 && next < values.Count
-                ? new { kind = values[next], from = now }
-                : new { end = next < 0 ? "first" : "last", from = now };
-        }
         var m = System.Text.RegularExpressions.Regex.Match(lineText, @"^\s*(slide|panel) +(\S+)");
         if (!m.Success || Spec.Kind(m.Groups[2].Value) is not { } current) return new { };
         var list = Spec.Kinds.Where(k => m.Groups[1].Value == "slide" || k.Panel).ToList();
@@ -179,18 +165,70 @@ public sealed class Server(JsonRpc rpc)
             : new { end = forward ? "last" : "first", from = current.Id };
     }
 
-    /// <summary>
-    /// A palette's colors: its grounds and text, then its six in the order parallel things take them, in their true tones:
-    /// what the editor shows as swatches after a `palette` value. Empty for a name that is not a palette.
-    /// </summary>
-    [JsonRpcMethod("kakiwari/palette")]
-    public object Palette(JsonElement p)
+    /// <summary>The presets the editor offers over a `colors` line, with what each looks like.</summary>
+    [JsonRpcMethod("kakiwari/presets")]
+    public object Presets(JsonElement _) => Hues.Names.Select(n => new
     {
-        if (Hues.Get(p.GetProperty("name").GetString() ?? "") is not { } hues) return new { colors = Array.Empty<object>() };
-        // Its grounds and text, then its six colors, as PowerPoint shows a theme's colors.
-        var colors = new[] { ("background", hues.Bg), ("surface", hues.Bg2), ("text", hues.Fg), ("subtext", hues.Muted) }
-            .Concat(hues.OrderNames.Count > 0 ? hues.OrderNames.Select(n => (n, hues.Area(n)!.Value)) : [(hues.AccentName, hues.Area(hues.AccentName)!.Value)]);
-        return new { colors = colors.Select(c => new { name = c.Item1, hex = c.Item2.Hex }).ToArray() };
+        name = n,
+        description = n switch
+        {
+            "paper" => Say("warm light (the default): red, blue, green, yellow, purple, orange", "暖かい明るい地（既定）: 赤、青、緑、黄、紫、橙"),
+            "field" => Say("cool light: green, blue, orange, red, purple, yellow", "涼しい明るい地: 緑、青、橙、赤、紫、黄"),
+            "classic" => Say("neutral light: blue, orange, green, red, purple, yellow", "中間の明るい地: 青、橙、緑、赤、紫、黄"),
+            "calm" => Say("soft light: blue, orange, green, red, purple, teal", "柔らかい明るい地: 青、橙、緑、赤、紫、ティール"),
+            "vivid" => Say("white, saturated: blue, orange, green, red, purple, yellow", "白、鮮やか: 青、橙、緑、赤、紫、黄"),
+            _ => Say("dark: orange, blue, green, red, purple, yellow", "暗い地: 橙、青、緑、赤、紫、黄"),
+        },
+        colors = Hues.Preset(n)!.Select(l => l.Color.Hex).ToArray(),
+    }).ToArray();
+
+    /// <summary>A preset written into the `colors` block on <c>line</c>: the lines to replace and the new text.</summary>
+    [JsonRpcMethod("kakiwari/preset")]
+    public async Task<object> Preset(JsonElement p)
+    {
+        await _gate.WaitAsync();   // after the last edit is in
+        try
+        {
+            if (!_documents.TryGetValue(p.GetProperty("uri").GetString()!, out var doc) || doc.Compilation is not { } c) return new { };
+            return ColorsEditor.Preset(c.Tree.Text.Text, p.GetProperty("line").GetInt32(), p.GetProperty("name").GetString() ?? "") is var (start, end, text)
+                ? new { start, end, text, version = doc.Version } : new { };
+        }
+        finally { _gate.Release(); }
+    }
+
+    /// <summary>After a color in a `colors` block was changed by hand: the block with the others (not `@fixed`) made to go with it.</summary>
+    [JsonRpcMethod("kakiwari/adjustColors")]
+    public async Task<object> AdjustColors(JsonElement p)
+    {
+        await _gate.WaitAsync();   // after the edit that changed the color is in
+        try
+        {
+            if (!_documents.TryGetValue(p.GetProperty("uri").GetString()!, out var doc) || doc.Compilation is not { } c) return new { };
+            return ColorsEditor.Adjust(c.Tree.Text.Text, p.GetProperty("line").GetInt32()) is var (start, end, text)
+                ? new { start, end, text, version = doc.Version } : new { };
+        }
+        finally { _gate.Release(); }
+    }
+
+    /// <summary>Every `#RRGGBB` in the deck, for the editor's color squares and picker.</summary>
+    [JsonRpcMethod("textDocument/documentColor")]
+    public object DocumentColor(JsonElement p)
+    {
+        if (!_documents.TryGetValue(p.GetProperty("textDocument").GetProperty("uri").GetString()!, out var doc) || doc.Compilation is not { } c) return Array.Empty<object>();
+        var text = c.Tree.Text;
+        return System.Text.RegularExpressions.Regex.Matches(text.Text, @"#[0-9A-Fa-f]{6}\b")
+            .Select(m => (m, ok: Rgb.TryParse(m.Value, out var rgb), rgb)).Where(t => t.ok)
+            .Select(t => new { range = Range(text, new TextSpan(t.m.Index, t.m.Length)), color = new { red = t.rgb.R / 255.0, green = t.rgb.G / 255.0, blue = t.rgb.B / 255.0, alpha = 1.0 } })
+            .ToArray();
+    }
+
+    /// <summary>A color picked in the editor, written as Kakiwari writes colors.</summary>
+    [JsonRpcMethod("textDocument/colorPresentation")]
+    public object ColorPresentation(JsonElement p)
+    {
+        var color = p.GetProperty("color");
+        byte B(string k) => (byte)Math.Round(Math.Clamp(color.GetProperty(k).GetDouble(), 0, 1) * 255);
+        return new[] { new { label = new Rgb(B("red"), B("green"), B("blue")).Hex } };
     }
 
     [JsonRpcMethod("kakiwari/story")]
@@ -441,16 +479,6 @@ public sealed class Server(JsonRpc rpc)
                 items = words[0] switch
                 {
                     "motion" => Motion.All.Select(m => (m.Name, m.Doc)),
-                    "palette" => Hues.Names.Select(n => (n, n switch
-                    {
-                        "paper" => "Warm light, the default: red, blue, green, yellow, purple, orange.",
-                        "field" => "Cool light: green, blue, orange, red, purple, yellow.",
-                        "classic" => "Neutral light: blue, orange, green, red, purple, yellow.",
-                        "calm" => "Soft light: blue, orange, green, red, purple, teal.",
-                        "vivid" => "White, saturated: blue, orange, green, red, purple, yellow.",
-                        "mono" => "Neutral light, one blue: everything in it and its tints.",
-                        _ => "Dark: orange, blue, green, red, purple, yellow.",
-                    })),
                     "section-label" => new[] { ("on", "Show the section above each headline."), ("off", "Do not.") },
                     "fit" => Spec.Fits.Select(f => (f, f == "cover" ? "Fill the space; crop what overflows." : "Show all of the picture.")),
                     "focus" => Spec.Focuses.Select(f => (f, "What to keep when the picture is cropped.")),
@@ -529,6 +557,16 @@ public sealed class Server(JsonRpc rpc)
                     : slide.Skipped ? Say("skipped · not presented", "skip · 発表しない")
                     : $"p. {++page} / {pages}";
                 lenses.Add(new { range = Range(text, slide.HeaderSpan), command = new { title, command = "" } });
+            }
+            // Over each `colors` line: choose a preset, which writes every role (the `@fixed` lines kept).
+            foreach (var line in ColorsEditor.Blocks(text.Text))
+            {
+                var at = text.LineStart(line);
+                lenses.Add(new
+                {
+                    range = Range(text, new TextSpan(at, 0)),
+                    command = new { title = Say("Colors: choose a preset…", "色: プリセットを選ぶ…"), command = "kakiwari.choosePreset", arguments = new object[] { uri, line } },
+                });
             }
             return lenses;
         }

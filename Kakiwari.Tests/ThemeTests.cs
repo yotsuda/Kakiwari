@@ -40,7 +40,7 @@ public class ThemeTests : IDisposable
     }
 
     [Fact]
-    public void Layering_is_template_then_the_brief_s_palette_then_the_deck_s_theme()
+    public void Layering_is_template_then_the_brief_s_colors_then_the_deck_s_theme()
     {
         var c = Compile("""
             deck d
@@ -52,17 +52,17 @@ public class ThemeTests : IDisposable
 
             slide text/statement
               point p
-            """, "theme\n  palette ink\n  colors\n    emphasis #F5B041\n    line #112233\n  footer from the template\n");
+            """, "theme\n  colors\n    background #15181D\n    emphasis #F5B041\n    line #112233\n  footer from the template\n");
         var t = c.Deck.Theme;
-        Assert.Equal(Theme.Get("ink").Bg, t.Bg);               // the template's palette
-        Assert.Equal(Rgb.Parse("#F5B041"), t.Accent);          // the template's colors
+        Assert.Equal(Rgb.Parse("#15181D"), t.Bg);              // the template's colors
+        Assert.True(t.Fg.Luminance > 0.5);                     // the text made to read on the template's dark ground
         Assert.Equal(Rgb.Parse("#445566"), t.Line);            // the deck's theme over the template
         Assert.Equal("from the template", t.Footer);
 
-        // The brief's palette over the template's; the deck's own corporate color over both.
-        var corporate = Compile("deck d\n  template t.kwt\n  palette field\n\ntheme\n  colors\n    emphasis #0B5394\n    color2 #E8A33D yellow\n\nslide list/cards\n  point p\n  - A @color(yellow)\n");
-        Assert.Equal(Theme.Get("field").Bg, corporate.Deck.Theme.Bg);
-        Assert.Equal(Rgb.Parse("#0B5394"), corporate.Deck.Theme.Accent);
+        // The brief's colors over the template's; the deck's own theme over both.
+        var corporate = Compile("deck d\n  template t.kwt\n  colors\n    background #EEF1EC\n\ntheme\n  colors\n    emphasis #0B5394\n    color2 #E8A33D yellow\n\nslide list/cards\n  point p\n  - A @color(yellow)\n");
+        Assert.Equal(Rgb.Parse("#EEF1EC"), corporate.Deck.Theme.Bg);
+        Assert.Equal(Rgb.Parse("#0B5394"), corporate.Deck.Theme.Accent);   // dark enough to stand as it is
         Assert.Equal(Rgb.Parse("#E8A33D"), corporate.Deck.Theme.Hues.Area("yellow"));
         Assert.Equal("yellow", corporate.Deck.Theme.Hues.OrderNames[1]);
         Assert.Equal(6, corporate.Deck.Theme.Hues.OrderNames.Distinct().Count());   // the other four made to go with them, each its own name
@@ -118,7 +118,7 @@ public class ThemeTests : IDisposable
     [Fact]
     public void A_theme_file_alone_is_not_a_broken_deck()
     {
-        var c = Compile("theme\n  palette field\n  footer x\n");
+        var c = Compile("theme\n  colors\n    background #EEF1EC\n  footer x\n");
         Assert.DoesNotContain(c.Diagnostics, d => d.Severity != Severity.Info);
     }
 

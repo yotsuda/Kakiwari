@@ -3,7 +3,6 @@ deck 箇条書きから図へ
   audience Kakiwari で資料を作る人
   goal 型を切り替えて、合う図を選べるようになる
   time 5m
-  palette paper
 
 slide process/chevron
   point 書く、測る、直すの 3 手で 1 枚ができる

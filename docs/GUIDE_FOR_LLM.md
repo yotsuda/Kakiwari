@@ -14,7 +14,6 @@ deck Kakiwari: slides an AI can typeset
   audience Platform team, 8 engineers
   goal Decide to keep building the prototype
   time 10m
-  palette paper
 ```
 
 `goal` is what every slide is judged against. `time` sets the budget: about one slide a
@@ -26,11 +25,10 @@ With no project folder to put it in, give the deck a folder of its own named aft
 (`Documents/Slides/<name>/<name>.kwr`); `kakiwari_proposeDeck` creates the folder, and
 exported files go beside the deck.
 
-### Colors: one palette, roles that color everything on their own
+### Colors: roles that color everything on their own
 
-`palette` is the deck's whole color scheme, as a PowerPoint theme is, and every color in it has
-a role that Kakiwari gives the things on a slide by itself. You do not color anything: the
-roles do.
+A deck's colors are a `colors` block in the brief (or in a theme), one role a line. Every role
+colors its things by itself: you do not color anything, the roles do.
 
 | role | what takes it |
 |---|---|
@@ -43,41 +41,63 @@ roles do.
 | `on-emphasis` | words set on the emphasis |
 | `color2` … `color6` | the next series, slices, cards, steps |
 
-| palette | ground | emphasis, color2 … color6 |
-|---|---|---|
-| `paper` (the default) | warm light | red, blue, green, yellow, purple, orange |
-| `field` | cool light | green, blue, orange, red, purple, yellow |
-| `classic` | neutral light | blue, orange, green, red, purple, yellow |
-| `calm` | soft light | blue, orange, green, red, purple, teal |
-| `vivid` | white | blue, orange, green, red, purple, yellow (saturated) |
-| `mono` | neutral light | one blue: everything in it and its tints |
-| `ink` | dark | orange, blue, green, red, purple, yellow |
+Without a `colors` block a deck has the `paper` preset. Write only what you need, and what is not
+written is made to go with what is: one corporate color as `emphasis`, and the other five are made
+around the color wheel (its complement first); a `background` alone, and the surface, the subtext,
+the line and, if the old one no longer reads, the text follow. A color name after one of the six is
+what `@color` calls it (`color2 #E8A33D yellow`); without one, it is called the color it is nearest.
+`@fixed` at the end of a line tells the editor to keep that color when a person changes another
+and the editor adjusts the rest; to the deck it means nothing.
 
-`@key` puts the key in the emphasis and quiets the rest. Six colors keep a deck of a piece:
-choose the palette whose six cover the meanings you need (a lesson on blue and red light wants
-a palette with both).
+```kakiwari
+deck Quarterly review
+  colors
+    emphasis #1B3A6B
+```
+
+For a whole look, write a preset out (the editor's CodeLens over `colors` does the same):
+
+| preset | background | surface | text | subtext | emphasis, color2 … color6 |
+|---|---|---|---|---|---|
+| `paper` (the default) | #F5F2EA | #E9E3D5 | #1F1D1A | #5A544B | #C0502A red, #3E6E9E blue, #5F8A3E green, #E8B33F yellow, #7D5A8C purple, #E07B2E orange |
+| `field` | #EEF1EC | #DDE5DB | #16231C | #4A5A50 | #2A7A5E green, #3B78A8 blue, #E08A35 orange, #C9503F red, #7A5FA6 purple, #EBC43F yellow |
+| `classic` | #FAFAF8 | #EDEDEA | #1C1C1C | #555555 | #3D7DD8 blue, #F58C2B orange, #43A65A green, #E04A3F red, #8E63C9 purple, #F7C631 yellow |
+| `calm` | #F4F3EF | #E6E4DD | #2A2A28 | #5E5D58 | #6E93B8 blue, #D9A06A orange, #7BA582 green, #C97570 red, #9F8DBA purple, #6AAAA5 teal |
+| `vivid` | #FFFFFF | #F0F2F5 | #111418 | #4B5360 | #2477FF blue, #FF7A1A orange, #1DB954 green, #FF3B2F red, #8A4DFF purple, #FFD21F yellow |
+| `ink` (dark) | #15181D | #21262E | #ECE9E2 | #A9AEB6 | #F0A43A orange, #5B9BE6 blue, #5CC08A green, #EF6B5B red, #A68BEB purple, #F2D04A yellow |
+
+```kakiwari
+deck Night sky
+  colors
+    background #15181D
+    surface #21262E
+    text #ECE9E2
+    subtext #A9AEB6
+    emphasis #F0A43A orange
+    color2 #5B9BE6 blue
+    color3 #5CC08A green
+    color4 #EF6B5B red
+    color5 #A68BEB purple
+    color6 #F2D04A yellow
+```
+
+`@key` puts the key in the emphasis and quiets the rest. Six colors keep a deck of a piece: choose
+six that cover the meanings you need (a lesson on blue and red light wants both).
 
 Only where a role's color is not what you mean, because the color itself means something (blue
 light and red light, the red team, the green path), name another: `@color(blue)` on an item, a
-data point, a series or a table row, and `**words**{blue}` for strong words in a line. Name a
-color of the palette (`blue`, or its role, `color2`), another role (`subtext`), a tint for an
-area (`blue-light`, `blue-pale`), or `#RRGGBB` for the one color that must stand apart (a
-wavelength, a logo). A name the palette lacks is drawn in its nearest color and reported (KW206).
+data point, a series or a table row, and `**words**{blue}` for strong words in a line. Name one of
+the six (`blue`, or its role, `color2`), another role (`subtext`), a tint for an area
+(`blue-light`, `blue-pale`), or `#RRGGBB` for the one color that must stand apart (a wavelength, a
+logo). A name the six lack is drawn in the nearest of them and reported (KW206).
 
 If the deck has to wear an organization's look, it comes from a theme, never from the slides.
 `template acme.kwt` in the brief loads a theme file; a `theme` block in the deck does the same
-inline. They apply in this order: the template, the brief's `palette`, the deck's own `theme`
-blocks. In a theme, `colors` gives roles colors of your own (`background`, `surface`, `text`,
-`subtext`, `line`, `emphasis`, `on-emphasis`, `color2` … `color6`). Write only what you must:
-what is not written is made to go with what is. One corporate color as `emphasis` gives the
-other five around the color wheel, its complement first; a background alone gives the surface,
-the subtext and the line (and the text, if the old one no longer reads). A name after one of the
-six is what `@color` calls it (`color2 #E8A33D yellow`); without one, the color is called what
-it is nearest.
+inline. They apply in this order: the template, the brief's `colors`, the deck's own `theme`
+blocks.
 
 ```kakiwari
 theme ACME
-  palette paper
   colors
     emphasis #1B3A6B
   fonts
@@ -204,9 +224,9 @@ slide picture/drawing
   that fades as it goes). Any `marker-end` (or
   `marker-start`) is an arrowhead: no marker needs defining. A `line` or `polyline` without a
   stroke is drawn in the text color.
-- Colors as on slides: the palette's names, its roles (`text`, `subtext`, `emphasis`, `color2` …
+- Colors as on slides: the six's names, the roles (`text`, `subtext`, `emphasis`, `color2` …
   `color6`, `background`, `surface`), `-light` and `-pale` tints, `#RRGGBB`. A shape with no fill and
-  a word with no color take `text`, as text on a slide does. A palette color filling an area keeps its true tone (`yellow` is a
+  a word with no color take `text`, as text on a slide does. One of the six filling an area keeps its true tone (`yellow` is a
   sunny yellow); as a line or a word it is darkened (on a dark ground, lightened) until it stands
   out. Text is set in the deck's faces; `**bold**{red}` works inside it.
 - The viewBox is fitted under the headline. Under a one-line headline the room is about

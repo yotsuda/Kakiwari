@@ -245,14 +245,14 @@ public sealed record Theme(string Name, Rgb Bg, Rgb Bg2, Rgb Fg, Rgb Muted, Rgb 
                 newAreas[name] = color;
             }
             t = t with { Hues = t.Hues with { OrderNames = newOrder, Colors = newAreas, Areas = newAreas } };
-            if (!keys.Contains("emphasis"))
-            {
-                var (accent, on) = AccentFor(newAreas[newOrder[0]], t.Bg, t.Fg);
-                t = t with { Accent = accent, OnAccent = keys.Contains("on-emphasis") ? t.OnAccent : on };
-            }
         }
-        if (!keys.Contains("on-emphasis"))
-            t = t with { OnAccent = new[] { t.Bg, new Rgb(255, 255, 255), t.Fg }.MaxBy(c => Rgb.Contrast(c, t.Accent)) };
+        // The emphasis as words and marks: its color deepened until it stands out on the background and carries
+        // words (a corporate color is kept as it is where it fills an area).
+        if (written.Count > 0)
+        {
+            var (accent, on) = AccentFor(t.Hues.Area(t.Hues.AccentName)!.Value, t.Bg, t.Fg);
+            t = t with { Accent = accent, OnAccent = keys.Contains("on-emphasis") ? t.OnAccent : on };
+        }
         return (t, missing);
     }
 
@@ -360,7 +360,20 @@ public sealed record Palette(Rgb Bg, Rgb Surface, Rgb Fg, Rgb Muted, Rgb Accent,
 /// </summary>
 public sealed record Hues(string Name, IReadOnlyDictionary<string, Rgb> Colors, IReadOnlyList<string> OrderNames)
 {
-    public static readonly IReadOnlyList<string> Names = ["paper", "field", "classic", "calm", "vivid", "mono", "ink"];
+    /// <summary>The preset color sets the editor offers for a <c>colors</c> block; `paper` is what a deck has without one.</summary>
+    public static readonly IReadOnlyList<string> Names = ["paper", "field", "classic", "calm", "vivid", "ink"];
+
+    /// <summary>
+    /// A preset as the lines of a <c>colors</c> block: the background, the surface, the text, the subtext and the
+    /// six (each with its name). The line and the text on the emphasis are left to be made from them.
+    /// </summary>
+    public static IReadOnlyList<(string Role, Rgb Color, string? Name)>? Preset(string name)
+    {
+        if (Get(name) is not { } h) return null;
+        var lines = new List<(string, Rgb, string?)> { ("background", h.Bg, null), ("surface", h.Bg2, null), ("text", h.Fg, null), ("subtext", h.Muted, null) };
+        lines.AddRange(h.OrderNames.Select((n, i) => (SlotNames[i], h.Areas[n], (string?)n)));
+        return lines;
+    }
 
     /// <summary>The ground the palette sets: background, second background, text, muted text.</summary>
     public Rgb Bg { get; init; }

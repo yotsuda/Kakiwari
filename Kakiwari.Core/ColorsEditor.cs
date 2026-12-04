@@ -1,0 +1,114 @@
+using System.Text.RegularExpressions;
+using Kakiwari.Language;
+
+namespace Kakiwari;
+
+/// <summary>
+/// What the editor does to a <c>colors</c> block: write a preset into it, or, when one color is changed by
+/// hand, make the others go with it again. Lines marked <c>@fixed</c> are never touched; they are what the
+/// rest is made to go with. Each answer is the block's lines to put in place (first line, line after the last,
+/// the new text), or null when there is nothing to change; the editor applies it as an ordinary edit.
+/// </summary>
+public static class ColorsEditor
+{
+    private sealed record Entry(int Line, string Role, Rgb Color, string? Name, bool Fixed);
+
+    private static readonly Regex ColorsLine = new(@"^(\s*)colors\s*$");
+    private static readonly Regex RoleLine = new(@"^(\s+)(\S+)\s+(#[0-9A-Fa-f]{6})(?:\s+([a-z]+))?(\s+@fixed)?\s*$");
+
+    /// <summary>The <c>colors</c> lines of a document, by line number: where the editor offers its presets.</summary>
+    public static IReadOnlyList<int> Blocks(string text) =>
+        text.Split('\n').Select((l, i) => (l.TrimEnd('\r'), i)).Where(t => ColorsLine.IsMatch(t.Item1)).Select(t => t.i).ToList();
+
+    /// <summary>The <c>colors</c> line whose block holds <paramref name="line"/> (or which is that line).</summary>
+    public static int? BlockOf(string text, int line)
+    {
+        var lines = text.Split('\n').Select(l => l.TrimEnd('\r')).ToArray();
+        if (line < 0 || line >= lines.Length) return null;
+        if (ColorsLine.IsMatch(lines[line])) return line;
+        // The line it stands under: the nearest above it that is indented less.
+        var indent = Indent(lines[line]);
+        for (var i = line - 1; i >= 0; i--)
+        {
+            if (lines[i].Trim().Length == 0) continue;
+            if (Indent(lines[i]) < indent) return ColorsLine.IsMatch(lines[i]) ? i : null;
+        }
+        return null;
+    }
+
+    /// <summary>The preset written into the block: every role it sets, the <c>@fixed</c> lines kept, and the rest made to go with them.</summary>
+    public static (int Start, int End, string Text)? Preset(string text, int colorsLine, string preset)
+    {
+        if (Hues.Get(preset) is not { } hues || Hues.Preset(preset) is not { } lines) return null;
+        var (all, indent, start, end) = Read(text, colorsLine);
+        var kept = all.Where(e => e.Fixed).ToList();
+        var theme = Theme.Get(hues).WithAuthored(kept.Select(e => (e.Role, e.Color, e.Name)).ToList()).Theme;
+        var roles = lines.Select(l => l.Role).Concat(kept.Select(e => e.Role)).Distinct().ToList();
+        var body = string.Join("\n", roles.Select(role =>
+            kept.FirstOrDefault(e => e.Role == role) is { } k ? Format(indent, k.Role, k.Color, k.Name, true) : Format(indent, role, theme, null)));
+        return (start, end, body + "\n");
+    }
+
+    /// <summary>
+    /// After the color on <paramref name="changedLine"/> was changed by hand: the block with every other color
+    /// not marked <c>@fixed</c> made again to go with it and with the fixed ones (from one of the six, the
+    /// others around the wheel; from the background or the text, the surface, subtext and line).
+    /// </summary>
+    public static (int Start, int End, string Text)? Adjust(string text, int changedLine)
+    {
+        if (BlockOf(text, changedLine) is not { } colorsLine) return null;
+        var (all, indent, start, end) = Read(text, colorsLine);
+        if (all.FirstOrDefault(e => e.Line == changedLine) is not { Fixed: false } changed) return null;
+        // Where things stand now, every line written; then what the change and the fixed lines say, the rest made again.
+        var now = Theme.Get("paper").WithAuthored(all.Select(e => (e.Role, e.Color, e.Name)).ToList()).Theme;
+        // Only the changed color's own group goes with it: a ground changed, the grounds and text are made again
+        // and the six stay; one of the six changed, the other six are made again and the grounds stay.
+        static bool OfTheSix(string role) => Hues.SlotOf(role) is not null;
+        var anchors = all.Where(e => e.Fixed || e == changed || OfTheSix(e.Role) != OfTheSix(changed.Role)).Select(e => (e.Role, e.Color, e.Name)).ToList();
+        var theme = now.WithAuthored(anchors).Theme;
+        var body = string.Join("\n", all.Select(e =>
+            e.Fixed || e == changed || OfTheSix(e.Role) != OfTheSix(changed.Role) ? Format(indent, e.Role, e.Color, e.Name, e.Fixed) : Format(indent, e.Role, theme, e.Name)));
+        var old = string.Join("\n", text.Split('\n').Skip(start).Take(end - start).Select(l => l.TrimEnd('\r')));
+        return body == old ? null : (start, end, body + "\n");
+    }
+
+    private static (List<Entry> All, string Indent, int Start, int End) Read(string text, int colorsLine)
+    {
+        var lines = text.Split('\n').Select(l => l.TrimEnd('\r')).ToArray();
+        var own = Indent(lines[colorsLine]);
+        var entries = new List<Entry>();
+        var indent = new string(' ', own + 2);
+        var end = colorsLine + 1;
+        for (var i = colorsLine + 1; i < lines.Length && (lines[i].Trim().Length == 0 ? false : Indent(lines[i]) > own); i++)
+        {
+            end = i + 1;
+            if (RoleLine.Match(lines[i]) is not { Success: true } m || !Rgb.TryParse(m.Groups[3].Value, out var rgb)) continue;
+            indent = m.Groups[1].Value;
+            entries.Add(new Entry(i, m.Groups[2].Value, rgb, m.Groups[4].Success ? m.Groups[4].Value : null, m.Groups[5].Success));
+        }
+        return (entries, indent, colorsLine + 1, end);
+    }
+
+    /// <summary>A role's line with the color the theme has for it (one of the six named as the theme names it).</summary>
+    private static string Format(string indent, string role, Theme theme, string? name)
+    {
+        var slot = Hues.SlotOf(role);
+        var slotName = slot is { } s && s < theme.Hues.OrderNames.Count ? theme.Hues.OrderNames[s] : null;
+        var color = role switch
+        {
+            "background" => theme.Bg,
+            "surface" => theme.Bg2,
+            "text" => theme.Fg,
+            "subtext" => theme.Muted,
+            "line" => theme.Line,
+            "on-emphasis" => theme.OnAccent,
+            _ => slotName is not null ? theme.Hues.Area(slotName)!.Value : theme.Accent,
+        };
+        return Format(indent, role, color, slotName ?? name, false);
+    }
+
+    private static string Format(string indent, string role, Rgb color, string? name, bool isFixed) =>
+        $"{indent}{role} {color.Hex}{(name is null ? "" : " " + name)}{(isFixed ? " @fixed" : "")}";
+
+    private static int Indent(string line) => line.Length - line.TrimStart(' ').Length;
+}

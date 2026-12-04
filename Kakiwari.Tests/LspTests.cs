@@ -221,27 +221,27 @@ public class LspTests
         Assert.Equal("first", EndOf(await StepFrom("deck/cover", -1, "category")));
         Assert.Equal("last", EndOf(await StepFrom("layout/split", 1, "category")));
 
-        // `palette` steps through the palettes, with ends; PgUp/PgDn do nothing there.
-        async Task<JsonElement> StepValue(string line, int step, string by = "kind")
+        // A `colors` block: the presets offered, a preset written in, a color changed by hand and the rest made again, color squares.
+        async Task Open(string text)
         {
             await rpc.NotifyWithParameterObjectAsync("textDocument/didChange",
-                new { textDocument = new { uri = cyclingUri, version }, contentChanges = new[] { new { text = $"deck d\n  {line}\n\nslide text/statement\n  point p\n" } } });
+                new { textDocument = new { uri = cyclingUri, version }, contentChanges = new[] { new { text } } });
             version++;
             Take(client.Diagnostics);
             Take(client.Previews);
-            return await rpc.InvokeWithParameterObjectAsync<JsonElement>("kakiwari/nextKind", new { uri = cyclingUri, line = 1, step, by });
         }
-        Assert.Equal("field", KindOf(await StepValue("palette paper", 1)));
-        Assert.Equal("first", EndOf(await StepValue("palette paper", -1)));
-        Assert.Equal("last", EndOf(await StepValue("palette ink", 1)));
-        Assert.Null(KindOf(await StepValue("palette paper", 1, "category")));
-
-        // The swatches after a `palette` value: its grounds and text, then its six colors.
-        var swatches = await rpc.InvokeWithParameterObjectAsync<JsonElement>("kakiwari/palette", new { name = "paper" });
-        Assert.Equal("background", swatches.GetProperty("colors")[0].GetProperty("name").GetString());
-        Assert.Equal("red", swatches.GetProperty("colors")[4].GetProperty("name").GetString());
-        Assert.Equal(10, swatches.GetProperty("colors").GetArrayLength());
-        Assert.Equal(0, (await rpc.InvokeWithParameterObjectAsync<JsonElement>("kakiwari/palette", new { name = "nope" })).GetProperty("colors").GetArrayLength());
+        var presets = await rpc.InvokeWithParameterObjectAsync<JsonElement>("kakiwari/presets", new { });
+        Assert.Equal("paper", presets[0].GetProperty("name").GetString());
+        await Open("deck d\n  colors\n    emphasis #1B3A6B @fixed\n\nslide text/statement\n  point p\n");
+        var preset = await rpc.InvokeWithParameterObjectAsync<JsonElement>("kakiwari/preset", new { uri = cyclingUri, line = 1, name = "ink" });
+        Assert.Equal(2, preset.GetProperty("start").GetInt32());
+        Assert.Contains("background #15181D", preset.GetProperty("text").GetString());
+        Assert.Contains("emphasis #1B3A6B @fixed", preset.GetProperty("text").GetString());   // the fixed line kept
+        await Open("deck d\n  colors\n    background #FAFAF8\n    text #1C1C1C\n    emphasis #1B3A6B\n    color2 #F58C2B orange\n\nslide text/statement\n  point p\n");
+        var adjusted = await rpc.InvokeWithParameterObjectAsync<JsonElement>("kakiwari/adjustColors", new { uri = cyclingUri, line = 4 });
+        Assert.DoesNotContain("#F58C2B", adjusted.GetProperty("text").GetString());   // color2 made again around the navy
+        var squares = await rpc.InvokeWithParameterObjectAsync<JsonElement>("textDocument/documentColor", new { textDocument = new { uri = cyclingUri } });
+        Assert.Equal(4, squares.GetArrayLength());
 
         var symbols = await rpc.InvokeWithParameterObjectAsync<JsonElement>("textDocument/documentSymbol",
             new { textDocument = new { uri = Uri } });

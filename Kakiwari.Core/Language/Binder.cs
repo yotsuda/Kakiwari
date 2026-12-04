@@ -22,14 +22,8 @@ public sealed class Binder
             (suggestion is not null ? $"Did you mean `{suggestion}`? " : "") + "Motions: " + string.Join(", ", Motion.All.Select(m => $"`{m.Name}` ({m.Doc})")));
     }
     private readonly List<SyntaxNode> _themes = [];
-    private (Hues Hues, TextSpan Span)? _palette;
-
-    private static Diagnostic NoPalette(string name, TextSpan span)
-    {
-        var suggestion = Spec.Suggest(name, Hues.Names);
-        return Diagnostic.Error("KW206", $"There is no palette `{name}`.", span,
-            (suggestion is not null ? $"Did you mean `{suggestion}`? " : "") + "Palettes: " + string.Join(", ", Hues.Names.Select(n => $"`{n}`")) + ".");
-    }
+    /// <summary>The brief's own <c>colors</c> line: over the template's, under the deck's theme blocks.</summary>
+    private SyntaxNode? _deckColors;
 
     private Binder(string? baseDirectory) => _baseDirectory = baseDirectory;
 
@@ -117,10 +111,10 @@ public sealed class Binder
         if (!Hues.ColorNames.Contains(bare) || hues.Has(bare)) return null;
         var have = string.Join(", ", hues.OrderNames.Select(n => $"`{n}`"));
         return hues.Nearest(bare) is { } near
-            ? Diagnostic.Warning("KW206", $"The `{hues.Name}` palette has no `{bare}`; it is drawn in its `{near}`.", span,
-                $"Its six colors: {have}. Choose one, another palette, or write `#RRGGBB` for a color that must stand apart.")
-            : Diagnostic.Warning("KW206", $"The `{hues.Name}` palette has no colors; `{bare}` is drawn in the accent.", span,
-                "Choose a palette with colors, or write `#RRGGBB`.");
+            ? Diagnostic.Warning("KW206", $"The deck's six colors have no `{bare}`; it is drawn in their `{near}`.", span,
+                $"The six: {have}. Choose one, give `colors` one of your own, or write `#RRGGBB` for a color that must stand apart.")
+            : Diagnostic.Warning("KW206", $"The deck's colors have no `{bare}`; it is drawn in the emphasis.", span,
+                "Give `colors` the color, or write `#RRGGBB`.");
     }
 
     /// <summary>Every `@color` that names a color outside the deck's palette (six colors, as a PowerPoint theme has).</summary>
@@ -168,8 +162,8 @@ public sealed class Binder
             }
         }
 
-        // The brief's palette over the template's; the deck's own theme blocks (corporate colors) over both.
-        if (_palette is var (deckPalette, _)) theme = theme.WithPalette(deckPalette);
+        // The brief's colors over the template's; the deck's own theme blocks over both.
+        if (_deckColors is { } deckColors) theme = ApplyColors(deckColors, theme, _diagnostics.Add, null, ref colorsSpan);
         foreach (var node in _themes)
             theme = ApplyTheme(node, _baseDirectory, theme, _diagnostics.Add, null, ref colorsSpan);
 
@@ -210,41 +204,8 @@ public sealed class Binder
             switch (name)
             {
                 case "colors":
-                {
-                    // Every line read first; then what is written is set and the rest is made to go with it.
-                    var written = new List<(string Key, Rgb Color, string? Name)>();
-                    var spans = new Dictionary<string, TextSpan>();
-                    foreach (var (key, rest, span) in SubLines(child))
-                    {
-                        if (!Theme.ColorNames.Contains(key))
-                        {
-                            var s = Spec.Suggest(key, Theme.ColorNames);
-                            report(Diagnostic.Error("KW201", $"There is no color `{key}`.", span,
-                                s is not null ? $"Did you mean `{s}`?" : "Colors: " + string.Join(", ", Theme.ColorNames) + "."));
-                        }
-                        else if (rest.Split(' ', StringSplitOptions.RemoveEmptyEntries) is [var hex, ..] parts && Rgb.TryParse(hex, out var rgb))
-                        {
-                            // `color2 #E8A33D yellow`: one of the six, its color, and the name `@color` calls it (else the nearest).
-                            var slotName = parts.Length > 1 ? parts[1] : null;
-                            var isSlot = Hues.SlotOf(key) is not null;
-                            if (slotName is not null && (!isSlot || !Hues.ColorNames.Contains(slotName)))
-                                report(Diagnostic.Error("KW206", isSlot ? $"`{slotName}` is not a color name." : $"`{key}` takes only a color.", span,
-                                    isSlot ? "Names: " + string.Join(", ", Hues.ColorNames) + "." : $"Write `{key} {hex}`."));
-                            else
-                            {
-                                written.Add((key, rgb, slotName));
-                                spans[key] = span;
-                            }
-                        }
-                        else report(Diagnostic.Error("KW205", $"`{key}` needs a color written `#RRGGBB`.", span));
-                    }
-                    var (authored, missing) = theme.WithAuthored(written);
-                    theme = authored;
-                    foreach (var key in missing)
-                        report(Diagnostic.Error("KW206", $"The `{theme.Hues.Name}` palette has no `{key}`.", spans[key], "`mono` has one color, its `emphasis`."));
-                    if (written.Count > missing.Count) colorsSpan ??= external ?? child.Span;
+                    theme = ApplyColors(child, theme, report, external, ref colorsSpan);
                     break;
-                }
 
                 case "fonts":
                     foreach (var (key, rest, span) in SubLines(child))
@@ -278,13 +239,50 @@ public sealed class Binder
                     else report(NoMotion(plain, valueSpan));
                     break;
 
-                case "palette":
-                    if (Hues.Get(plain) is { } hues) theme = theme.WithPalette(hues);
-                    else report(NoPalette(plain, valueSpan));
-                    break;
             }
         }
         return theme;
+    }
+
+    /// <summary>
+    /// A <c>colors</c> block, in the brief or a theme: every line read first (`role #RRGGBB`, a color name after
+    /// one of the six, `@fixed` for the editor to keep), then what is written is set and the rest made to go
+    /// with it. `@fixed` changes nothing here: it tells the editor which colors not to touch when it adjusts.
+    /// </summary>
+    private Theme ApplyColors(SyntaxNode child, Theme theme, Action<Diagnostic> report, TextSpan? external, ref TextSpan? colorsSpan)
+    {
+        var written = new List<(string Key, Rgb Color, string? Name)>();
+        var spans = new Dictionary<string, TextSpan>();
+        foreach (var (key, raw, span) in SubLines(child))
+        {
+            var rest = raw.EndsWith("@fixed", StringComparison.Ordinal) ? raw[..^6].TrimEnd() : raw;
+            if (!Theme.ColorNames.Contains(key))
+            {
+                var s = Spec.Suggest(key, Theme.ColorNames);
+                report(Diagnostic.Error("KW201", $"There is no color role `{key}`.", span,
+                    s is not null ? $"Did you mean `{s}`?" : "Roles: " + string.Join(", ", Theme.ColorNames) + "."));
+            }
+            else if (rest.Split(' ', StringSplitOptions.RemoveEmptyEntries) is [var hex, ..] parts && Rgb.TryParse(hex, out var rgb))
+            {
+                // `color2 #E8A33D yellow`: one of the six, its color, and the name `@color` calls it (else the nearest).
+                var slotName = parts.Length > 1 ? parts[1] : null;
+                var isSlot = Hues.SlotOf(key) is not null;
+                if (parts.Length > 2 || (slotName is not null && (!isSlot || !Hues.ColorNames.Contains(slotName))))
+                    report(Diagnostic.Error("KW206", isSlot ? $"`{slotName}` is not a color name." : $"`{key}` takes only a color (and `@fixed`).", span,
+                        isSlot ? "Names: " + string.Join(", ", Hues.ColorNames) + "." : $"Write `{key} {hex}`."));
+                else
+                {
+                    written.Add((key, rgb, slotName));
+                    spans[key] = span;
+                }
+            }
+            else report(Diagnostic.Error("KW205", $"`{key}` needs a color written `#RRGGBB`.", span));
+        }
+        var (authored, missing) = theme.WithAuthored(written);
+        foreach (var key in missing)
+            report(Diagnostic.Error("KW206", $"These colors have no `{key}`: `mono` has one color, its `emphasis`.", spans[key]));
+        if (written.Count > missing.Count) colorsSpan ??= external ?? child.Span;
+        return authored;
     }
 
     /// <summary>The lines under a <c>colors</c> or <c>fonts</c> line, each split into its first word and the rest.</summary>
@@ -324,9 +322,8 @@ public sealed class Binder
                     if (Motion.Get(plain) is { } motion) _motion = motion;
                     else _diagnostics.Add(NoMotion(plain, text.Span));
                     break;
-                case "palette":
-                    if (Hues.Get(plain) is { } hues) _palette = (hues, text.Span);
-                    else _diagnostics.Add(NoPalette(plain, text.Span));
+                case "colors":
+                    _deckColors = child;
                     break;
                 case "time":
                     var digits = plain.TrimEnd('m', 'M', ' ');

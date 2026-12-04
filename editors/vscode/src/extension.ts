@@ -41,6 +41,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
         vscode.commands.registerCommand('kakiwari.previousKind', () => stepKind(-1, 'kind')),
         vscode.commands.registerCommand('kakiwari.nextCategory', () => stepKind(1, 'category')),
         vscode.commands.registerCommand('kakiwari.previousCategory', () => stepKind(-1, 'category')),
+        vscode.commands.registerCommand('kakiwari.choosePreset', (uri: string, line: number) => choosePreset(uri, line)),
         vscode.window.onDidChangeTextEditorSelection(e => {
             if (e.textEditor.document.languageId === 'kakiwari') {
                 preview?.follow(e.textEditor.document.uri.toString(), e.selections[0].active.line);
@@ -49,63 +50,83 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
         }),
         vscode.window.onDidChangeActiveTextEditor(editor => {
             updateOnKind(editor);
-            void showSwatches(editor);
             if (editor?.document.languageId === 'kakiwari' && preview) {
                 const uri = editor.document.uri.toString();
                 preview.show(uri, latest.get(uri));
             }
         }),
-    );
-
-    context.subscriptions.push(
-        swatchDecoration,
-        vscode.workspace.onDidChangeTextDocument(e => {
-            const editor = vscode.window.activeTextEditor;
-            if (editor && e.document === editor.document) void showSwatches(editor);
-        }),
+        vscode.workspace.onDidChangeTextDocument(e => onColorEdited(e)),
     );
 
     await client.start();
-    void showSwatches(vscode.window.activeTextEditor);
 }
 
-/** The palette's colors, as squares after the value of each `palette` line: its grounds and text, then its six colors. */
-const swatchDecoration = vscode.window.createTextEditorDecorationType({});
-const swatchCache = new Map<string, { name: string; hex: string }[]>();
+// ---- colors ---------------------------------------------------------------------------------------
 
-async function showSwatches(editor: vscode.TextEditor | undefined): Promise<void> {
-    if (!editor || editor.document.languageId !== 'kakiwari' || !client) return;
-    const decorations: vscode.DecorationOptions[] = [];
-    for (let line = 0; line < editor.document.lineCount; line++) {
-        const m = /^(\s+palette +)(\S+)/.exec(editor.document.lineAt(line).text);
-        if (!m) continue;
-        const name = m[2];
-        let colors = swatchCache.get(name);
-        if (!colors) {
-            const answer = await client.sendRequest<{ colors: { name: string; hex: string }[] }>('kakiwari/palette', { name });
-            colors = answer.colors;
-            swatchCache.set(name, colors);
-        }
-        const at = new vscode.Position(line, m[1].length + name.length);
-        colors.forEach((c, i) => decorations.push({
-            range: new vscode.Range(at, at),
-            hoverMessage: `${c.name}  ${c.hex}`,
-            renderOptions: { after: { contentText: '■', color: c.hex, margin: i === 0 ? '0 0 0 1.2em' : i === 4 ? '0 0 0 0.8em' : '0 0 0 0.15em' } },
-        }));
+/** While Kakiwari itself rewrites a `colors` block: its own edit is not a color changed by hand. */
+let adjusting = false;
+const pendingAdjust = new Map<string, ReturnType<typeof setTimeout>>();
+
+/**
+ * A preset for the `colors` block on `line` (the CodeLens over it): every role written from the preset, the
+ * `@fixed` lines kept and the rest made to go with them. An ordinary edit, so Ctrl+Z takes it back.
+ */
+async function choosePreset(uri: string, line: number): Promise<void> {
+    if (!client) return;
+    const presets = await client.sendRequest<{ name: string; description: string; colors: string[] }[]>('kakiwari/presets', {});
+    const picked = await vscode.window.showQuickPick(
+        presets.map(p => ({ label: p.name, description: p.description, detail: p.colors.join('  ') })),
+        { placeHolder: vscode.l10n.t('Kakiwari: a preset for every color role (lines marked @fixed are kept)') });
+    if (!picked) return;
+    const answer = await client.sendRequest<{ start?: number; end?: number; text?: string }>('kakiwari/preset', { uri, line, name: picked.label });
+    await replaceLines(uri, answer);
+}
+
+/**
+ * A color changed by hand on a line of a `colors` block: a moment later, the other colors (not `@fixed`) are
+ * made again to go with it, as one edit of its own that Ctrl+Z takes back.
+ */
+function onColorEdited(e: vscode.TextDocumentChangeEvent): void {
+    if (adjusting || e.document.languageId !== 'kakiwari' || !client || e.contentChanges.length !== 1) return;
+    const change = e.contentChanges[0];
+    const line = change.range.start.line;
+    if (change.text.includes('\n') || change.range.end.line !== line) return;
+    const text = e.document.lineAt(line).text;
+    if (!/^\s+\S+\s+#[0-9A-Fa-f]{6}\b/.test(text) || /@fixed\s*$/.test(text)) return;
+    const uri = e.document.uri.toString();
+    clearTimeout(pendingAdjust.get(uri));
+    pendingAdjust.set(uri, setTimeout(async () => {
+        pendingAdjust.delete(uri);
+        const answer = await client!.sendRequest<{ start?: number; end?: number; text?: string; version?: number }>('kakiwari/adjustColors', { uri, line });
+        // Typed on since: the answer is for a text no longer there.
+        if (answer.version !== undefined && answer.version !== e.document.version) return;
+        await replaceLines(uri, answer);
+    }, 700));
+}
+
+async function replaceLines(uri: string, answer: { start?: number; end?: number; text?: string }): Promise<void> {
+    if (answer.start === undefined || answer.end === undefined || answer.text === undefined) return;
+    const document = vscode.workspace.textDocuments.find(d => d.uri.toString() === uri);
+    if (!document) return;
+    const edit = new vscode.WorkspaceEdit();
+    const end = answer.end < document.lineCount ? new vscode.Position(answer.end, 0) : document.lineAt(document.lineCount - 1).range.end;
+    const text = answer.end < document.lineCount ? answer.text : answer.text.replace(/\n$/, '');
+    edit.replace(document.uri, new vscode.Range(new vscode.Position(answer.start, 0), end), text);
+    adjusting = true;
+    try {
+        await vscode.workspace.applyEdit(edit);
+    } finally {
+        adjusting = false;
     }
-    editor.setDecorations(swatchDecoration, decorations);
 }
 
 let onKind = false;
 
-/**
- * The word the stepping keys change, when the cursor is on it (or just after it): the kind of a `slide`
- * or `panel` line, or the value of a `palette` line (indented, under `deck` or `theme`).
- */
+/** The kind word of a `slide` or `panel` line, when the cursor is on it (or just after it). */
 function kindAt(editor: vscode.TextEditor): { keyword: string; kind: string; range: vscode.Range } | undefined {
     if (editor.document.languageId !== 'kakiwari' || !editor.selection.isEmpty) return undefined;
     const pos = editor.selection.active;
-    const m = /^(\s*)(slide|panel|palette)( +)(\S+)/.exec(editor.document.lineAt(pos.line).text);
+    const m = /^(\s*)(slide|panel)( +)(\S+)/.exec(editor.document.lineAt(pos.line).text);
     if (!m || (m[2] === 'slide') !== (m[1].length === 0)) return undefined;
     const start = m[1].length + m[2].length + m[3].length;
     const end = start + m[4].length;
@@ -138,10 +159,7 @@ async function stepKind(step: number, by: 'kind' | 'category'): Promise<void> {
     if (answer.from !== at.kind || editor.document.version !== version) return;
     if (answer.end) {
         const first = answer.end === 'first';
-        const message = at.keyword === 'palette'
-            ? (first ? vscode.l10n.t('Kakiwari: {0} is the first palette', at.kind) : vscode.l10n.t('Kakiwari: {0} is the last palette', at.kind))
-            : (first ? vscode.l10n.t('Kakiwari: {0} is the first kind', at.kind) : vscode.l10n.t('Kakiwari: {0} is the last kind', at.kind));
-        vscode.window.setStatusBarMessage(message, 2000);
+        vscode.window.setStatusBarMessage(first ? vscode.l10n.t('Kakiwari: {0} is the first kind', at.kind) : vscode.l10n.t('Kakiwari: {0} is the last kind', at.kind), 2000);
         return;
     }
     const next = answer.kind;
