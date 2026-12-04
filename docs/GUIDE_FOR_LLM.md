@@ -14,6 +14,7 @@ deck Kakiwari: slides an AI can typeset
   audience Platform team, 8 engineers
   goal Decide to keep building the prototype
   time 10m
+  theme studio
 ```
 
 `goal` is what every slide is judged against. `time` sets the budget: about one slide a
@@ -28,7 +29,11 @@ exported files go beside the deck.
 ### Themes: the backgrounds the slides are drawn on
 
 `theme` in the brief picks a preset theme: the backdrops its slides are drawn on (content slides,
-the cover, a section's divider, the closing slide) and the palette that comes with it.
+the cover, a section's divider, the closing slide) and the palette that comes with it. Choose one
+for the audience and the occasion, as a person picks a PowerPoint theme before the first slide:
+a class or an explainer `horizon`, a report or a proposal `studio`, a talk or an event `ribbon`;
+`plain` only when nothing should stand beside the content (a dense technical review, a brand
+template of its own).
 
 | theme | backdrop | palette | for |
 |---|---|---|---|
