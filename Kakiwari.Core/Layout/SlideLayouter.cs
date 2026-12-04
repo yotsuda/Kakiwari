@@ -45,6 +45,8 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
     private bool _inPanel;
 
     private SlideLayout _out = null!;
+    /// <summary>What strong words are drawn in where the emphasis would not show (a headline on a band of it).</summary>
+    private Rgb? _strongInk;
     /// <summary>This slide's frame, from the theme: where its content goes.</summary>
     private Frame _frame = Frame.Default;
 
@@ -307,6 +309,9 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
         _paletteReported.Clear();
         _glyphsReported.Clear();
         (AreaLeft, AreaWidth, AreaTop, AreaBottom, _inPanel) = (_frame.Left, _frame.Width, _frame.Top, _frame.Bottom, false);
+        // A slide with no headline at the top (a statement, a quote) beside a theme's band of color: it keeps off the band.
+        if (RoleOf(slide) == "base" && !slide.Kind.HeadlineAtTop && deck.Theme.Headline is { Side: true, Ground: not null } band)
+            (AreaLeft, AreaWidth) = (AreaLeft + band.Width, AreaWidth - band.Width);
         Backdrop();
 
         _bodyStart = -1;
@@ -484,9 +489,11 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
         var textW = AreaWidth;
         if (_slide.Code is { } art)
         {
-            textW = MathF.Round(AreaWidth * 0.48f);
+            // The title takes the left of the slide, the drawing the right, over the theme's design there if it has
+            // one: a cover framed narrow for its design gives the drawing that side, not a sliver of its frame.
+            textW = MathF.Min(AreaWidth, MathF.Round(Frame.Default.Width * 0.48f));
             var artLeft = AreaLeft + textW + 64;
-            DrawingIn(art, artLeft, AreaTop - 32, AreaRight + 64 - artLeft, AreaBottom + 64 - (AreaTop - 32));
+            DrawingIn(art, artLeft, AreaTop - 32, W - 64 - artLeft, AreaBottom + 64 - (AreaTop - 32));
         }
         var title = Typeset(titleValue, Display, textW, Wrap.Balance);
         var sub = Typeset(_slide.Field("sub"), Sub, textW, Wrap.Balance);
@@ -1441,14 +1448,21 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
         var y = Kicker(AreaTop, x, room, accent, quiet.Mix(ground, 0.4f));
         if (point is not null)
         {
-            var blocks = Typeset(point, Head, room, Wrap.Balance);
+            // A column is narrow: its headline is set a size smaller than one across the slide.
+            var blocks = Typeset(point, Head with { Size = 48 }, room, Wrap.Balance);
             var lines = blocks.Sum(b => b.Lines.Count);
             if (lines > 4)
                 _out.Diagnostics.Add(Diagnostic.Warning("KW311", $"The headline runs to {lines} lines in its column.", point.Span,
                     "A point is one sentence: in a headline column it fits four lines; cut words, or move the detail into the slide."));
-            y = Draw(blocks, x, y, ink, point.Span);
-            if (_slide.Field("sub") is { } sub)
-                y = Draw(Typeset(sub, BaseSub with { Size = 32, Leading = 1.4f }, room, Wrap.Balance), x, y + 16, quiet, sub.Span);
+            // Strong words on a band of the emphasis would vanish in it: there they take the column's ink.
+            _strongInk = onColor && Rgb.Contrast(_p.Accent, ground) < 3 ? ink : null;
+            try
+            {
+                y = Draw(blocks, x, y, ink, point.Span);
+                if (_slide.Field("sub") is { } sub)
+                    y = Draw(Typeset(sub, BaseSub with { Size = 32, Leading = 1.4f }, room, Wrap.Balance), x, y + 16, quiet, sub.Span);
+            }
+            finally { _strongInk = null; }
         }
         Tags(y + 24, y, x, room);
         // The content takes the rest of the frame, beside the column, from its top.
@@ -1779,7 +1793,7 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
             {
                 var strong = run.Style.HasFlag(InlineStyle.Strong);
                 var face = TextLayout.FaceOf(run.Style, block.Style);
-                var fill = run.Color is { } own ? ColorOf(own, _p.Accent) : strong ? _p.Accent : color;
+                var fill = run.Color is { } own ? ColorOf(own, _p.Accent) : strong ? _strongInk ?? _p.Accent : color;
                 if (run.Color is { } named && span is { } at && _paletteReported.Add(named) && Binder.NotInPalette(named, deck.Theme.Hues, at) is { } outside)
                     _out.Diagnostics.Add(outside);
                 // Words in a color of their own on a ground it does not stand out from (the palette's deep blue

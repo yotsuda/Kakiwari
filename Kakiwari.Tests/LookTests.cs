@@ -96,7 +96,10 @@ public class LookTests
                     {
                         var b = e.Box;
                         var color = Fill(e) ?? (e as ShapeElement)?.Stroke;
-                        if (color is not { } ink || !kept.Any(r => Meets(b, r))) continue;
+                        // A design may stand a little into a corner of the frame (arc's circle): a twenty-fifth of it at most.
+                        static float Within((float X, float Y, float W, float H) a, (float L, float T, float R, float B) r) =>
+                            MathF.Max(0, MathF.Min(a.X + a.W, r.R) - MathF.Max(a.X, r.L)) * MathF.Max(0, MathF.Min(a.Y + a.H, r.B) - MathF.Max(a.Y, r.T));
+                        if (color is not { } ink || kept.All(r => Within(b, r) <= (r.R - r.L) * (r.B - r.T) / 25)) continue;
                         var seen = slide.Background.Mix(ink, Opacity(e));
                         var faint = Rgb.Contrast(seen, slide.Background) < 1.3;
                         // A hairline (a notebook's rule) is crossed by the words, not read on: it need only be faint.

@@ -59,11 +59,12 @@ public static class Looks
         "ribbon" => new("ribbon", "dusk", "Slanted ribbons in the corners. Talks, events, stories.", "四隅に斜めのリボン。講演・イベント・物語に", Ribbon),
         "arc" => new("arc", "field", "A great circle in a corner, its quarter on the cover. Ideas, science, plans.", "隅に大きな円、表紙には大きな四分円。アイデア・理科・計画に", Arc)
         {
-            Frames = new Dictionary<string, Frame> { ["base"] = Frame.Default with { Right = 1540 }, ["cover"] = Frame.Default with { Right = 1100 }, ["divider"] = Frame.Default with { Left = 640 }, ["closing"] = Frame.Default with { Right = 1540 } },
+            // The circle may stand a little into the frame's corner: the content keeps the whole width.
+            Frames = new Dictionary<string, Frame> { ["cover"] = Frame.Default with { Right = 1150 }, ["divider"] = Frame.Default with { Left = 600 } },
         },
         "band" => new("band", "classic", "A band of the emphasis down the left, the headline on it in white. Reports, lessons, anything with a clear point per slide.", "左に強調色の太い帯、見出しはその上に白で。報告・授業など、1 枚に 1 つの主張がはっきりした内容に", Band)
         {
-            Frames = new Dictionary<string, Frame> { ["base"] = Frame.Default with { Left = 96 }, ["cover"] = Frame.Default with { Right = 1100 }, ["divider"] = Frame.Default with { Left = 712 }, ["closing"] = Frame.Default with { Left = 712 } },
+            Frames = new Dictionary<string, Frame> { ["base"] = Frame.Default with { Left = 96 }, ["cover"] = Frame.Default with { Left = 320 }, ["divider"] = Frame.Default with { Left = 712 }, ["closing"] = Frame.Default with { Left = 220 } },
             Headline = new Headline("side", 616, "emphasis"),
         },
         "bold" => new("bold", "ember", "A great slanted plane of color on the cover and the dividers, a dark ground. Keynotes, launches, pitches.", "表紙と章の扉に大きな斜めの色面、暗い地。基調講演・発表会・提案に", Bold)
@@ -81,7 +82,7 @@ public static class Looks
         },
         "panel" => new("panel", "calm", "A pale panel down the left holding the headline, the content beside it. Explaining, comparing, reading slides.", "左に淡い面、見出しはその上に、中身はその横。解説・比較・読ませるスライドに", Panel)
         {
-            Frames = new Dictionary<string, Frame> { ["base"] = Frame.Default with { Left = 96 }, ["cover"] = Frame.Default with { Right = 1040 }, ["divider"] = Frame.Default with { Right = 1040 } },
+            Frames = new Dictionary<string, Frame> { ["base"] = Frame.Default with { Left = 96 }, ["cover"] = Frame.Default with { Right = 1040 }, ["divider"] = Frame.Default with { Right = 1040 }, ["closing"] = Frame.Default with { Left = 780 } },
             Headline = new Headline("side", 676, "surface"),
         },
         "stage" => new("stage", "vivid", "A slanted bar of color across the top, a deep one on the cover. Events, products, announcements.", "上端に斜めの色の帯、表紙には大きく。イベント・製品・お知らせに", Stage)
@@ -144,9 +145,10 @@ public static class Looks
     private static readonly IReadOnlyDictionary<string, string> Band = new Dictionary<string, string>
     {
         ["base"] = Svg(Rect(0, 0, 640, 1080, "emphasis") + "\n" + Rect(640, 0, 10, 1080, "color2")),
-        ["cover"] = Svg(Rect(1180, 0, 740, 1080, "emphasis") + "\n" + Rect(1166, 0, 14, 1080, "color2")),
+        // The cover keeps the band, narrower, so the title and a drawing have the slide.
+        ["cover"] = Svg(Rect(0, 0, 220, 1080, "emphasis") + "\n" + Rect(220, 0, 12, 1080, "color2")),
         ["divider"] = Svg(Rect(0, 0, 640, 1080, "emphasis") + "\n" + Rect(640, 0, 10, 1080, "color2")),
-        ["closing"] = Svg(Rect(0, 0, 640, 1080, "text", "0.12")),
+        ["closing"] = Svg(Rect(0, 0, 112, 1080, "text") + "\n" + Rect(112, 0, 12, 1080, "color2")),
     };
 
     private const string BoldLeft = "<polygon points=\"0,0 420,0 600,1080 0,1080\" fill=\"emphasis\"/>\n<polygon points=\"432,0 482,0 662,1080 612,1080\" fill=\"color2\"/>";
@@ -198,6 +200,8 @@ public static class Looks
         ["base"] = Svg(Rect(0, 0, 700, 1080, "surface")),
         ["cover"] = Svg(Rect(1100, 0, 820, 1080, "surface") + "\n" + Rect(1100, 0, 12, 1080, "emphasis")),
         ["divider"] = Svg(Rect(1100, 0, 820, 1080, "surface") + "\n" + Rect(1100, 0, 12, 940, "emphasis")),
+        // On the emphasis, the panel in a lighter tint of it, its edge a line of the words' color.
+        ["closing"] = Svg(Rect(0, 0, 700, 1080, "text", "0.14") + "\n" + Rect(700, 0, 10, 1080, "text", "0.6")),
     };
 
     private static readonly IReadOnlyDictionary<string, string> Stage = new Dictionary<string, string>

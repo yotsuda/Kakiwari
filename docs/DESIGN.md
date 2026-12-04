@@ -617,6 +617,9 @@ trials7 で、`tone dark` のページの小見出しが沈んだ（強調 `#1F5
 - **12 テーマ**: arc・band・bold・column・frame・horizon・notebook・panel・plain・ribbon・stage・studio。bold の扉と締めは、ページ番号を避けて色面を左に。
   柱を広く取りすぎると図の中身が狭くなる（diagrams のサンプルで panel が 15 件の警告）ので、柱を約 3 割に（band 616・panel 676・column 560）。詰まったデッキは plain・studio・frame・stage が向く、とガイドに書いた。
 - **自作**: theme ブロックの `frame <役割> 左 上 右 下` と `headline top|side <幅> [on <役割>]`。
+- **ユーザーの見直し（同日）**: arc は中身を狭めすぎ → 横幅いっぱいに戻し、円が角に少し（四角の 1/25 まで）重なるのを許す（テストもその許し方）。
+  band の表紙と締め・bold と panel の表紙がおかしい（trials11 のデッキで確認）→ 表紙に絵があるときは、題が左 48%、絵は右の柄の上（狭い四角の中に絵を押し込まない）。band の表紙は細い帯、締めは白い細い柱。panel の締めに淡い面と線。
+  帯のあるテーマでは、見出しの柱を使わない型（statement・quote）も帯の右に置く。帯の上の見出しの `**強調**` は柱の文字の色に（強調色の帯に強調色で消えていた）。柱の見出しは 48px。
 - 実装: `SlideLayouter` は中身の領域・小見出し・タグ・フッター・セクションラベルを Frame から取る（`Furniture` に改名）。Split は渡された領域を保つ。
 
 ### 5.4 編集できる PPTX
