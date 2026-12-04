@@ -155,9 +155,7 @@ async function stepTheme(editor: vscode.TextEditor, at: { kind: string; range: v
 async function chooseTheme(uri: string, line: number): Promise<void> {
     if (!client) return;
     const list = await themeList();
-    // Listed in alphabetical order; Ctrl+Shift+Up/Down keeps the server's order (plain first).
-    const sorted = [...list].sort((a, b) => a.name.localeCompare(b.name, 'en'));
-    const picked = await vscode.window.showQuickPick(sorted.map(t => ({ label: t.name, description: t.description })),
+    const picked = await vscode.window.showQuickPick(list.map(t => ({ label: t.name, description: t.description })),
         { placeHolder: vscode.l10n.t('Kakiwari: a theme for the deck (its backgrounds and its palette)') });
     const document = vscode.workspace.textDocuments.find(d => d.uri.toString() === uri);
     if (!picked || !document) return;

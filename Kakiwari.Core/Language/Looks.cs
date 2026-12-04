@@ -20,8 +20,8 @@ public static class Looks
     /// <summary>The roles a backdrop is drawn for: content slides, the cover, a section's divider, the closing slide.</summary>
     public static readonly IReadOnlyList<string> Roles = ["base", "cover", "divider", "closing"];
 
-    /// <summary>The presets, in the order the editor steps through them; `plain` is what a deck has without one.</summary>
-    public static readonly IReadOnlyList<string> Names = ["plain", "horizon", "studio", "ribbon"];
+    /// <summary>The presets, in alphabetical order (as the editor lists and steps through them); `plain` is what a deck has without one.</summary>
+    public static readonly IReadOnlyList<string> Names = ["horizon", "plain", "ribbon", "studio"];
 
     public static Look? Get(string name) => name switch
     {

@@ -405,7 +405,7 @@ public sealed record Palette(Rgb Bg, Rgb Surface, Rgb Fg, Rgb Muted, Rgb Accent,
 public sealed record Hues(string Name, IReadOnlyDictionary<string, Rgb> Colors, IReadOnlyList<string> OrderNames)
 {
     /// <summary>The preset color sets the editor offers for a <c>colors</c> block; `paper` is what a deck has without one.</summary>
-    public static readonly IReadOnlyList<string> Names = ["paper", "field", "classic", "calm", "vivid", "ocean", "slate", "dusk", "sakura", "ember", "night", "ink"];
+    public static readonly IReadOnlyList<string> Names = ["calm", "classic", "dusk", "ember", "field", "ink", "night", "ocean", "paper", "sakura", "slate", "vivid"];
 
     /// <summary>
     /// A preset as the lines of a <c>colors</c> block: eight colors, as a PowerPoint theme shows them, the background,

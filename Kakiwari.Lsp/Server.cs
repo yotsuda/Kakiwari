@@ -167,7 +167,7 @@ public sealed class Server(JsonRpc rpc)
 
     /// <summary>The presets the editor offers over a `colors` line, with what each looks like.</summary>
     [JsonRpcMethod("kakiwari/presets")]
-    public object Presets(JsonElement _) => Hues.Names.Order(StringComparer.Ordinal).Select(n => new
+    public object Presets(JsonElement _) => Hues.Names.Select(n => new
     {
         name = n,
         description = n switch

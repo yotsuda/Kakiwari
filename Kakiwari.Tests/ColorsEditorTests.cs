@@ -83,11 +83,12 @@ public class ColorsEditorTests
         var deck = "deck d\n  colors\n\nslide text/statement\n  point p\n";
         Assert.Equal(("paper", true), ColorsEditor.PresetOf(deck, 1));               // nothing written: paper
         var (name, edit, end) = ColorsEditor.StepPreset(deck, 1, 1);
-        Assert.Equal("field", name);
+        Assert.Equal("sakura", name);                                                // alphabetical: after paper
         deck = Apply(deck, edit!.Value);
-        Assert.Equal(("field", true), ColorsEditor.PresetOf(deck, 1));
-        Assert.Equal("first", ColorsEditor.StepPreset(Apply(deck, ColorsEditor.Preset(deck, 1, "paper")!.Value), 1, -1).End);
-        Assert.Equal("last", ColorsEditor.StepPreset(Apply(deck, ColorsEditor.Preset(deck, 1, "ink")!.Value), 1, 1).End);
+        Assert.Equal(("sakura", true), ColorsEditor.PresetOf(deck, 1));
+        deck = Apply(deck, ColorsEditor.Preset(deck, 1, "field")!.Value);
+        Assert.Equal("first", ColorsEditor.StepPreset(Apply(deck, ColorsEditor.Preset(deck, 1, "calm")!.Value), 1, -1).End);
+        Assert.Equal("last", ColorsEditor.StepPreset(Apply(deck, ColorsEditor.Preset(deck, 1, "vivid")!.Value), 1, 1).End);
         // Changed by hand: the first step goes to the nearest preset, not past it.
         var touched = deck.Replace("emphasis #2A7A5E", "emphasis #2B7B5F");
         Assert.Equal(("field", false), ColorsEditor.PresetOf(touched, 1));
