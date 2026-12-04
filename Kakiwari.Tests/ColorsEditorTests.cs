@@ -45,6 +45,27 @@ public class ColorsEditorTests
     }
 
     [Fact]
+    public void A_surface_changed_to_dark_makes_the_grounds_and_text_go_with_it()
+    {
+        // The report: a dark green surface left the near-black text on it unreadable (2.3:1).
+        var preset = "deck d\n  colors\n    background #F5F2EA\n    surface #E9E3D5\n    text #1F1D1A\n    subtext #5A544B\n    emphasis #C0502A\n\nslide text/statement\n  point p\n";
+        var changed = preset.Replace("surface #E9E3D5", "surface #106448");
+        var (start, end, block) = ColorsEditor.Adjust(changed, 3)!.Value;
+        var lines = changed.Split('\n').ToList();
+        lines.RemoveRange(start, end - start);
+        lines.Insert(start, block.TrimEnd('\n'));
+        var adjusted = Compilation.Create(string.Join("\n", lines));
+        Assert.Contains("    surface #106448\n", block);
+        Assert.DoesNotContain(adjusted.Diagnostics, d => d.Code == "KW205");
+        var t = adjusted.Deck.Theme;
+        Assert.True(Rgb.Contrast(t.Fg, t.Bg2) >= 4.5 && Rgb.Contrast(t.Fg, t.Bg) >= 4.5);   // the text reads on both grounds
+
+        // Written by hand alone, the deck makes the same: the surface written, the rest made to read.
+        var alone = Compilation.Create("deck d\n  colors\n    surface #106448\n\nslide text/statement\n  point p\n");
+        Assert.DoesNotContain(alone.Diagnostics, d => d.Code == "KW205");
+    }
+
+    [Fact]
     public void The_guide_lists_the_presets_as_they_are()
     {
         var guide = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "docs", "GUIDE_FOR_LLM.md"));

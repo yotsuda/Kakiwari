@@ -457,6 +457,19 @@ fixed を付けた役割の色は固定される。
 - 値に色の名前を書ける: `emphasis orange`。その名前の標準の色（`Hues.Reference`: red, blue, green, orange, purple, teal, yellow, pink, brown, gray）。
   エディタは名前で書いた行を名前のまま残す（`@fixed` の行でも、ほかの色を作り直すときでも）。プリセットとエディタが書く行は `#RRGGBB` だけ。
 
+### 5.3u 地と文字は、どれを書いても残りが合わせる（2026-12-04）
+
+ユーザーの報告: 「`text on surface reads poorly`（黒に近い文字と濃い緑の surface で 2.3:1）」の警告が出た。警告の代わりに、ほかの色を自動で合わせるはずではなかったか。
+原因: 合わせる処理（`WithAuthored`）が、background か text を書いたときしか働かなかった。プリセットの後で surface を手で替えても、文字はそのままだった。
+
+- 地と文字の組（background・surface・text・subtext・line）のどれかを書けば、書いていないものを合わせる:
+  - surface だけ書いた: background を surface の一段遠い色に（濃い surface なら濃い地のデッキになる）。
+  - text だけ書いて地で読めない: 読める地を作る。
+  - text は、暗い色と明るい色のうち、両方の地で読みやすい方。surface は、背景か文字が書かれたか、文字が読めないときだけ作り直す（subtext だけ替えても surface は動かない）。
+  - subtext は両方の地に 4.5:1、line は地と文字の間。
+- エディタの自動調整（`ColorsEditor.Adjust`）も同じ処理なので、surface を替えると同じ組の残りが合わせて替わる。
+- KW205 が出るのは、書いた 2 色どうしが読めないときだけ（書いた色は変えないので）。文言を役割の名前で: 「`text` on `surface` reads poorly … 両方書かれている。どちらかを明るく／暗く、または片方を外す（エディタでは @fixed を外す）と、もう片方に合わせて作られる」。
+
 ### 5.4 編集できる PPTX
 
 - レイアウトの要素をそのまま PowerPoint の図形に写す（`Render/PptxWriter.cs`）。矩形・角丸・楕円は既定の図形、

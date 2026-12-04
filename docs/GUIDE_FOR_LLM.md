@@ -45,8 +45,9 @@ Without a `colors` block a deck has the `paper` preset. A role's value is `#RRGG
 name in its standard tone (`emphasis orange`: red, blue, green, orange, purple, teal, yellow, pink,
 brown, gray). Write only what you need, and what is not written is made to go with what is: one
 corporate color as `emphasis`, and the other five are made around the color wheel (its complement
-first); a `background` alone, and the surface, the subtext, the line and, if the old one no longer
-reads, the text follow. Each of the six answers to the color name it is nearest (`@color(orange)`
+first); any of the grounds and text (`background`, `surface`, `text`, …), and the others are made so
+that the text and subtext read on both grounds (a dark surface makes a dark deck with light text).
+Only two written colors that cannot read together are reported (KW205): what is written is kept. Each of the six answers to the color name it is nearest (`@color(orange)`
 is whichever of the six is most orange). `@fixed` at the end of a line tells the editor to keep that
 color when a person changes another and the editor adjusts the rest; to the deck it means nothing.
 

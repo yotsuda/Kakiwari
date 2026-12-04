@@ -201,13 +201,29 @@ public sealed record Theme(string Name, Rgb Bg, Rgb Bg2, Rgb Fg, Rgb Muted, Rgb 
             if (t.WithColor(key, color, name) is { } changed) t = changed; else missing.Add(key);
         var keys = written.Select(w => w.Key).Except(missing).ToHashSet();
 
-        if (keys.Contains("background") || keys.Contains("text"))
+        // The grounds and the text go together: whichever of them is written, the others are made so that the
+        // text reads on both grounds and the subtext too (a surface written dark makes a dark deck, its text light).
+        string[] grounds = ["background", "surface", "text", "subtext", "line"];
+        if (grounds.Any(keys.Contains))
         {
-            var light = t.Bg.Luminance > 0.2;
             var hue = t.Accent.ToHsl().H;
-            if (!keys.Contains("text") && Rgb.Contrast(t.Fg, t.Bg) < 7)
-                t = t.WithColor("text", light ? Rgb.FromHsl(hue, 0.15, 0.12) : Rgb.FromHsl(hue, 0.08, 0.92))!;
-            if (!keys.Contains("surface")) t = t.WithColor("surface", t.Bg.Mix(t.Fg, light ? 0.06 : 0.08))!;
+            Rgb Darkest() => Rgb.FromHsl(hue, 0.15, 0.12);
+            Rgb Lightest() => Rgb.FromHsl(hue, 0.08, 0.95);
+            // A surface without its background: the background is the surface, a shade farther from the text.
+            if (keys.Contains("surface") && !keys.Contains("background"))
+            {
+                var darkSurface = t.Bg2.Luminance < 0.2;
+                t = t.WithColor("background", t.Bg2.Mix(darkSurface ? new Rgb(0, 0, 0) : new Rgb(255, 255, 255), darkSurface ? 0.3 : 0.55))!;
+            }
+            // Text without its ground: a ground it reads on.
+            if (keys.Contains("text") && !keys.Contains("background") && !keys.Contains("surface") && Rgb.Contrast(t.Fg, t.Bg) < 7)
+                t = t.WithColor("background", t.Fg.Luminance > 0.4 ? Rgb.FromHsl(hue, 0.15, 0.09) : Rgb.FromHsl(hue, 0.08, 0.97))!;
+            var light = t.Bg.Luminance > 0.2;
+            if (!keys.Contains("surface") && (keys.Contains("background") || keys.Contains("text") || Rgb.Contrast(t.Fg, t.Bg2) < 4.5))
+                t = t.WithColor("surface", t.Bg.Mix(keys.Contains("text") ? t.Fg : light ? Darkest() : Lightest(), light ? 0.06 : 0.08))!;
+            // The text: the dark or the light one, whichever reads better on both grounds.
+            if (!keys.Contains("text") && Math.Min(Rgb.Contrast(t.Fg, t.Bg), Rgb.Contrast(t.Fg, t.Bg2)) < 7)
+                t = t.WithColor("text", new[] { Darkest(), Lightest() }.MaxBy(c => Math.Min(Rgb.Contrast(c, t.Bg), Rgb.Contrast(c, t.Bg2))))!;
             if (!keys.Contains("subtext"))
             {
                 var muted = t.Fg.Mix(t.Bg, 0.38);

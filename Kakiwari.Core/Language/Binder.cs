@@ -176,8 +176,11 @@ public sealed class Binder
                 var ratio = Rgb.Contrast(text, on);
                 if (ratio < need)
                 {
-                    _diagnostics.Add(Diagnostic.Warning("KW205", $"{what} reads poorly: {text} on {on} is {ratio:0.0}:1, {need:0.0}:1 is the floor.", span,
-                        text.Luminance > on.Luminance ? "Lighten the text color or darken the background." : "Darken the text color or lighten the background."));
+                    // Both colors were written: Kakiwari keeps what is written, so only the author can part them.
+                    var roles = what.Split(" on ");
+                    var (lighter, darker) = text.Luminance > on.Luminance ? (roles[0], roles[1]) : (roles[1], roles[0]);
+                    _diagnostics.Add(Diagnostic.Warning("KW205", $"`{roles[0]}` on `{roles[1]}` reads poorly: {text} on {on} is {ratio:0.0}:1, {need:0.0}:1 is the floor.", span,
+                        $"Both are written in `colors`, and written colors are kept. Lighten `{lighter}` or darken `{darker}`, or leave one of them out (or unfixed, in the editor): it is then made to read on the other."));
                 }
             }
         }
