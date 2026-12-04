@@ -127,6 +127,67 @@ async function stepPreset(editor: vscode.TextEditor, line: number, step: number)
     vscode.window.setStatusBarMessage(vscode.l10n.t('Kakiwari: colors {0} ({1}/{2})', answer.name ?? '', answer.place ?? 0, answer.of ?? 0), 2000);
 }
 
+/** The first word of the nearest line above that is indented less: the block a line stands in. */
+function parentWord(document: vscode.TextDocument, line: number): string | undefined {
+    const indent = (t: string) => t.length - t.trimStart().length;
+    const own = indent(document.lineAt(line).text);
+    for (let l = line - 1; l >= 0; l--) {
+        const t = document.lineAt(l).text;
+        if (t.trim().length > 0 && indent(t) < own) return t.trim().split(/\s+/)[0];
+    }
+    return undefined;
+}
+
+/**
+ * Ctrl+Shift+Up/Down on a color of a `colors` block: lighter or darker; Ctrl+Shift+PgUp/PgDn: more or less vivid.
+ * The hue stays. Each step is one edit, and like a color typed by hand it has the other colors (not `@fixed`)
+ * made again to go with it.
+ */
+let lastColor: { key: string; hex: string; hsl: [number, number, number] } | undefined;
+
+async function stepColor(editor: vscode.TextEditor, range: vscode.Range, step: number, what: 'lightness' | 'saturation'): Promise<void> {
+    const hex = editor.document.getText(range);
+    // Stepping on: the exact values of the last step, not the hex read back (rounded; a gray has lost its hue).
+    const key = editor.document.uri.toString() + ':' + range.start.line;
+    let [h, s, l] = lastColor?.key === key && lastColor.hex === hex.toUpperCase() ? lastColor.hsl : toHsl(hex);
+    // Up (step -1) is lighter, more vivid.
+    if (what === 'lightness') l = Math.min(100, Math.max(0, l - step * 4));
+    else s = Math.min(100, Math.max(0, s - step * 6));
+    const next = toHex(h, s, l);
+    const [s2, l2] = [s, l];
+    if (next === hex.toUpperCase()) {
+        vscode.window.setStatusBarMessage(what === 'lightness'
+            ? vscode.l10n.t('Kakiwari: {0} is as light or dark as it goes', hex)
+            : vscode.l10n.t('Kakiwari: {0} is as vivid or dull as it goes', hex), 2000);
+        return;
+    }
+    lastColor = { key, hex: next, hsl: [h, s, l] };
+    const caret = editor.selection.active;
+    const ok = await editor.edit(b => b.replace(range, next), { undoStopBefore: true, undoStopAfter: true });
+    if (ok) editor.selection = new vscode.Selection(caret, caret);
+    vscode.window.setStatusBarMessage(vscode.l10n.t('Kakiwari: {0} · lightness {1}% · saturation {2}%', next, Math.round(l2), Math.round(s2)), 2000);
+}
+
+function toHsl(hex: string): [number, number, number] {
+    const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255);
+    const max = Math.max(r, g, b), min = Math.min(r, g, b), l = (max + min) / 2;
+    if (max === min) return [0, 0, l * 100];
+    const d = max - min;
+    const s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+    const h = max === r ? (g - b) / d + (g < b ? 6 : 0) : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+    return [h * 60, s * 100, l * 100];
+}
+
+function toHex(h: number, s: number, l: number): string {
+    const [sl, ll] = [s / 100, l / 100];
+    const a = sl * Math.min(ll, 1 - ll);
+    const f = (n: number) => {
+        const k = (n + h / 30) % 12;
+        return Math.round(255 * (ll - a * Math.max(-1, Math.min(k - 3, 9 - k, 1))));
+    };
+    return '#' + [f(0), f(8), f(4)].map(v => v.toString(16).padStart(2, '0')).join('').toUpperCase();
+}
+
 type ThemeInfo = { name: string; description: string; palette: string };
 let themes: ThemeInfo[] | undefined;
 async function themeList(): Promise<ThemeInfo[]> {
@@ -187,14 +248,22 @@ async function replaceLines(uri: string, answer: { start?: number; end?: number;
 let onKind = false;
 
 /**
- * Where the stepping keys work: on the kind word of a `slide` or `panel` line (or just after it), or anywhere
- * on a `colors` line, where they step through the presets.
+ * Where the stepping keys work: on the kind word of a `slide` or `panel` line (or just after it), anywhere
+ * on a `colors` line, where they step through the presets, and on a color of a `colors` block, where they make it
+ * lighter or darker (Up/Down) and more or less vivid (PgUp/PgDn).
  */
 function kindAt(editor: vscode.TextEditor): { keyword: string; kind: string; range: vscode.Range } | undefined {
     if (editor.document.languageId !== 'kakiwari' || !editor.selection.isEmpty) return undefined;
     const pos = editor.selection.active;
     const colors = /^(\s*)colors\s*$/.exec(editor.document.lineAt(pos.line).text);
     if (colors) return { keyword: 'colors', kind: '', range: new vscode.Range(pos.line, colors[1].length, pos.line, colors[1].length + 6) };
+    // A color in a `colors` block, the caret on its `#RRGGBB`: lighter, darker, more or less vivid.
+    const color = /^(\s+)(\S+)(\s+)(#[0-9A-Fa-f]{6})\b/.exec(editor.document.lineAt(pos.line).text);
+    if (color && parentWord(editor.document, pos.line) === 'colors') {
+        const start = color[1].length + color[2].length + color[3].length;
+        if (pos.character >= start && pos.character <= start + 7)
+            return { keyword: 'color', kind: color[4], range: new vscode.Range(pos.line, start, pos.line, start + 7) };
+    }
     // The brief's `theme <name>` (indented: the top-level `theme` block has no value).
     const theme = /^(\s+theme +)(\S+)\s*$/.exec(editor.document.lineAt(pos.line).text);
     if (theme) return { keyword: 'theme', kind: theme[2], range: new vscode.Range(pos.line, theme[1].length, pos.line, theme[1].length + theme[2].length) };
@@ -230,6 +299,10 @@ async function stepKind(step: number, by: 'kind' | 'category'): Promise<void> {
     }
     if (at.keyword === 'theme') {
         if (by === 'kind') await stepTheme(editor, at, step);
+        return;
+    }
+    if (at.keyword === 'color') {
+        await stepColor(editor, at.range, step, by === 'kind' ? 'lightness' : 'saturation');
         return;
     }
     const version = editor.document.version;

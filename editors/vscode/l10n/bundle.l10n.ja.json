@@ -55,5 +55,8 @@
   "PDF (.pdf)": "PDF（.pdf）",
   "One page per slide, for handing out or printing.": "1 枚 1 ページ。配布や印刷に。",
   "Export the deck as": "書き出す形式",
-  "Kakiwari: the deck could not be made into a page.": "Kakiwari: デッキをページにできませんでした。"
+  "Kakiwari: the deck could not be made into a page.": "Kakiwari: デッキをページにできませんでした。",
+  "Kakiwari: {0} is as light or dark as it goes": "Kakiwari: {0} はこれ以上明るく（暗く）できません",
+  "Kakiwari: {0} is as vivid or dull as it goes": "Kakiwari: {0} はこれ以上鮮やかに（くすんだ色に）できません",
+  "Kakiwari: {0} · lightness {1}% · saturation {2}%": "Kakiwari: {0} · 明るさ {1}% · 鮮やかさ {2}%"
 }

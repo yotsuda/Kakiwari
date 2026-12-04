@@ -285,6 +285,22 @@ public class LspTests
         var themes = await rpc.InvokeWithParameterObjectAsync<JsonElement>("textDocument/completion",
             new { textDocument = new { uri = ThemeUri }, position = new { line = 2, character = 8 } });
         Assert.Equal(Kakiwari.Language.Looks.Names, themes.EnumerateArray().Select(i => i.GetProperty("label").GetString()!).ToList());
+        // At the end of a line of `colors`: `@fixed`, after the color and a space, or over an `@` typed.
+        const string ColorsUri = "file:///c:/decks/colors.kwr";
+        await rpc.NotifyWithParameterObjectAsync("textDocument/didOpen", new
+        {
+            textDocument = new { uri = ColorsUri, languageId = "kakiwari", version = 1, text = "deck d\n  colors\n    text #1976F1 \n    emphasis #E0402A @\n\nslide text/statement\n  point p\n" },
+        });
+        Take(client.Diagnostics);
+        Take(client.Previews);
+        foreach (var (line, character) in new[] { (2, 17), (3, 22) })
+        {
+            var fixedMark = await rpc.InvokeWithParameterObjectAsync<JsonElement>("textDocument/completion",
+                new { textDocument = new { uri = ColorsUri }, position = new { line, character } });
+            Assert.Equal(["@fixed"], fixedMark.EnumerateArray().Select(i => i.GetProperty("label").GetString()!).ToList());
+        }
+
+
 
         // Completion inside a split: the kinds a panel can be, and inside a panel the words of its kind.
         await rpc.NotifyWithParameterObjectAsync("textDocument/didOpen", new

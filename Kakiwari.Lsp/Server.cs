@@ -109,7 +109,7 @@ public sealed class Server(JsonRpc rpc)
         {
             textDocumentSync = new { openClose = true, change = 2 /* incremental: what changed */, save = true },
                 codeActionProvider = new { codeActionKinds = new[] { "quickfix" } },
-            completionProvider = new { triggerCharacters = new[] { " " } },
+            completionProvider = new { triggerCharacters = new[] { " ", "@" } },
             hoverProvider = true,
             documentSymbolProvider = true,
             codeLensProvider = new { resolveProvider = false },
@@ -616,7 +616,14 @@ public sealed class Server(JsonRpc rpc)
         // A kind is `category/name`: the item replaces the whole word typed so far, which VS Code would cut at the slash.
         TextSpan? kindWord = null;
         var parentLine = ParentLine(text, lp.Line);
-        if (words.Length > 1 && words[^1].StartsWith('@'))
+        if (indent > 0 && words.Length >= 3 && (words[^1] == "" || words[^1].StartsWith('@')) && ParentWord(text, lp.Line) == "colors")
+        {
+            // At the end of a line of `colors`: the one mark it takes.
+            items = [("@fixed", Say("**@fixed** — keep this color as written: a preset chosen, or another color changed, remakes the others but not this one.",
+                "**@fixed** — この色は書いたまま残す。プリセットを選んだり、ほかの色を変えたりしたとき、ほかの色は作り直されるが、この行は変わらない。"))];
+            kindWord = new TextSpan(position - words[^1].Length, words[^1].Length);
+        }
+        else if (words.Length > 1 && words[^1].StartsWith('@'))
         {
             // A mark at the end of a line: the item replaces the whole `@word` typed so far.
             items = Spec.Marks.Select(m => ("@" + m.Name + (m.TakesArg ? "()" : ""), $"**@{m.Name}** — {m.Doc}\n\n`{m.Example}`"));
