@@ -58,6 +58,7 @@ export class Preview {
         onSetKind: (slide: number, kind: string, uri: string) => void,
         onExport: (uri: string) => void,
         onPresent: (uri: string, slide: number) => void,
+        onAi: (uri: string, slides: number[]) => void,
         fontsDir?: string) {
         this.panel = vscode.window.createWebviewPanel('kakiwari.preview', 'Kakiwari', {
             viewColumn: vscode.ViewColumn.Beside,
@@ -79,6 +80,7 @@ export class Preview {
             if (m.type === 'setKind' && this.uri) onSetKind(m.slide, m.kind, this.uri);
             if (m.type === 'export' && this.uri) onExport(this.uri);
             if (m.type === 'present' && this.uri) onPresent(this.uri, m.slide);
+            if (m.type === 'ai' && this.uri) onAi(this.uri, m.order);
         }, undefined, context.subscriptions);
     }
 
@@ -142,6 +144,7 @@ function texts(): Record<string, string> {
         close: t('Close (Esc)'),
         export: t('Export…'),
         present: t('Present'),
+        aiTitle: t('Ask AI in Chat about this deck, or the slides chosen (Ctrl+I)'),
         dragCount: t('{0} slides', '{0}'),
         presentTitle: t('Present from the slide at the cursor, or the first one in view (F5)'),
         exportTitle: t('Export the deck: PowerPoint, HTML or PDF, written beside it'),
@@ -203,6 +206,10 @@ ${faces}
                   background: var(--vscode-button-background, #0078d4); color: var(--vscode-button-foreground, #fff); }
   header button.primary:hover { background: var(--vscode-button-hoverBackground, #026ec1); }
   header button.primary:active { box-shadow: inset 0 2px 4px rgba(0, 0, 0, .45); transform: translateY(1px); }
+  /* The AI key: the button color, a sparkle; pressed, it sinks (the chat opens beside, out of the eye's way). */
+  header button.ai { font-size: 15px; border-color: transparent; background: var(--vscode-button-background, #0078d4); color: var(--vscode-button-foreground, #fff); }
+  header button.ai:hover { background: var(--vscode-button-hoverBackground, #026ec1); }
+  header button.ai:active, header button.ai.pressed { box-shadow: inset 0 2px 4px rgba(0, 0, 0, .45); transform: translateY(1px); filter: brightness(.85); }
   /* The figures: the slides over what this change cost, two small lines in the header's one. */
   header .figures { display: inline-grid; line-height: 1.2; text-align: right; font-variant-numeric: tabular-nums; }
   header .figures #timing { font-size: 11px; opacity: .7; }
@@ -272,6 +279,7 @@ ${faces}
   <span class="group">
     <button id="present" class="primary" title="${say('presentTitle')}"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M4.4 2.6c0-.5.5-.8.9-.5l8.2 5.4c.4.3.4.8 0 1.1l-8.2 5.4c-.4.3-.9 0-.9-.5z"/></svg><span>${say('present')}</span></button>
     <button id="export" title="${say('exportTitle')}"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 9.5v4h11v-4"/><path d="M8 2v8.5"/><path d="M4.8 5.2 8 2l3.2 3.2"/></svg><span>${say('export')}</span></button>
+    <button id="ai" class="ai icon" title="${say('aiTitle')}" aria-label="AI">✨</button>
   </span>
   <span class="sep"></span>
   <span class="group">
@@ -305,6 +313,22 @@ ${faces}
   let clickedAt = 0;
 
   document.getElementById('export').addEventListener('click', () => vscode.postMessage({ type: 'export' }));
+  // Ask AI: about the slides chosen (two or more), else the one at the cursor, else the deck.
+  const aiButton = document.getElementById('ai');
+  function askAi() {
+    aiButton.classList.add('pressed');
+    setTimeout(() => aiButton.classList.remove('pressed'), 180);
+    let order = selected.size > 1 ? [...selected].sort((a, b) => a - b) : [];
+    if (order.length === 0) {
+      const current = Array.from(main.children).findIndex(el => el.classList.contains('current'));
+      if (current >= 0) order = [current];
+    }
+    vscode.postMessage({ type: 'ai', order });
+  }
+  aiButton.addEventListener('click', askAi);
+  document.addEventListener('keydown', e => {
+    if ((e.ctrlKey || e.metaKey) && (e.key === 'i' || e.key === 'I')) { e.preventDefault(); askAi(); }
+  });
   // Present: from the slide at the cursor (framed here), else from the first one in view.
   document.getElementById('present').addEventListener('click', () => {
     const els = Array.from(main.children);

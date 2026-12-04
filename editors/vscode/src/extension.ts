@@ -202,6 +202,43 @@ function toHex(h: number, s: number, l: number): string {
 }
 
 /**
+ * The preview's ✨ (Ask AI in Chat): VS Code's chat in agent mode, its input holding the deck's path and the slides
+ * the request is about (their lines chosen in the editor too, which the chat takes in), unsent, for the author to
+ * finish. The deck is saved first: the AI changes the file on disk. With no chat here, the words are copied.
+ */
+async function askAi(uri: string, slides: number[]): Promise<void> {
+    const document = vscode.workspace.textDocuments.find(d => d.uri.toString() === uri);
+    if (!document) return;
+    if (document.isUntitled) {
+        void vscode.window.showWarningMessage(vscode.l10n.t('Kakiwari: save the deck first; the AI changes it on disk.'));
+        return;
+    }
+    if (document.isDirty) await document.save();
+    const known = latest.get(uri)?.slides ?? [];
+    const chosen = slides.filter(i => i >= 0 && i < known.length);
+    if (chosen.length > 0) {
+        const first = known[chosen[0]], last = known[chosen[chosen.length - 1]];
+        const editor = await vscode.window.showTextDocument(document, { viewColumn: vscode.ViewColumn.One, preserveFocus: true });
+        const range = new vscode.Range(first.startLine, 0, Math.min(last.endLine, document.lineCount - 1), document.lineAt(Math.min(last.endLine, document.lineCount - 1)).text.length);
+        editor.selection = new vscode.Selection(range.start, range.end);
+        editor.revealRange(range, vscode.TextEditorRevealType.InCenterIfOutsideViewport);
+    }
+    const which = chosen.length === 0 ? ''
+        : chosen.length === 1 ? vscode.l10n.t(', slide {0}', chosen[0] + 1)
+        : vscode.l10n.t(', slides {0}', chosen.map(i => i + 1).join(', '));
+    const query = vscode.l10n.t('Kakiwari deck {0}{1} (change it with the kakiwari tools): ', document.uri.fsPath, which);
+    const commands = await vscode.commands.getCommands(true);
+    if (commands.includes('workbench.action.chat.open')) {
+        try {
+            await vscode.commands.executeCommand('workbench.action.chat.open', { query, isPartialQuery: true, mode: 'agent' });
+            return;
+        } catch { /* copied below */ }
+    }
+    await vscode.env.clipboard.writeText(query);
+    void vscode.window.showInformationMessage(vscode.l10n.t("Kakiwari: the request is copied. Paste it to your AI (Claude Code, with Kakiwari's MCP server added)."));
+}
+
+/**
  * File > New File… > Kakiwari Deck: a blank deck to write (its brief and a cover, the places to fill in stepped
  * through with Tab), or one an AI writes (where to save it and what it is about, asked of VS Code's chat agent with
  * Kakiwari's tools; with no chat here, the request is copied for another AI, Claude Code say).
@@ -550,6 +587,7 @@ function openPreview(context: vscode.ExtensionContext): void {
             (slide, kind, target) => setKind(target, slide, kind),
             target => chooseExport(target),
             (target, slide) => present(context, { uri: target, at: slide }),
+            (target, slides) => askAi(target, slides),
             fontsDir);
         preview.onDispose(() => { preview = undefined; });
     }

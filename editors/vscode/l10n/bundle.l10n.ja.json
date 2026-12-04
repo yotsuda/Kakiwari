@@ -78,5 +78,10 @@
   "What is the deck about? Who will see it, how long, what it should show.": "何のデッキですか？ 誰に見せるか、何分か、何を見せたいか。",
   "A 15-minute talk for new staff on how we review code": "新人向けに、コードレビューの進め方を 15 分で",
   "Write a Kakiwari deck with the kakiwari tools and save it as {0}: {1}": "Kakiwari のツール（kakiwari）でデッキを書いて、{0} に保存して。内容: {1}",
-  "Kakiwari: the request is copied. Paste it to your AI (Claude Code, with Kakiwari's MCP server added).": "Kakiwari: 頼みの文をコピーしました。AI（Kakiwari の MCP サーバーを追加した Claude Code など）に貼ってください。"
+  "Kakiwari: the request is copied. Paste it to your AI (Claude Code, with Kakiwari's MCP server added).": "Kakiwari: 頼みの文をコピーしました。AI（Kakiwari の MCP サーバーを追加した Claude Code など）に貼ってください。",
+  "Ask AI in Chat about this deck, or the slides chosen (Ctrl+I)": "このデッキ、または選んだスライドについて、チャットで AI に頼む（Ctrl+I）",
+  "Kakiwari: save the deck first; the AI changes it on disk.": "Kakiwari: 先にデッキを保存してください。AI はディスク上のファイルを書き換えます。",
+  ", slide {0}": "、スライド {0}",
+  ", slides {0}": "、スライド {0}",
+  "Kakiwari deck {0}{1} (change it with the kakiwari tools): ": "Kakiwari のデッキ {0}{1}（kakiwari のツールで直して）: "
 }
