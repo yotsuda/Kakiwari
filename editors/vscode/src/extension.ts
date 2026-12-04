@@ -543,8 +543,12 @@ async function exportAs(format: Format, uri?: string): Promise<void> {
     const message = result.errors
         ? vscode.l10n.t('Kakiwari: wrote {0}, {1} slides ({2} error(s) still in the deck).', path.basename(result.path), result.slides ?? 0, result.errors)
         : vscode.l10n.t('Kakiwari: wrote {0}, {1} slides.', path.basename(result.path), result.slides ?? 0);
-    const choice = await vscode.window.showInformationMessage(message, open);
+    // Beside Open, the file shown in its folder, named as VS Code names it on each system.
+    const reveal = process.platform === 'win32' ? vscode.l10n.t('Reveal in File Explorer')
+        : process.platform === 'darwin' ? vscode.l10n.t('Reveal in Finder') : vscode.l10n.t('Open Containing Folder');
+    const choice = await vscode.window.showInformationMessage(message, open, reveal);
     if (choice === open) await vscode.env.openExternal(vscode.Uri.file(result.path));
+    else if (choice === reveal) await vscode.commands.executeCommand('revealFileInOS', vscode.Uri.file(result.path));
 }
 
 /** A message leaves out the SVG of a slide that did not change: fill it in from the one before. */
