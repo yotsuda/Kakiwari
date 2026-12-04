@@ -109,6 +109,18 @@ public sealed partial class SlideLayouter
         _out.Backdrop = _out.Elements.Count;
     }
 
+    /// <summary>
+    /// Whether a filled shape has an edge to see: not when the shape is faint, nor when its gradient fades out
+    /// toward it (a glow: a radial gradient whose last stop is nearly clear; a linear one with a clear end).
+    /// </summary>
+    private static bool SeenEdge(ShapeElement s)
+    {
+        if (s.Opacity < 0.3f) return false;
+        if (s.Gradient is not { Stops.Count: > 0 } g) return true;
+        var edge = g.Radial ? g.Stops[^1].Alpha : MathF.Min(g.Stops[0].Alpha, g.Stops[^1].Alpha);
+        return edge * s.Opacity >= 0.3f;
+    }
+
     /// <summary>The fence read as SVG, or the reason it cannot be, at its line.</summary>
     private static XElement? ParseSvg(CodeListing code, List<Diagnostic> diagnostics)
     {
@@ -419,7 +431,7 @@ public sealed partial class SlideLayouter
                 _out.Diagnostics.Add(Diagnostic.Warning("KW321", "A line runs through this label.", l.Span,
                     "Move the label off the line (above it, or beside its end), or route the line around it."));
             // Half on a shape and half off it: the edge of a filled area cuts the words (inside it or clear of it is fine).
-            else if (bw > 0 && bh > 0 && state.Filled.FirstOrDefault(f => f.Shape.Opacity >= 0.3f && Crosses(f.Shape with { Closed = true }, bx, by, bw, bh)).Shape is not null)
+            else if (bw > 0 && bh > 0 && state.Filled.FirstOrDefault(f => SeenEdge(f.Shape) && Crosses(f.Shape with { Closed = true }, bx, by, bw, bh)).Shape is not null)
                 _out.Diagnostics.Add(Diagnostic.Warning("KW321", "This label lies across the edge of a filled shape.", l.Span,
                     "Put it wholly inside the shape or wholly outside it."));
             // What the label sits on: the last filled shape under its middle, else the slide.

@@ -516,9 +516,12 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
                 "A statement is read at a glance: cut it to two or three lines, or make it a `cards` or `list` slide."));
         }
         var gap = sub.Count > 0 ? 40 : 0;
-        var height = Sum(main) + gap + Sum(sub);
+        // Its kicker sits over it, as over a headline, and goes up and down with it.
+        var kicker = !_inPanel && _slide.Field("kicker") is not null ? (Small with { Bold = true }).LineHeight + 16 : 0;
+        var height = kicker + Sum(main) + gap + Sum(sub);
         var start = AreaTop;
         var top = MathF.Max(start, start + (AreaBottom - start - height) / 2);
+        if (kicker > 0) top = Kicker(top);
         var y = Draw(main, AreaLeft, top, _p.Fg, point?.Span);
         Draw(sub, AreaLeft, y + gap, _p.Muted, _slide.Field("sub")?.Span);
     }

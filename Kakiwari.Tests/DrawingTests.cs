@@ -211,6 +211,28 @@ public class DrawingTests
     }
 
     [Fact]
+    public void A_glow_that_fades_out_has_no_edge_to_cut_a_label()
+    {
+        // The report: a sun's glow (a radial gradient to clear) was taken as a filled shape's edge across "太陽".
+        const string glow = "<svg viewBox=\"0 0 400 200\">\n<defs><radialGradient id=\"g\"><stop offset=\"0\" stop-color=\"#FFE9A0\" stop-opacity=\"0.9\"/><stop offset=\"1\" stop-color=\"#FFE9A0\" stop-opacity=\"0\"/></radialGradient></defs>\n<circle cx=\"100\" cy=\"100\" r=\"70\" fill=\"url(#g)\"/>\n<text x=\"100\" y=\"175\" font-size=\"28\" text-anchor=\"middle\" fill=\"text\">太陽の光</text>\n</svg>";
+        Assert.DoesNotContain(Drawing(glow).Diagnostics, d => d.Code == "KW321");
+        // A solid disc still has an edge.
+        Assert.Contains(Drawing(glow.Replace("fill=\"url(#g)\"", "fill=\"orange\"")).Diagnostics, d => d.Code == "KW321");
+    }
+
+    [Fact]
+    public void A_statement_draws_its_kicker_over_itself()
+    {
+        var c = Compilation.Create("slide text/statement\n  kicker Think about it\n  point What color is the sky on the Moon?\n");
+        Assert.DoesNotContain(c.Diagnostics, d => d.Code == "KW211");
+        var texts = c.Slides[0].Elements.OfType<TextElement>().ToList();
+        var kicker = texts.First(t => t.Text.Contains("Think"));
+        var point = texts.First(t => t.Text.Contains("What"));
+        Assert.True(kicker.Box.Y < point.Box.Y);
+        Assert.Equal(c.Deck.Theme.Accent, kicker.Fill);
+    }
+
+    [Fact]
     public void Under_build_each_top_level_group_is_a_step()
     {
         var c = Drawing("<svg viewBox=\"0 0 100 50\">\n<g>\n<circle cx=\"10\" cy=\"25\" r=\"8\" fill=\"orange\"/>\n</g>\n<g data-step=\"3\">\n<circle cx=\"50\" cy=\"25\" r=\"8\" fill=\"blue\"/>\n</g>\n<g data-step=\"2\">\n<circle cx=\"90\" cy=\"25\" r=\"8\" fill=\"red\"/>\n</g>\n</svg>", " @build");

@@ -324,7 +324,9 @@ filled with the accent).
 Use them as a designer would, the same way on every slide of a run: in a lesson or an argument
 told in steps, a `kicker` names the step (`① The sunlight`, `② The air`, `Summary`) so the audience
 always knows where it is, and a `sub` says in a plain line what the drawing or the chart shows.
-A deck where every slide has a kicker and a lead reads as one design.
+A deck where every slide has a kicker and a lead reads as one design. Every slide with a headline
+at the top draws them, and a `text/statement` its kicker over it (`Think about it` over a question);
+the cover, dividers, quotes and photos do not.
 
 ```kakiwari
 slide layout/split

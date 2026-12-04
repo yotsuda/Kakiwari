@@ -671,7 +671,8 @@ public sealed class Binder
         foreach (var (name, value) in slide.Fields.Where(f => !own.Contains(f.Key)))
             Report($"`{name}` is", value.Span);
         foreach (var name in new[] { "kicker", "tags" })
-            if (!kind.HeadlineAtTop && slide.Field(name) is { } around) Report($"`{name}` is", around.Span);
+            // A statement draws a kicker over itself (`考えてみよう` over a question), not tags.
+            if (!kind.HeadlineAtTop && !(name == "kicker" && kind.Name == "statement") && slide.Field(name) is { } around) Report($"`{name}` is", around.Span);
         foreach (var (part, what, span) in new (Shows, string, TextSpan?)[]
         {
             (Shows.Sub, "`sub` is", slide.Field("sub")?.Span),
