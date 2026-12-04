@@ -315,7 +315,7 @@ public class SmartTests
     {
         var c = Compile("slide relation/venn\n  point p\n  center Kakiwari\n  - A\n  - B\n  - C\n");
         var word = c.Slides[0].Elements.OfType<TextElement>().Single(t => t.Text == "Kakiwari");
-        Assert.Equal(SlideLayouter.Sub.Size, word.Size);
+        Assert.Equal(SlideLayouter.BaseSub.Size, word.Size);   // venn is not set larger
         Assert.DoesNotContain(c.Diagnostics, d => d.Code == "KW307");
     }
 

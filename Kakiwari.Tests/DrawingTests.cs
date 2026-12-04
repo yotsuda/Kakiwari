@@ -100,6 +100,37 @@ public class DrawingTests
     }
 
     [Fact]
+    public void A_shape_past_the_viewbox_is_reported()
+    {
+        var c = Drawing("<svg viewBox=\"0 0 100 50\">\n<circle cx=\"50\" cy=\"50\" r=\"30\" fill=\"blue\"/>\n</svg>");
+        var d = Assert.Single(c.Diagnostics, d => d.Code == "KW320");
+        Assert.Contains("shape", d.Message);
+    }
+
+    [Fact]
+    public void A_cover_can_carry_a_drawing_on_its_right()
+    {
+        var c = Compilation.Create("deck d\n  lang en\n\nslide deck/cover\n  point A title that is long enough to wrap\n  ```svg\n  <svg viewBox=\"0 0 100 100\">\n    <circle cx=\"50\" cy=\"50\" r=\"50\" fill=\"orange\"/>\n  </svg>\n  ```\n");
+        Assert.DoesNotContain(c.Diagnostics, d => d.Code is "KW211" || d.Severity is Severity.Error or Severity.Warning);
+        var art = Assert.Single(c.Slides[0].Elements.OfType<ShapeElement>());
+        var title = c.Slides[0].Elements.OfType<TextElement>().First();
+        Assert.True(art.Box.X > SlideLayout.Width / 2 - 50);
+        Assert.True(c.Slides[0].Elements.OfType<TextElement>().All(t => t.X < art.Box.X));
+    }
+
+    [Fact]
+    public void A_few_short_steps_are_set_larger_but_never_over_the_headline()
+    {
+        var few = Compilation.Create("slide process/steps\n  point p\n  - Write\n    a line\n  - Check\n    a line\n");
+        var many = Compilation.Create("slide process/steps\n  point p\n" + string.Concat(Enumerable.Range(1, 5).Select(i => $"  - Step {i}\n    one line of text\n    and another line\n    and a third one\n")));
+        static float Size(Compilation c, string start) => c.Slides[0].Elements.OfType<TextElement>().First(t => t.Text.StartsWith(start, StringComparison.Ordinal)).Size;
+        Assert.True(Size(few, "a line") > SlideLayouter.BaseBody.Size);
+        Assert.True(Size(few, "Write") < SlideLayouter.Head.Size);
+        Assert.True(Size(many, "one line") < Size(few, "a line"));   // the fuller slide grows less
+        Assert.DoesNotContain(few.Diagnostics, d => d.Severity is Severity.Error or Severity.Warning && d.Code != "KW401");
+    }
+
+    [Fact]
     public void A_dark_tone_turns_one_slide_of_a_light_deck_dark()
     {
         var c = Compilation.Create("slide text/statement\n  tone dark\n  point A claim\n\nslide text/statement\n  point Another\n");

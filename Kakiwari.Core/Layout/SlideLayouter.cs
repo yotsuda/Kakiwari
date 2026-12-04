@@ -17,11 +17,25 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
     /// <summary>Content slides keep the band below for the page number and the source.</summary>
     public const float SafeBottom = H - 160;
 
-    public static readonly TextStyle Display = new(112, Bold: true, Leading: 1.18f, Head: true);
+    public static readonly TextStyle BaseDisplay = new(112, Bold: true, Leading: 1.18f, Head: true);
     public static readonly TextStyle Head = new(56, Bold: true, Leading: 1.28f, Head: true);
-    public static readonly TextStyle Sub = new(40, Leading: 1.4f);
-    public static readonly TextStyle Body = new(32, Leading: 1.6f);
-    public static readonly TextStyle Small = new(24, Leading: 1.4f);
+    public static readonly TextStyle BaseSub = new(40, Leading: 1.4f);
+    public static readonly TextStyle BaseBody = new(32, Leading: 1.6f);
+    public static readonly TextStyle BaseSmall = new(24, Leading: 1.4f);
+
+    /// <summary>
+    /// How much larger than usual this slide's text is set: 1, or more when the kind's content would use
+    /// little of the space under the headline (see <see cref="Layout"/>). The headline never grows, so
+    /// headlines stay alike from slide to slide.
+    /// </summary>
+    private float _grow = 1;
+    // Grown, the levels keep their order: a card heading stays under the headline (56), body text under the
+    // headings; the big figures of `list/stats` grow the whole factor.
+    private TextStyle Display => Grown(BaseDisplay, float.MaxValue);
+    private TextStyle Sub => Grown(BaseSub, 48);
+    private TextStyle Body => Grown(BaseBody, 40);
+    private TextStyle Small => Grown(BaseSmall, 30);
+    private TextStyle Grown(TextStyle s, float cap) => _grow == 1 ? s : s with { Size = MathF.Min(cap, MathF.Round(s.Size * _grow)) };
     public static readonly TextStyle Mono = new(28, Leading: 1.5f);
 
     // The rectangle a kind lays out in: the slide's content area, or one panel of a split slide.
@@ -59,9 +73,45 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
     /// The slide without its page number, so that it depends on nothing but its own text, its section
     /// and the look: what the compilation caches under the slide's green node.
     /// </summary>
+    /// <summary>The kinds set larger when they would use little of the space: text and parallel items, not drawn diagrams.</summary>
+    private static readonly HashSet<string> Growable = ["steps", "cards", "stats", "compare", "timeline", "chevron", "plain", "cycle"];
+
+    /// <summary>How much of the body the last pass used, and how much there was.</summary>
+    private (float Used, float Room)? _use;
+
     public SlideLayout Layout(Slide slide)
     {
+        _grow = 1;
         var layout = Pass(slide, null);
+        // A few short items under a headline leave most of the slide empty, and small text in it is what the back
+        // of the room cannot read. Such a slide is set again larger (up to 1.5 times), so that its content fills
+        // about three quarters of the room; the larger setting is kept only if it reports nothing new (no
+        // overflow, no word split, no line broken again).
+        if (Growable.Contains(slide.Kind.Name) && _use is var (used, room) && used > 0)
+        {
+            var factor = MathF.Min(1.5f, 0.75f * room / used);
+            if (factor >= 1.15f)
+            {
+                var before = layout.Diagnostics.GroupBy(d => d.Code).ToDictionary(g => g.Key, g => g.Count());
+                var accepted = false;
+                foreach (var f in new[] { factor, 1 + (factor - 1) * 0.6f, 1 + (factor - 1) * 0.3f }.Where(f => f >= 1.1f))
+                {
+                    _grow = MathF.Round(f * 20) / 20;
+                    var grown = Pass(slide, null);
+                    if (grown.Diagnostics.GroupBy(d => d.Code).All(g => g.Count() <= before.GetValueOrDefault(g.Key)))
+                    {
+                        layout = grown;
+                        accepted = true;
+                        break;
+                    }
+                }
+                if (!accepted)
+                {
+                    _grow = 1;
+                    layout = Pass(slide, null);   // the parts of a build are read from the last pass
+                }
+            }
+        }
         if (slide.Marks.FirstOrDefault(m => m.Name == "build") is { } build)
         {
             var focus = build.Arg?.Trim() == "focus";
@@ -239,7 +289,10 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
         (AreaLeft, AreaWidth, AreaTop, AreaBottom, _inPanel) = (Margin, ContentWidth, Margin, SafeBottom, false);
 
         _bodyStart = -1;
+        _use = null;
         LayoutKind(slide.Kind.Name);
+        if (_bodyStart >= 0 && !_inPanel && _out.Elements.Skip(_bodyStart).Select(e => e.Box).Where(b => b.W > 0 || b.H > 0).ToList() is { Count: > 0 } drawn)
+            _use = (drawn.Max(b => b.Y + b.H) - drawn.Min(b => b.Y), AreaBottom - _bodyTop);
         if (Centered.Contains(slide.Kind.Name)) CenterBody();
 
         Frame();
@@ -394,8 +447,16 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
     {
         // The point is the title; without one, the deck's own.
         var titleValue = _slide.Field("point") ?? new TextValue([Plain(deck.Title, _slide.HeaderSpan)], _slide.HeaderSpan);
-        var title = Typeset(titleValue, Display, AreaWidth, Wrap.Balance);
-        var sub = Typeset(_slide.Field("sub"), Sub, AreaWidth, Wrap.Balance);
+        // A drawing under the cover takes the right half, from margin to margin; the title keeps the left.
+        var textW = AreaWidth;
+        if (_slide.Code is { } art)
+        {
+            textW = MathF.Round(AreaWidth * 0.48f);
+            var artLeft = AreaLeft + textW + 64;
+            DrawingIn(art, artLeft, Margin * 0.75f, AreaRight + Margin * 0.5f - artLeft, H - Margin * 1.5f);
+        }
+        var title = Typeset(titleValue, Display, textW, Wrap.Balance);
+        var sub = Typeset(_slide.Field("sub"), Sub, textW, Wrap.Balance);
         var gap = sub.Count > 0 ? 36 : 0;
         var height = Sum(title) + gap + Sum(sub);
         var top = MathF.Max(AreaTop + 60, (H - height) / 2 - 40);

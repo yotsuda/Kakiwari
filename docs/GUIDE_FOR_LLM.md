@@ -100,7 +100,10 @@ all points in one grammar. A point fits in two lines (KW311).
 A `deck/divider` shows its section's story as a slide of its own. A short talk may leave the
 dividers out: the sections still group the story (and become PowerPoint's sections). Do not
 number section titles: Kakiwari numbers them (KW214). `deck/cover` takes `by` and `date`; leave
-either out when you do not know it, rather than invent a name or a day.
+either out when you do not know it, rather than invent a name or a day. A cover can carry a
+picture: a ```` ```svg ```` fence under it is drawn on the right half, the title on the left
+(draw it as on `picture/drawing`, square or a little tall). The first slide sets the tone of
+the talk; a picture of what it is about says more than a title alone.
 
 ## 3. Pick the kind that makes the point
 
@@ -182,7 +185,7 @@ slide picture/drawing
   `font-size="13"` just makes the 20 px floor, and 24 to 30 reads well. Draw at that shape;
   a taller viewBox leaves the sides empty.
 - Kakiwari checks the drawing as it checks slides, and names the line: a label past the
-  viewBox (KW320), labels on each other, a line through a label or a label across the edge of a
+  viewBox, or a shape past it (KW320: a browser would cut it off there, Kakiwari does not), labels on each other, a line through a label or a label across the edge of a
   filled shape (KW321), a label under
   20 px on the slide (KW322), a label that does not stand out from what it sits on (KW323).
   It does not check that shapes are where you meant: look at it once (`renderSlides`).
@@ -199,7 +202,10 @@ Every kind reads the same content: `point`, `sub` (a smaller line), `body` (para
 outline: a `- bullet` is an item, the lines indented under it are its text, the bullets under it
 its children. A kind draws what it can of it; what it does not draw is kept and reported as not
 shown (KW211, an info), so changing the kind never breaks the slide and changing it back loses
-nothing. Item counts are advice (KW204): a kind draws what it holds and reports the rest.
+nothing. Item counts are advice (KW204): a kind draws what it holds and reports the rest. When a
+few short items would leave most of the slide empty (steps, cards, stats, compare, timeline,
+chevron, cycle, plain), Kakiwari sets their text larger, up to half again, so they fill the
+room; headings stay under the headline. You do not size anything.
 
 ```kakiwari
 section The problem

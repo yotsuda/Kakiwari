@@ -3,6 +3,30 @@ deck 空はなぜ青いのか
   goal 空の色を、光と空気の粒で説明できる
   palette vivid
 
+slide deck/cover
+  point 空はなぜ青く、夕焼けはなぜ赤いのか
+  sub 光と空気がつくる色のしくみ
+  ```svg
+  <svg viewBox="0 0 800 800">
+    <defs>
+      <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#2F6FD0"/>
+        <stop offset="0.5" stop-color="#9CC7F0"/>
+        <stop offset="0.75" stop-color="#F6B26B"/>
+        <stop offset="1" stop-color="#E8704A"/>
+      </linearGradient>
+      <radialGradient id="glow">
+        <stop offset="0" stop-color="yellow"/>
+        <stop offset="1" stop-color="orange" stop-opacity="0"/>
+      </radialGradient>
+    </defs>
+    <circle cx="400" cy="400" r="390" fill="url(#sky)"/>
+    <circle cx="400" cy="560" r="170" fill="url(#glow)"/>
+    <circle cx="400" cy="560" r="70" fill="orange"/>
+    <path d="M 735 600 A 390 390 0 0 1 65 600 Z" fill="#3B3352"/>
+  </svg>
+  ```
+
 slide picture/drawing
   point 同じ太陽なのに、昼は**青く**{blue}、夕方は**赤い**{red}
   note 問いかけ。昼と夕方の空を並べる。

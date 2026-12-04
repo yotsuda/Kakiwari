@@ -36,7 +36,8 @@
 - 色: `palette classic|vivid|calm|warm|cool|mono`（brief か theme）。並ぶもの（系列、扇形、カード、手順…）はパレットの色を順に取る。`@color(blue | #RRGGBB)`、文中は `**語**{blue}`（DESIGN 5.3l）
 - `picture/drawing`: 型にない絵を ```svg で書く。編集できる図形とテキストボックスにし、ラベルのはみ出し・重なり・小ささ・見分けにくさを測る（KW320〜325）
 - 絵の色: 面はパレットの元の色（`yellow` は明るい黄）、線と文字は 3:1 まで暗く。`blue-light` / `blue-pale`。グラデーション（直線・放射）は HTML・PDF・PPTX でそのまま。スライドの `tone dark`（DESIGN 5.3m）
-- テスト 330 件
+- 空きが多いと大きく組む（steps・cards・stats・compare・timeline・chevron・cycle・plain、最大 1.5 倍、見出しより大きくしない）。表紙の ```svg は右半分の絵（DESIGN 5.3n）
+- テスト 333 件
 - 印（`@key`, `@muted`, `@todo(…)`, `@build`, `@build(focus)`, `@step(n)`, `@skip`, `@handout`, `@was(…)`, `@callout(…)`, `@at(…)`）: 行の終わりに意味を書く（DESIGN 5.3i）。
   動きは HTML の再生で → で進み、PPTX ではクリックで表示するアニメーションになる。`@skip` は発表しない予備のスライド（PPTX では非表示スライド）。
   プレビューには、段の番号（部分を点線で囲んで何回目のクリックで出るか）と `@todo` のメモを重ねる（見出しの「段・メモ」で消せる。スライドには描かれない）

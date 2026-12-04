@@ -49,19 +49,27 @@ public sealed partial class SlideLayouter
     {
         var top = Headline();
         if (_slide.Code is not { } code) return;
-        if (ParseSvg(code, _out.Diagnostics) is not { } svg) return;
-
         var caption = Typeset(_slide.Field("caption"), Small, AreaWidth, Wrap.Balance);
         var captionH = caption.Count > 0 ? 20 + Sum(caption) : 0;
+        if (DrawingIn(code, AreaLeft, top, AreaWidth, AreaBottom - top - captionH) is var (_, y0, _, h) && caption.Count > 0)
+            Draw(caption, AreaLeft, y0 + h + 20, _p.Muted, _slide.Field("caption")!.Span);
+    }
+
+    /// <summary>
+    /// The SVG in the fence, fitted into the box (centered, its proportions kept), checked; the box it took,
+    /// or null when the fence is not SVG. A drawing slide puts it under the headline, a cover beside the title.
+    /// </summary>
+    private (float X, float Y, float W, float H)? DrawingIn(CodeListing code, float left, float top, float width, float height)
+    {
+        if (ParseSvg(code, _out.Diagnostics) is not { } svg) return null;
         var (vx, vy, vw, vh) = ViewBox(svg);
-        var room = (W: AreaWidth, H: AreaBottom - top - captionH);
-        var scale = MathF.Min(room.W / vw, room.H / vh);
+        var scale = MathF.Min(width / vw, height / vh);
         var (w, h) = (vw * scale, vh * scale);
-        var x0 = AreaLeft + (room.W - w) / 2;
-        var y0 = top + (room.H - h) / 2;
+        var x0 = left + (width - w) / 2;
+        var y0 = top + (height - h) / 2;
         var state = new DrawingState { Code = code, Frame = (x0, y0, w, h), Root = svg };
         var matrix = new Affine(scale, 0, 0, scale, x0 - vx * scale, y0 - vy * scale);
-        var paint = new Paint(null, null, 1, 1, false, false, false, 16, false, "start", "auto") { };
+        var paint = new Paint(null, null, 1, 1, false, false, false, 16, false, "start", "auto");
 
         // The top-level groups are the parts of a build, in the order written (or `data-step`).
         foreach (var child in svg.Elements())
@@ -73,7 +81,7 @@ public sealed partial class SlideLayouter
         }
         CheckLabels(state, scale);
         Region(code.Span, x0, y0, w, h);
-        if (caption.Count > 0) Draw(caption, AreaLeft, y0 + h + 20, _p.Muted, _slide.Field("caption")!.Span);
+        return (x0, y0, w, h);
     }
 
     /// <summary>The fence read as SVG, or the reason it cannot be, at its line.</summary>
@@ -217,6 +225,13 @@ public sealed partial class SlideLayouter
         {
             Opacity = paint.Opacity, Dashed = paint.Dashed, ArrowStart = paint.ArrowStart, ArrowEnd = paint.ArrowEnd, Gradient = gradient,
         };
+        // Past the viewBox a browser would cut the shape off; Kakiwari draws it whole, over the slide's edge or
+        // its text, so it is reported.
+        var (fx, fy, fw, fh) = state.Frame;
+        var outside = MathF.Max(MathF.Max(fx - points.Min(p => p.X), points.Max(p => p.X) - (fx + fw)), MathF.Max(fy - points.Min(p => p.Y), points.Max(p => p.Y) - (fy + fh)));
+        if (outside > 2 && state.Reported.Add("outside " + span.Start))
+            _out.Diagnostics.Add(Diagnostic.Warning("KW320", $"This shape runs {MathF.Ceiling(outside / m.Scale):0} units past the drawing's edge (its viewBox); it is not cut off there.", span,
+                "Bring it inside the viewBox, or widen the viewBox."));
         if (fill is not null && closed) state.Filled.Add((shape, _out.Elements.Count));
         if (stroke is not null) state.Stroked.Add(shape);
         _out.Elements.Add(shape);

@@ -172,8 +172,8 @@ public static class Spec
     public static readonly IReadOnlyList<KindSpec> Kinds =
     [
         // ---- deck
-        new("deck", "cover", "The title slide: the point is the title (the deck's title if left out), `sub` a line under it.",
-            Shows.Sub, [By, new("date", "When.")], Panel: false, NeedsPoint: false,
+        new("deck", "cover", "The title slide: the point is the title (the deck's title if left out), `sub` a line under it. A ```svg fence under it is drawn on the right half (as on `picture/drawing`), the title on the left: the picture the talk is about, from the first slide.",
+            Shows.Sub | Shows.Code, [By, new("date", "When.")], Panel: false, NeedsPoint: false,
             Example: "slide deck/cover\n  point Kakiwari\n  sub Slides an AI can typeset\n  by Platform team\n  date 2026-12-03"),
         new("deck", "divider", "Opens a section: its number, its title and its story sentence. Takes no content of its own.",
             Shows.None, Panel: false, NeedsPoint: false,
