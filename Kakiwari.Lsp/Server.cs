@@ -167,7 +167,7 @@ public sealed class Server(JsonRpc rpc)
 
     /// <summary>The presets the editor offers over a `colors` line, with what each looks like.</summary>
     [JsonRpcMethod("kakiwari/presets")]
-    public object Presets(JsonElement _) => Hues.Names.Select(n => new
+    public object Presets(JsonElement _) => Hues.Names.Order(StringComparer.Ordinal).Select(n => new
     {
         name = n,
         description = n switch
@@ -177,7 +177,14 @@ public sealed class Server(JsonRpc rpc)
             "classic" => Say("neutral light: blue, orange, green, red, purple, yellow", "中間の明るい地: 青、橙、緑、赤、紫、黄"),
             "calm" => Say("soft light: blue, orange, green, red, purple, teal", "柔らかい明るい地: 青、橙、緑、赤、紫、ティール"),
             "vivid" => Say("white, saturated: blue, orange, green, red, purple, yellow", "白、鮮やか: 青、橙、緑、赤、紫、黄"),
-            _ => Say("dark: orange, blue, green, red, purple, yellow", "暗い地: 橙、青、緑、赤、紫、黄"),
+            "ocean" => Say("cool light, sea and sand: blue, teal, yellow, orange, red, purple", "涼しい明るい地、海と砂: 青、ティール、黄、橙、赤、紫"),
+            "slate" => Say("quiet light, business: blue, teal, gray, orange, green, red", "落ち着いた明るい地、ビジネス: 青、ティール、灰、橙、緑、赤"),
+            "dusk" => Say("warm light, evening: pink, orange, yellow, blue, teal, red", "暖かい明るい地、夕暮れ: 桃、橙、黄、青、ティール、赤"),
+            "sakura" => Say("pale light, pastel: pink, blue, green, yellow, purple, red", "淡い明るい地、パステル: 桃、青、緑、黄、紫、赤"),
+            "ember" => Say("dark, warm: orange, yellow, red, blue, green, purple", "暗い地、暖かい: 橙、黄、赤、青、緑、紫"),
+            "night" => Say("dark, cool: blue, orange, green, red, purple, yellow", "暗い地、涼しい: 青、橙、緑、赤、紫、黄"),
+            "ink" => Say("dark: orange, blue, green, red, purple, yellow", "暗い地: 橙、青、緑、赤、紫、黄"),
+            _ => "",
         },
     }).ToArray();
 
