@@ -97,10 +97,10 @@ subtext, the line and the text on the emphasis are made from them.
 |---|---|---|---|---|---|
 | `paper` (the default) | #F5F2EA | #1F1D1A | #C0502A (red) | #CB6D4E | #3E6E9E (blue), #5F8A3E (green), #E8B33F (yellow), #E07B2E (orange) |
 | `field` | #EEF1EC | #16231C | #2A7A5E (green) | #599882 | #3B78A8 (blue), #E08A35 (orange), #C9503F (red), #EBC43F (yellow) |
-| `classic` | #FAFAF8 | #1C1C1C | #3976CB (blue) | #5086D1 | #F58C2B (orange), #43A65A (green), #E04A3F (red), #F7C631 (yellow) |
+| `classic` | #FAFAF8 | #1C1C1C | #3976CB (blue) | #5086D1 | #F58C2B (orange), #3E9C54 (green), #E04A3F (red), #F7C631 (yellow) |
 | `calm` | #F4F3EF | #2A2A28 | #597795 (blue) | #7D95AC | #D9A06A (orange), #7BA582 (green), #C97570 (red), #6AAAA5 (teal) |
-| `vivid` | #FFFFFF | #111418 | #2270F0 (blue) | #2F79F1 | #FF7A1A (orange), #1DB954 (green), #FF3B2F (red), #FFD21F (yellow) |
-| `ocean` | #F1F5F8 | #102230 | #1F5F8B (blue) | #618FAE | #2A9D8F (teal), #E9C46A (yellow), #F4A261 (orange), #E76F51 (red) |
+| `vivid` | #FFFFFF | #111418 | #2270F0 (blue) | #2F79F1 | #FF7A1A (orange), #19A84B (green), #FF3B2F (red), #FFD21F (yellow) |
+| `ocean` | #F1F5F8 | #102230 | #1F5F8B (blue) | #618FAE | #2A9D8F (teal), #E9C46A (yellow), #F4A261 (orange), #E06548 (red) |
 | `slate` | #F6F7F9 | #1B2430 | #2B4C7E (blue) | #7E91B1 | #3E8E8A (teal), #D08C3E (orange), #6E8B3D (green), #A8473F (red) |
 | `dusk` | #F7F1EC | #2B1F24 | #8E3B66 (pink) | #B47D99 | #E0742C (orange), #D9A93A (yellow), #4A6FA5 (blue), #C2453B (red) |
 | `sakura` | #FBF6F7 | #2E2328 | #B3446C (pink) | #C87996 | #7FA7D9 (blue), #9CC5A1 (green), #F2C46D (yellow), #B79AD6 (purple) |
@@ -125,7 +125,9 @@ choose five that cover the meanings you need (a lesson on blue and red light wan
 
 Only where a role's color is not what you mean, because the color itself means something (blue
 light and red light, the red team, the green path), name another: `@color(blue)` on an item, a
-data point, a series or a table row, and `**words**{blue}` for strong words in a line. Name one of
+data point, a series or a table row, and `**words**{blue}` for strong words in a line (words read in
+red, blue or green; yellow and orange, and a pale palette's colors, are for areas: words in a color
+that does not stand out on their slide are KW215, an inverse page's ground too). Name one of
 the five (`blue`, or its role, `color2`), another role (`subtext`), a tint for an area
 (`blue-light`, `blue-pale`), or `#RRGGBB` for the one color that must stand apart (a wavelength, a
 logo). A color name is one of the five that is that color by its hue (`green` in a deck of greens is

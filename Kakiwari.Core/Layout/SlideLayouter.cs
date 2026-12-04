@@ -1654,10 +1654,13 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
     /// <summary>An item's ```svg fence: a small drawing, not code.</summary>
     private static bool IsDrawing(Para p) => p.Code is { Language: "svg" };
 
-    /// <summary>The frame an item's drawing is fitted into: one height for all, the item's width.</summary>
-    private const float ItemDrawingHeight = 200;
+    /// <summary>
+    /// The frame an item's drawing is fitted into: one height for all, the item's width; a slide set larger to
+    /// fill its room (a compare of two drawings) sets its drawings larger with its words.
+    /// </summary>
+    private float ItemDrawingHeight => 200 * _grow;
 
-    private static float ParasHeight(IReadOnlyList<Para> paras, List<TextBlock> blocks) =>
+    private float ParasHeight(IReadOnlyList<Para> paras, List<TextBlock> blocks) =>
         paras.Zip(blocks).Sum(pb => IsDrawing(pb.First) ? ItemDrawingHeight + 24 : pb.First.Code is { } code ? CodeHeight(code, ItemCode, ItemCodePad)
             : pb.First.ImagePath is null ? pb.Second.Height : ItemImageHeight)
         + paras.Take(blocks.Count).Skip(1).Count(p => !p.Joined) * (blocks.Count > 0 ? blocks[0].Style.Size * 0.35f : 0);
@@ -1723,6 +1726,16 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
                 var fill = run.Color is { } own ? ColorOf(own, _p.Accent) : strong ? _p.Accent : color;
                 if (run.Color is { } named && span is { } at && _paletteReported.Add(named) && Binder.NotInPalette(named, deck.Theme.Hues, at) is { } outside)
                     _out.Diagnostics.Add(outside);
+                // Words in a color of their own on a ground it does not stand out from (the palette's deep blue
+                // on an inverse page, whose roles turn round while a named color stays as defined).
+                if (run.Color is { } dim && span is { } where)
+                {
+                    var ground = Rgb.Contrast(color, _p.Bg) >= Rgb.Contrast(color, _p.Accent) ? _p.Bg : _p.Accent;
+                    var ratio = Rgb.Contrast(fill, ground);
+                    if (ratio < 3 && _paletteReported.Add("dim " + dim))
+                        _out.Diagnostics.Add(Diagnostic.Warning("KW215", $"Words in `{dim}` do not stand out on this slide: {fill} on {ground} is {ratio:0.0}:1, 3:1 is the floor.", where,
+                            "A named color is the palette's on every slide, an inverse page too: there use `**strong**` (the page's emphasis), or name a color that reads on it (`#RRGGBB`)."));
+                }
                 // `^4^` and `~2~`: smaller, raised or lowered on the line.
                 var shift = run.Style.HasFlag(InlineStyle.Super) ? 1 : run.Style.HasFlag(InlineStyle.Sub) ? -1 : 0;
                 var size = shift == 0 ? block.Style.Size : block.Style.Size * TextLayout.ScriptScale;

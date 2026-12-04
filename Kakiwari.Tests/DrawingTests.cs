@@ -222,6 +222,17 @@ public class DrawingTests
     }
 
     [Fact]
+    public void Words_in_a_color_that_sinks_into_the_slide_are_reported()
+    {
+        // trials10: `**青い光**{blue}` on an inverse page drew ocean's deep blue on the navy ground, unreported.
+        const string deck = "deck d\n  theme horizon\n\nslide text/statement\n  tone inverse\n  point The air scatters **blue light**{blue}\n\nslide text/statement\n  point The air scatters **blue light**{blue}\n";
+        var c = Compilation.Create(deck);
+        var sunk = Assert.Single(c.Diagnostics, d => d.Code == "KW215");
+        Assert.True(sunk.Span.Start < deck.IndexOf("slide text/statement\n  point", StringComparison.Ordinal));   // the inverse page's, not the light one's
+        Assert.DoesNotContain(Compilation.Create(deck.Replace("{blue}", "")).Diagnostics, d => d.Code == "KW215");   // strong: the page's own emphasis
+    }
+
+    [Fact]
     public void A_polygon_that_crosses_itself_is_reported()
     {
         // trials8: a beam of light drawn with its corners out of order came out as a bow tie.
@@ -229,6 +240,15 @@ public class DrawingTests
         Assert.Contains(bow.Diagnostics, d => d.Code == "KW326");
         var beam = Drawing("<svg viewBox=\"0 0 400 200\">\n<polygon points=\"40,80 360,40 360,160 40,120\" fill=\"orange\"/>\n</svg>");
         Assert.DoesNotContain(beam.Diagnostics, d => d.Code == "KW326");
+    }
+
+    [Fact]
+    public void A_relation_keeps_its_sides_on_one_line()
+    {
+        // trials10: 「2⁴ = 16 倍」 broke between 「2⁴」 and 「= 16 倍」.
+        var c = Compilation.Create("slide list/cards\n  point p\n  - Half the wavelength\n    scattered 2^4^ = 16 times as much\n  - B\n    b\n  - C\n    c\n  - D\n    d\n");
+        var lines = c.Slides[0].Elements.OfType<TextElement>().Select(t => t.Text).ToList();
+        Assert.DoesNotContain(lines, l => l.StartsWith("= 16") || l.StartsWith("="));
     }
 
     [Fact]

@@ -31,6 +31,12 @@ public class PaletteTests
             var names = Hues.SlotNames.Select(s => Hues.NameOf(t.Hues.Area(s)!.Value)).ToList();
             if (names.Distinct().Count() != Hues.Size) problems.Add($"{name}: five names {string.Join(",", names)}");
             if (Rgb.Distance(t.Fg, t.Accent) < 25) problems.Add($"{name}: text and emphasis alike");
+            // Red, blue and green are the colors words are named in (夕焼けは**赤い**{red}): they read as words (KW215 otherwise).
+            // Yellow and orange never do, nor a pale palette's (calm, sakura): those are for areas.
+            if (name is not ("calm" or "sakura"))
+                foreach (var s in Hues.SlotNames.Skip(1))
+                    if (t.Hues.Area(s) is { } c && Hues.NameOf(c) is "red" or "blue" or "green" && Rgb.Contrast(c, t.Bg) < 3)
+                        problems.Add($"{name}: {Hues.NameOf(c)} {c} as words {Rgb.Contrast(c, t.Bg):0.00}");
         }
         Assert.True(problems.Count == 0, string.Join("\n", problems));
     }

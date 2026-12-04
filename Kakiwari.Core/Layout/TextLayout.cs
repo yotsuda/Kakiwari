@@ -332,6 +332,8 @@ public static class TextLayout
         // A power or an index stays with what it is on (λ⁴, H₂O).
         if ((after.Style & (InlineStyle.Super | InlineStyle.Sub)) != 0) return Never;
         // An arrow joins two thoughts (散らす→昼の空は青い): a line breaks before it, and it leads the next line.
+        // `2⁴ = 16`, `x ∝ 1/λ⁴`: a relation keeps its sides with it; the line breaks there only if it must.
+        if (Relations.Contains(a) || Relations.Contains(b)) return Phrase;
         if (Arrows.Contains(b)) return Never;
         if (Arrows.Contains(a)) return before.Keep >= 0 && before.Keep == after.Keep ? Phrase : Free;
         int level;
@@ -359,6 +361,7 @@ public static class TextLayout
     private static bool IsKatakana(char c) => c is >= 'ァ' and <= 'ヿ';
 
     private const string Arrows = "→←⇒⇐↔⟶⟵";
+    private const string Relations = "=≠≈≒∝<>≤≥＝";
 
     /// <summary>
     /// Kana that end a phrase: particles and the endings of a verb's connective forms. A phrase ends
