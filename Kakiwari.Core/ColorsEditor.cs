@@ -115,8 +115,41 @@ public static class ColorsEditor
         var emphasis = all.FirstOrDefault(e => e.Role == "emphasis");
         var redo = emphasis is { Fixed: false } && emphasis != changed && !OfTheSix(changed.Role)
             && (Rgb.Contrast(theme.Accent, theme.Bg) < 3.0 || Rgb.Contrast(theme.OnAccent, theme.Accent) < 4.5);
-        if (redo) theme = theme.WithColor("emphasis", Theme.Readable(theme.Accent, theme.Bg))!;
-        bool Keep(Entry e) => e.Fixed || e == changed || (OfTheSix(e.Role) != OfTheSix(changed.Role) && !(redo && e == emphasis));
+        var rewrite = new HashSet<string>();
+        if (redo) { theme = theme.WithColor("emphasis", Theme.Readable(theme.Accent, theme.Bg))!; rewrite.Add("emphasis"); }
+        // Strong words must stand out from the text: the emphasis and the text may not look alike (a blue text and a
+        // blue emphasis). Whichever was not changed (and is not fixed) gives way: the text changed, the emphasis
+        // trades places with the one of the six farthest from the text; the emphasis changed, the text turns neutral.
+        Entry? Line(string role) => all.FirstOrDefault(e => e.Role == role);
+        if (Alike(theme.Fg, theme.Accent))
+        {
+            if (!OfTheSix(changed.Role) && Line("emphasis") is { Fixed: false } && emphasis != changed)
+            {
+                var other = Hues.SlotNames.Skip(1).Select(Line).OfType<Entry>().Where(e => !e.Fixed)
+                    .Select(e => (e.Role, Color: theme.Hues.Area(e.Role)!.Value))
+                    .Where(o => !Alike(theme.Fg, Theme.Readable(o.Color, theme.Bg)))
+                    .OrderByDescending(o => Rgb.Distance(o.Color, theme.Fg)).FirstOrDefault();
+                if (other.Role is not null)
+                {
+                    var was = theme.Hues.Area("emphasis")!.Value;
+                    theme = theme.WithColor("emphasis", Theme.Readable(other.Color, theme.Bg))!.WithColor(other.Role, was)!;
+                    rewrite.Add("emphasis");
+                    rewrite.Add(other.Role);
+                }
+            }
+            else if (OfTheSix(changed.Role) && Line("text") is { Fixed: false })
+            {
+                var lightDeck = theme.Bg.Luminance > 0.2;
+                theme = theme.WithColor("text", lightDeck ? new Rgb(28, 29, 32) : new Rgb(236, 236, 234))!;
+                rewrite.Add("text");
+                if (Line("subtext") is { Fixed: false })
+                {
+                    theme = theme.WithColor("subtext", Hues.SubtextFor(theme.Bg, theme.Bg2, theme.Fg))!;
+                    rewrite.Add("subtext");
+                }
+            }
+        }
+        bool Keep(Entry e) => e.Fixed || e == changed || (OfTheSix(e.Role) != OfTheSix(changed.Role) && !rewrite.Contains(e.Role));
         var body = string.Join("\n", all.Select(e => Keep(e) ? Format(indent, e, e.Fixed) : Format(indent, e.Role, theme)));
         var old = string.Join("\n", text.Split('\n').Skip(start).Take(end - start).Select(l => l.TrimEnd('\r')));
         return body == old ? null : (start, end, body + "\n");
@@ -137,6 +170,9 @@ public static class ColorsEditor
         for (var i = 0; i < 40 && Rgb.Contrast(c, best) < 4.75; i++) c = c.Mix(toward, 0.03);
         return c;
     }
+
+    /// <summary>Two colors a reader would take for the same (a strong word in the emphasis among words in the text).</summary>
+    private static bool Alike(Rgb a, Rgb b) => Rgb.Distance(a, b) < 25;
 
     private static (List<Entry> All, string Indent, int Start, int End) Read(string text, int colorsLine)
     {

@@ -116,6 +116,20 @@ public class ColorsEditorTests
         var fg = c.Deck.Theme.Fg;
         Assert.InRange(fg.ToHsl().H, 205, 225);                     // still the blue chosen
         Assert.True(Rgb.Distance(fg, Rgb.Parse("#1976F1")) < 40);   // deepened only a little
+        // The emphasis, as blue as the text, would not stand out: it trades places with the one of the six farthest
+        // from the text, and the blue it was stays in the palette.
+        var accent = c.Deck.Theme.Accent;
+        Assert.True(Rgb.Distance(fg, accent) >= 25);
+        Assert.Contains("#2270F0", adjusted);
+        Assert.True(Rgb.Contrast(accent, c.Deck.Theme.Bg) >= 3.0);
+
+        // The other way: the emphasis changed to look like the text, the text (not fixed) turns neutral.
+        var blueText = adjusted;
+        var emphasisLine = blueText.Split('\n').ToList().FindIndex(l => l.TrimStart().StartsWith("emphasis "));
+        var sameBlue = string.Join("\n", blueText.Split('\n').Select((l, i) => i == emphasisLine ? "    emphasis #1A6AE0" : l));
+        var back = Compilation.Create(Apply(sameBlue, ColorsEditor.Adjust(sameBlue, emphasisLine)!.Value)).Deck.Theme;
+        Assert.Equal(Rgb.Parse("#1A6AE0"), back.Accent);
+        Assert.True(Rgb.Distance(back.Fg, back.Accent) >= 25 && back.Fg.ToHsl().S < 0.15);   // the text turned neutral
     }
 
     private static string Apply(string text, (int Start, int End, string Text) edit)
