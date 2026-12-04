@@ -47,6 +47,28 @@ public class PptxTests
     }
 
     [Fact]
+    public void The_deck_s_colors_are_written_as_the_theme_s()
+    {
+        // The emphasis, the text, the background and a tint of a palette color are references to the theme's colors,
+        // so PowerPoint's Design > Variants repaints them; a color of the author's own keeps its value.
+        var c = Compilation.Create("deck d\n\nslide picture/drawing\n  point A **strong** word\n  ```svg\n  <svg viewBox=\"0 0 400 200\">\n  <rect x=\"0\" y=\"0\" width=\"100\" height=\"100\" fill=\"color2-light\"/>\n  <rect x=\"150\" y=\"0\" width=\"100\" height=\"100\" fill=\"color3-dark\" opacity=\"0.5\"/>\n  <rect x=\"300\" y=\"0\" width=\"100\" height=\"100\" fill=\"#123456\"/>\n  </svg>\n  ```\n");
+        using var stream = new MemoryStream();
+        PptxWriter.Write(c, stream);
+        stream.Position = 0;
+        using var document = PresentationDocument.Open(stream, false);
+        var errors = new OpenXmlValidator(DocumentFormat.OpenXml.FileFormatVersions.Office2019).Validate(document)
+            .Select(e => $"{e.Part?.Uri} {e.Path?.XPath}: {e.Description}").ToList();
+        Assert.True(errors.Count == 0, string.Join("\n", errors.Take(10)));
+        var xml = document.PresentationPart!.SlideParts.Single().Slide.OuterXml;
+        Assert.Contains("schemeClr val=\"accent1\"", xml);                                             // the strong word: the emphasis
+        Assert.Contains("schemeClr val=\"tx1\"", xml);                                                  // the text
+        Assert.Contains("<a:schemeClr val=\"accent2\"><a:tint val=\"55000\" /></a:schemeClr>", xml);   // color2-light
+        Assert.Contains("<a:schemeClr val=\"accent3\"><a:shade val=\"65000\" /><a:alpha val=\"50000\" /></a:schemeClr>", xml);   // color3-dark, half seen
+        Assert.Contains("srgbClr val=\"123456\"", xml);                                                // the author's own
+        Assert.Contains("schemeClr val=\"bg1\"", document.PresentationPart.SlideParts.Single().Slide.CommonSlideData!.Background!.OuterXml);
+    }
+
+    [Fact]
     public void A_theme_s_backdrops_become_layouts_the_slides_stand_on()
     {
         var c = Compilation.Create("deck d\n  theme horizon\n\nslide deck/cover\n  point Title\n\nslide text/statement\n  point One\n\nslide text/statement\n  point Two\n\nslide deck/closing\n  point Ask\n");

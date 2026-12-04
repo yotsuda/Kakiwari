@@ -631,6 +631,17 @@ trials12 の目隠しの採点で「12 ページ（締め）はテキストし�
 - stage: 表紙と同じ深い斜めの帯。bold: 左の斜めの面と筋。studio: 左の帯と右の大きな面、右上の四角。column: 左の柱（言葉の色）と右上の輪。
 - frame: 額縁に上のひし形と線。notebook: 罫線に余白線と綴じ穴。band・panel は前の見直しのまま。plain は柄なし（そういうテーマ）。
 
+### 5.3κ `-dark` と、PPTX の色をテーマの参照で（2026-12-04）
+
+ユーザーの指摘: PowerPoint のホームタブの色は 10 色（左 2 つは背景 1・テキスト 1）で、各色に 6 段階。Kakiwari も揃えるべきか。
+→ 10 色の枠は、PPTX の書き出しですでに同じ（dk1＝text、lt1＝background、dk2＝subtext、lt2＝surface、アクセント 1〜6＝emphasis・color2〜5・inv-emphasis）。
+6 段階は人が一覧から選ぶための表示で、テーマには入っていない。役割で色を決める Kakiwari では段階を増やさず、絵に要る暗い方向だけ足した。
+
+- **`-dark`**: 黒へ 35%（`blue-dark`・`color2-dark`・`emphasis-dark`）。`-light`（白へ 45%）・`-pale`（白へ 75%）と合わせて 4 段階。`Hues.SplitTint`・`Hues.Tinted`。
+- **PPTX の色をテーマの参照に**: 図形・文字・地の色が、テーマの色そのもの（またはその `-light`・`-pale`・`-dark`）なら `schemeClr`（accent1〜6、tx1・bg1・tx2・bg2）で書く。
+  `-light`・`-pale` は PowerPoint の tint（55000・25000）、`-dark` は shade（65000）。PowerPoint の「デザイン」の「バリエーション」で配色を替えると、デッキ全体が塗り直される。
+  淡くした色（鍵以外）や `#RRGGBB` で書いた色は値のまま。配色を替えた後の読みやすさは Kakiwari の検査の外。PowerPoint の tint は計算のしかたがわずかに違うので、淡色はごく少し違って見えることがある。
+
 ### 5.4 編集できる PPTX
 
 - レイアウトの要素をそのまま PowerPoint の図形に写す（`Render/PptxWriter.cs`）。矩形・角丸・楕円は既定の図形、

@@ -35,6 +35,9 @@ public static class PptxWriter
         document.PackageProperties.Title = deck.Title;
         document.PackageProperties.Creator = "Kakiwari";
 
+        // The deck's colors are the theme's: written as references to it, so that a change of the theme's colors in
+        // PowerPoint (Design, Variants) repaints the slides, as it does a deck made there.
+        _scheme = SchemeOf(deck.Theme);
         var presentation = document.AddPresentationPart();
         var master = presentation.AddNewPart<SlideMasterPart>();
         var theme = master.AddNewPart<ThemePart>();
@@ -586,15 +589,46 @@ public static class PptxWriter
     }
 
     /// <summary>The deck's look as an Office theme: its colors in the scheme and its faces as the theme fonts, so edits in PowerPoint keep to them.</summary>
+    /// <summary>
+    /// The theme's six accents: the palette's five colors and the inverse page's emphasis, the deck's emphasis
+    /// first, so what is added in PowerPoint keeps to them; `mono` fills the five with tints of its one color.
+    /// </summary>
+    private static List<Rgb> AccentsOf(Theme t)
+    {
+        var hues = t.Hues;
+        return (hues.OrderNames.Count > 0
+            ? hues.OrderNames.Select((n, i) => i == 0 ? t.Accent : hues.Area(n)!.Value).ToList()
+            : Enumerable.Range(0, 5).Select(i => t.Accent.Mix(t.Bg, 0.14 * i)).ToList()).Append(t.InvAccent).ToList();
+    }
+
+    /// <summary>The theme's colors in the file being written, by value, as the references that stand for them.</summary>
+    [ThreadStatic] private static Dictionary<Rgb, string>? _scheme;
+
+    /// <summary>
+    /// What stands for each of the theme's colors in a slide: the accents first, then the text and the background
+    /// (tx1, bg1) and the subtext and the surface (tx2, bg2); then each one's tints as Kakiwari makes them, `-light`
+    /// and `-pale` (PowerPoint's tint, the share of the color kept) and `-dark` (its shade). A color the theme does
+    /// not hold (a fade, a color written as #RRGGBB) keeps its value.
+    /// </summary>
+    private static Dictionary<Rgb, string> SchemeOf(Theme t)
+    {
+        var slots = AccentsOf(t).Select((c, i) => ($"accent{i + 1}", c))
+            .Concat([("tx1", t.Fg), ("bg1", t.Bg), ("tx2", t.Muted), ("bg2", t.Bg2)]).ToList();
+        var map = new Dictionary<Rgb, string>();
+        foreach (var (key, c) in slots) map.TryAdd(c, $"<a:schemeClr val=\"{key}\"/>");
+        foreach (var (key, c) in slots)
+        {
+            map.TryAdd(Hues.Tinted(c, "light"), $"<a:schemeClr val=\"{key}\"><a:tint val=\"55000\"/></a:schemeClr>");
+            map.TryAdd(Hues.Tinted(c, "pale"), $"<a:schemeClr val=\"{key}\"><a:tint val=\"25000\"/></a:schemeClr>");
+            map.TryAdd(Hues.Tinted(c, "dark"), $"<a:schemeClr val=\"{key}\"><a:shade val=\"65000\"/></a:schemeClr>");
+        }
+        return map;
+    }
+
     private static string ThemeXml(Theme t, FontSet fonts)
     {
         string C(string name, Rgb c) => $"<a:{name}><a:srgbClr val=\"{Hex(c)}\"/></a:{name}>";
-        // The palette's five colors and the inverse page's emphasis are PowerPoint's six accents, the deck's
-        // emphasis first, so what is added in PowerPoint keeps to them; `mono` fills the five with tints of its one color.
-        var hues = t.Hues;
-        var Accents = (hues.OrderNames.Count > 0
-            ? hues.OrderNames.Select((n, i) => i == 0 ? t.Accent : hues.Area(n)!.Value).ToList()
-            : Enumerable.Range(0, 5).Select(i => t.Accent.Mix(t.Bg, 0.14 * i)).ToList()).Append(t.InvAccent).ToList();
+        var Accents = AccentsOf(t);
         string Font(string family) => $"<a:latin typeface=\"{Escape(family)}\"/><a:ea typeface=\"{Escape(family)}\"/><a:cs typeface=\"{Escape(family)}\"/>";
         const string fill = "<a:solidFill><a:schemeClr val=\"phClr\"/></a:solidFill>";
         const string line = "<a:ln w=\"6350\"><a:solidFill><a:schemeClr val=\"phClr\"/></a:solidFill></a:ln>";
@@ -626,10 +660,20 @@ public static class PptxWriter
 
     private static string Hex(Rgb c) => c.Hex[1..];
 
-    private static string Solid(Rgb c) => $"<a:solidFill><a:srgbClr val=\"{Hex(c)}\"/></a:solidFill>";
+    private static string Solid(Rgb c) => $"<a:solidFill>{Clr(c)}</a:solidFill>";
 
-    private static string Color(Rgb c, float alpha) =>
-        $"<a:srgbClr val=\"{Hex(c)}\"><a:alpha val=\"{(long)Math.Round(Math.Clamp(alpha, 0, 1) * 100000)}\"/></a:srgbClr>";
+    /// <summary>A color as the file writes it: a reference to the theme's color it is (or a tint or shade of it), else its value.</summary>
+    private static string Clr(Rgb c) => _scheme is not null && _scheme.TryGetValue(c, out var reference) ? reference : $"<a:srgbClr val=\"{Hex(c)}\"/>";
+
+    private static string Color(Rgb c, float alpha)
+    {
+        var a = $"<a:alpha val=\"{(long)Math.Round(Math.Clamp(alpha, 0, 1) * 100000)}\"/>";
+        var clr = Clr(c);
+        // The opacity goes inside the color, after its tint or shade: <a:schemeClr val="accent2"><a:tint …/><a:alpha …/></a:schemeClr>.
+        return clr.EndsWith("/>", StringComparison.Ordinal) && !clr.Contains("><", StringComparison.Ordinal)
+            ? clr[..^2] + ">" + a + (clr.StartsWith("<a:schemeClr", StringComparison.Ordinal) ? "</a:schemeClr>" : "</a:srgbClr>")
+            : clr.Replace("</a:schemeClr>", a + "</a:schemeClr>");
+    }
 
     private static string Escape(string s) => SecurityElement.Escape(s) ?? "";
 
