@@ -69,7 +69,9 @@ colors its things by itself: you do not color anything, the roles do.
 A `tone inverse` slide is the page the other way round: the `text` color is its ground and the
 `background` color its words (a dark page in a light deck: light, a night sky, a drawing that
 glows; a light page in a dark deck), with `inv-emphasis` for its emphasis. On such a page the roles
-mean what they mean there: `fill="background"` in a drawing is that page's ground.
+mean what they mean there: `fill="background"` in a drawing is that page's ground. A named color
+does not turn round: the palette's deep `blue` stays deep on an inverse page's dark ground. For words
+there write `**strong**` (the page's `inv-emphasis`), or name a color that reads on it (`#7CC0FF`).
 
 Without a `colors` block a deck has its theme's palette (`paper` for `plain`). A role's value is
 `#RRGGBB`, or a color name in its standard tone (`emphasis orange`: red, blue, green, orange,
