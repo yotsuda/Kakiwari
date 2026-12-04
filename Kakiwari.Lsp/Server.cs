@@ -24,6 +24,8 @@ public sealed class Server(JsonRpc rpc)
         public string Text { get; set; } = "";
         /// <summary>Changes that came before the one they follow: kept by version until it has come.</summary>
         public SortedDictionary<int, JsonElement> Waiting { get; } = [];
+        /// <summary>How long the last few keystrokes took to compile and send (ms), for the pause before the next.</summary>
+        public Queue<double> Recent { get; } = new();
 
         private readonly object _compiling = new();
         private string? _compiledText;
@@ -417,21 +419,37 @@ public sealed class Server(JsonRpc rpc)
     }
 
     /// <param name="version">The version this text is; when a later one has come in while this one waited, it is skipped.</param>
-    /// <summary>How long typing must pause before the findings and the preview follow it.</summary>
-    internal static TimeSpan Pause { get; set; } = TimeSpan.FromMilliseconds(100);
+    /// <summary>
+    /// How long typing must pause before the findings and the preview follow it: as long as the last few
+    /// keystrokes took to compile and send (their median of five), at least 20 ms and at most 100 ms. Waiting
+    /// less than the work takes would start work that the next keystroke makes old; waiting longer only
+    /// keeps the preview behind. Until three keystrokes have been measured, 100 ms.
+    /// </summary>
+    public static TimeSpan Pause(IReadOnlyCollection<double> recent)
+    {
+        if (recent.Count < 3) return TimeSpan.FromMilliseconds(100);
+        var sorted = recent.Order().ToArray();
+        return TimeSpan.FromMilliseconds(Math.Clamp(sorted[sorted.Length / 2], 20, 100));
+    }
+
+    private static TimeSpan Pause(Document doc)
+    {
+        lock (doc.Recent) return Pause([.. doc.Recent]);
+    }
 
     private async Task Update(Document doc, int? version = null)
     {
         // A keystroke: wait for a pause; typed on in the meantime, the newer keystroke will do it.
         if (version is not null)
         {
-            await Task.Delay(Pause);
+            await Task.Delay(Pause(doc));
             if (version != doc.Version) return;
         }
         await _gate.WaitAsync();
         try
         {
             if (version is { } v && v != doc.Version) return;
+            var work = Stopwatch.StartNew();
             var compilation = doc.Compilation;
             var ms = doc.CompileMs;
 
@@ -447,6 +465,12 @@ public sealed class Server(JsonRpc rpc)
             await rpc.NotifyWithParameterObjectAsync("textDocument/publishDiagnostics",
                 new { uri = doc.Uri, version = doc.Version, diagnostics });
             await SendPreview(doc, compilation, compilation.LaidOut, ms);
+            if (version is not null)
+                lock (doc.Recent)
+                {
+                    doc.Recent.Enqueue(work.Elapsed.TotalMilliseconds);
+                    while (doc.Recent.Count > 5) doc.Recent.Dequeue();
+                }
         }
         finally
         {

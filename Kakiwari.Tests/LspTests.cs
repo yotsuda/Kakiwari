@@ -42,6 +42,16 @@ public class LspTests
     private const string Text = "deck T\n  goal g\n  audience a\n\nslide text/statement\n  point one\n\nslide text/statement\n  point two\n";
 
     [Fact]
+    public void Typing_waits_as_long_as_the_last_keystrokes_took()
+    {
+        Assert.Equal(100, Server.Pause([5.0, 6.0]).TotalMilliseconds);              // not yet three measured
+        Assert.Equal(20, Server.Pause([5.0, 6.0, 4.0, 7.0, 5.5]).TotalMilliseconds);   // fast: the floor
+        Assert.Equal(42, Server.Pause([40.0, 300.0, 42.0, 41.0, 60.0]).TotalMilliseconds);  // the median, not one slow keystroke
+        Assert.Equal(100, Server.Pause([150.0, 180.0, 160.0]).TotalMilliseconds);    // slow: the ceiling
+    }
+
+
+    [Fact]
     public void Changes_by_range_are_applied_in_the_order_of_their_versions()
     {
         static System.Text.Json.JsonElement Edits(string json) => System.Text.Json.JsonDocument.Parse(json).RootElement;
