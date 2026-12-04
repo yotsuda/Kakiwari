@@ -132,7 +132,7 @@ function texts(): Record<string, string> {
     const t = vscode.l10n.t;
     return {
         waiting: t('Waiting for the language server…'),
-        overlays: t('Steps · Notes'),
+        overlays: t('Steps · @todo'),
         overlaysTitle: t('Show the click each part comes at and the @todo notes (they are not drawn on the slides)'),
         galleryHelp: t('The same content laid out as other kinds. Choosing one changes one word of the slide line (Ctrl+Z undoes it).'),
         close: t('Close (Esc)'),

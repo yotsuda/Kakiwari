@@ -1,6 +1,6 @@
 {
   "Waiting for the language server…": "言語サーバーを待っています…",
-  "Steps · Notes": "段・メモ",
+  "Steps · @todo": "段・@todo",
   "Show the click each part comes at and the @todo notes (they are not drawn on the slides)": "段の番号と @todo のメモを重ねる（スライドには描かれない）",
   "The same content laid out as other kinds. Choosing one changes one word of the slide line (Ctrl+Z undoes it).": "同じ中身を、型を変えて組んだもの。選ぶと slide 行の 1 語が変わります（Ctrl+Z で戻せます）。",
   "Close (Esc)": "閉じる (Esc)",
