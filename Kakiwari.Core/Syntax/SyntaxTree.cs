@@ -72,6 +72,9 @@ public sealed class SyntaxTree
         }
         var first = Math.Max(0, BlockAt(Math.Max(0, head - 1)) - 1);
         var last = BlockAt(Math.Max(head, oldChangeEnd - 1)) + 1;
+        // A block that starts indented (an error, KW102) can join the line above it: the part runs on to blocks at the left edge.
+        while (first > 0 && Indented(children[first])) first--;
+        while (last + 1 < blocks && Indented(children[last + 1])) last++;
         // Reaching the last block (typing at the end of the deck), the part runs to the end of the file, its end included.
         var toEnd = last >= blocks - 1 || oldChangeEnd >= starts[blocks];
         if (toEnd) last = blocks - 1;
@@ -99,6 +102,13 @@ public sealed class SyntaxTree
             .Concat(previous.Diagnostics.Where(d => d.Span.Start >= oldEnd).Select(d => d with { Span = new TextSpan(d.Span.Start + delta, d.Span.Length) }))
             .ToImmutableArray();
         return new SyntaxTree(new SourceText(text), green, diagnostics, first + reused + (toEnd ? 0 : blocks - last - 1));
+    }
+
+    /// <summary>Whether a block's first line is indented: the last of its first token's leading trivia is the indentation.</summary>
+    private static bool Indented(GreenElement block)
+    {
+        while (block is GreenNode node && node.Children.Length > 0) block = node.Children[0];
+        return block is GreenToken { Leading: { Length: > 0 } leading } && leading[^1].Kind == SyntaxKind.WhitespaceTrivia;
     }
 
     /// <summary>

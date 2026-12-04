@@ -36,8 +36,13 @@ public class IncrementalParseTests
     [MemberData(nameof(Decks))]
     public void Parsing_again_round_an_edit_gives_what_a_whole_parse_gives(string deck)
     {
-        var text = File.ReadAllText(Path.Combine(Samples, deck)).Replace("\r\n", "\n");
-        var random = new Random(deck.GetHashCode(StringComparison.Ordinal) & 0x7fff);
+        var original = File.ReadAllText(Path.Combine(Samples, deck)).Replace("\r\n", "\n");
+        // The same edits every run (a string's hash code changes from run to run), ten runs of them.
+        for (var seed = 0; seed < 10; seed++) EditAndCompare(original, new Random(deck.Sum(c => c) * 31 + seed), seed);
+    }
+
+    private static void EditAndCompare(string text, Random random, int seed)
+    {
         string[] inserts = ["x", " ", "\n", "\n\n", "  ", "-", "- item\n", "```", "```\n", "\n```\n", "// note\n", "slide text/statement\n  point p\n", "|", "空", "\t", "section S\n"];
         var tree = SyntaxTree.Parse(text);
         var incremental = 0;
@@ -52,8 +57,9 @@ public class IncrementalParseTests
             var next = SyntaxTree.Parse(text, tree);
             var whole = SyntaxTree.Parse(text);
             Assert.Equal(text, next.ToFullString());
-            Assert.True(Same(next.Green, whole.Green, out var where), $"edit {n} at {at}: {where}");
-            Assert.Equal(whole.Diagnostics.Select(d => (d.Code, d.Span.Start, d.Span.Length)).Order(), next.Diagnostics.Select(d => (d.Code, d.Span.Start, d.Span.Length)).Order());
+            Assert.True(Same(next.Green, whole.Green, out var where), $"seed {seed}, edit {n} at {at}: {where}");
+            Assert.True(whole.Diagnostics.Select(d => (d.Code, d.Span.Start, d.Span.Length)).Order().SequenceEqual(next.Diagnostics.Select(d => (d.Code, d.Span.Start, d.Span.Length)).Order()),
+                $"seed {seed}, edit {n} at {at}: findings {string.Join(",", whole.Diagnostics.Select(d => $"{d.Code}@{d.Span.Start}").Order())} / {string.Join(",", next.Diagnostics.Select(d => $"{d.Code}@{d.Span.Start}").Order())}");
             if (next.ReusedBlocks > 0) incremental++;
             tree = next;
         }
