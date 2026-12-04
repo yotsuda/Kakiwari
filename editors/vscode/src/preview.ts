@@ -144,7 +144,13 @@ function texts(): Record<string, string> {
         switchLabel: t('⇄ Kind'),
         skipped: t('@skip · not presented'),
         handout: t('@handout · PDF only, not presented'),
-        stats: t('{0} slides · laid out {1} in {2} ms', '{0}', '{1}', '{2}'),
+        slidesCount: t('{0} slides', '{0}'),
+        timing: t('laid out {0} in {1} ms', '{0}', '{1}'),
+        columns1: t('One slide per row'),
+        columns2: t('Two slides per row'),
+        columns3: t('Three slides per row'),
+        clean: t('No errors or warnings'),
+        nextProblem: t('click: the next slide with one'),
         errors: t('{0} errors', '{0}'),
         warnings: t('{0} warnings', '{0}'),
     };
@@ -162,15 +168,45 @@ function html(nonce: string, cspSource: string, faces: string): string {
 ${faces}
   body { margin: 0; padding: 0; background: var(--vscode-editor-background); color: var(--vscode-foreground);
          font-family: var(--vscode-font-family); font-size: 12px; }
-  header { position: sticky; top: 0; z-index: 1; display: flex; gap: 12px; align-items: center; padding: 6px 12px;
-           background: var(--vscode-editor-background); border-bottom: 1px solid var(--vscode-panel-border); }
-  header .stats { flex: 1; opacity: .8; }
-  header button { background: none; color: inherit; border: 1px solid var(--vscode-panel-border); border-radius: 3px;
-                  padding: 1px 7px; cursor: pointer; }
-  header button.on { background: var(--vscode-button-background); color: var(--vscode-button-foreground); }
-  header button.primary { margin-left: 8px; border-color: transparent; background: var(--vscode-button-background, #0078d4);
-                          color: var(--vscode-button-foreground, #fff); }
+  /* The header, after Lily#'s: tools in groups with a rule between, drawn icons on keys of one height, a key
+     that is on pressed in; a narrow preview wraps it onto a second row. Colors from the editor's theme. */
+  header { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; row-gap: 6px;
+           padding: 7px 12px; background: var(--vscode-sideBarSectionHeader-background, var(--vscode-editorWidget-background));
+           border-bottom: 1px solid var(--vscode-panel-border); box-shadow: 0 1px 4px rgba(0, 0, 0, .18); }
+  header > * { flex-shrink: 0; }
+  header .group { display: flex; align-items: center; gap: 6px; }
+  header .sep { width: 1px; height: 20px; background: var(--vscode-panel-border); }
+  header .spacer { flex: 1 1 0; }
+  header .title { font-weight: 600; font-size: 13px; max-width: 30ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  header button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 28px; padding: 0 11px;
+                  border: 1px solid color-mix(in srgb, var(--vscode-foreground) 24%, transparent); border-radius: 4px; line-height: 1; font: inherit; cursor: pointer;
+                  background: var(--vscode-button-secondaryBackground, transparent); color: var(--vscode-button-secondaryForeground, inherit); }
+  header button:hover { background: var(--vscode-button-secondaryHoverBackground, var(--vscode-toolbar-hoverBackground)); }
+  header button svg { display: block; width: 15px; height: 15px; flex-shrink: 0; }
+  header button.icon { width: 36px; padding: 0; }
+  /* On: sunk, edged and tinted in the focus color. */
+  header button[aria-pressed="true"] { background: color-mix(in srgb, var(--vscode-focusBorder) 24%, transparent);
+                  border-color: var(--vscode-focusBorder); box-shadow: inset 0 1px 3px rgba(0, 0, 0, .3); }
+  /* The columns: one key of three parts. */
+  header .segmented { display: flex; gap: 0; }
+  header .segmented button { border-radius: 0; margin-left: -1px; }
+  header .segmented button:first-child { border-radius: 4px 0 0 4px; margin-left: 0; }
+  header .segmented button:last-child { border-radius: 0 4px 4px 0; }
+  header .segmented button[aria-pressed="true"] { position: relative; z-index: 1; }
+  header button.primary { font-weight: 600; border-color: transparent;
+                  background: var(--vscode-button-background, #0078d4); color: var(--vscode-button-foreground, #fff); }
   header button.primary:hover { background: var(--vscode-button-hoverBackground, #026ec1); }
+  header button.primary:active { box-shadow: inset 0 2px 4px rgba(0, 0, 0, .45); transform: translateY(1px); }
+  /* The figures: the slides over what this change cost, two small lines in the header's one. */
+  header .figures { display: inline-grid; line-height: 1.2; text-align: right; font-variant-numeric: tabular-nums; }
+  header .figures #timing { font-size: 11px; opacity: .7; }
+  header .badge { height: 22px; padding: 0 9px; gap: 5px; border: none; border-radius: 11px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  header .badge svg { width: 13px; height: 13px; }
+  header .badge[hidden] { display: none; }
+  header .badge.error { background: color-mix(in srgb, var(--vscode-errorForeground) 18%, transparent); color: var(--vscode-errorForeground); }
+  header .badge.warning { background: color-mix(in srgb, var(--vscode-editorWarning-foreground) 18%, transparent); color: var(--vscode-editorWarning-foreground); }
+  header .badge.clean { cursor: default; background: color-mix(in srgb, var(--vscode-testing-iconPassed, #73c991) 16%, transparent); color: var(--vscode-testing-iconPassed, #73c991); }
+  header .badge.error:hover, header .badge.warning:hover { filter: brightness(1.15); }
   main { display: grid; gap: 16px; padding: 16px; grid-template-columns: repeat(var(--columns, 1), minmax(0, 1fr)); }
   .slide { position: relative; cursor: pointer; }
   .slide .label { display: flex; gap: 8px; margin-bottom: 4px; opacity: .75; }
@@ -217,10 +253,26 @@ ${faces}
 </head>
 <body>
 <header>
-  <span class="stats" id="stats">${say('waiting')}</span>
-  <button id="overlays" class="on" title="${say('overlaysTitle')}">${say('overlays')}</button>
-  <button data-columns="1" class="on">1</button><button data-columns="2">2</button><button data-columns="3">3</button>
-  <button id="export" class="primary" title="${say('exportTitle')}">${say('export')}</button>
+  <span class="group">
+    <span class="title" id="deckTitle"></span>
+    <button id="export" class="primary" title="${say('exportTitle')}"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 9.5v4h11v-4"/><path d="M8 2v8.5"/><path d="M4.8 5.2 8 2l3.2 3.2"/></svg><span>${say('export')}</span></button>
+  </span>
+  <span class="sep"></span>
+  <span class="group">
+    <button id="overlays" aria-pressed="true" title="${say('overlaysTitle')}"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1.8" y="3.2" width="12.4" height="9.6" rx="1.4" stroke-dasharray="2 1.6"/><circle cx="4.4" cy="5.8" r="2" fill="currentColor" stroke="none"/></svg><span>${say('overlays')}</span></button>
+    <span class="segmented" role="group">
+      <button data-columns="1" class="icon" aria-pressed="true" title="${say('columns1')}"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="3" y="3.5" width="10" height="9" rx="1"/></svg></button>
+      <button data-columns="2" class="icon" aria-pressed="false" title="${say('columns2')}"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="1.5" y="4.5" width="5.8" height="7" rx="1"/><rect x="8.7" y="4.5" width="5.8" height="7" rx="1"/></svg></button>
+      <button data-columns="3" class="icon" aria-pressed="false" title="${say('columns3')}"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><rect x="0.9" y="5.3" width="4.1" height="5.4" rx=".8"/><rect x="5.95" y="5.3" width="4.1" height="5.4" rx=".8"/><rect x="11" y="5.3" width="4.1" height="5.4" rx=".8"/></svg></button>
+    </span>
+  </span>
+  <span class="spacer"></span>
+  <span class="group">
+    <span class="figures"><span id="stats">${say('waiting')}</span><span id="timing"></span></span>
+    <button id="errors" class="badge error" hidden><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="8" r="6.2"/><path d="M5.8 5.8l4.4 4.4M10.2 5.8l-4.4 4.4"/></svg><span></span></button>
+    <button id="warnings" class="badge warning" hidden><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 1.8 14.6 13.6H1.4z"/><path d="M8 6.2v3.4"/><circle cx="8" cy="11.6" r=".4" fill="currentColor"/></svg><span></span></button>
+    <span id="clean" class="badge clean" hidden title="${say('clean')}"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8.4l3.2 3.2L13 4.8"/></svg></span>
+  </span>
 </header>
 <main id="slides" data-columns="1"></main>
 <div id="gallery"><div class="bar"><b id="galleryTitle"></b><span>${say('galleryHelp')}</span><button id="galleryClose">${say('close')}</button></div><div class="grid" id="galleryGrid"></div></div>
@@ -239,13 +291,27 @@ ${faces}
 
   const overlaysButton = document.getElementById('overlays');
   overlaysButton.addEventListener('click', () => {
-    overlaysButton.classList.toggle('on');
-    main.classList.toggle('no-overlays', !overlaysButton.classList.contains('on'));
+    const on = overlaysButton.getAttribute('aria-pressed') !== 'true';
+    overlaysButton.setAttribute('aria-pressed', String(on));
+    main.classList.toggle('no-overlays', !on);
   });
+
+  // The badges: each click goes on to the next slide with an error (a warning), round to the first.
+  let lastSlides = [];
+  for (const [id, key] of [['errors', 'errors'], ['warnings', 'warnings']]) {
+    document.getElementById(id).addEventListener('click', () => {
+      const marked = lastSlides.map((s, i) => s[key] > 0 ? i : -1).filter(i => i >= 0);
+      if (marked.length === 0) return;
+      const els = Array.from(main.children);
+      const top = els.findIndex(el => el.getBoundingClientRect().bottom > 60);
+      const next = marked.find(i => i > top) ?? marked[0];
+      els[next]?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    });
+  }
 
   for (const button of document.querySelectorAll('header button[data-columns]')) {
     button.addEventListener('click', () => {
-      document.querySelectorAll('header button[data-columns]').forEach(b => b.classList.toggle('on', b === button));
+      document.querySelectorAll('header button[data-columns]').forEach(b => b.setAttribute('aria-pressed', String(b === button)));
       main.style.setProperty('--columns', button.dataset.columns);
       main.dataset.columns = button.dataset.columns;
     });
@@ -389,8 +455,19 @@ ${faces}
     });
     const errors = incoming.reduce((n, s) => n + s.errors, 0);
     const warnings = incoming.reduce((n, s) => n + s.warnings, 0);
-    stats.textContent = fill(T.stats, incoming.length, message.laidOut, message.ms)
-      + (errors ? ' · ' + fill(T.errors, errors) : '') + (warnings ? ' · ' + fill(T.warnings, warnings) : '');
+    lastSlides = incoming;
+    document.getElementById('deckTitle').textContent = message.title || '';
+    stats.textContent = fill(T.slidesCount, incoming.length);
+    document.getElementById('timing').textContent = fill(T.timing, message.laidOut, Math.round(message.ms));
+    const badge = (id, count, text) => {
+      const el = document.getElementById(id);
+      el.hidden = count === 0;
+      el.querySelector('span').textContent = String(count);
+      el.title = fill(text, count) + ' · ' + T.nextProblem;
+    };
+    badge('errors', errors, T.errors);
+    badge('warnings', warnings, T.warnings);
+    document.getElementById('clean').hidden = errors + warnings > 0;
     follow(cursorLine, false);
   }
 
