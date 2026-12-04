@@ -677,8 +677,10 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
             var favored = AnyKey ? E(items[i]) == Emphasis.Key : i == items.Count - 1 && items.Count > 1;
             var x = AreaLeft + i * (colW + gap);
             var head = TextLayout.Typeset(items[i].Head, label, colW, Wrap.Balance, fonts);
-            var y = Draw(head, x, top, favored ? _p.Accent : _p.Muted, items[i].Head.Span);
-            _out.Elements.Add(new RectElement(x, y + 12, colW, 6, favored ? _p.Accent : _p.Line));
+            // A side with its own color (`@color(red)`: the red light) keeps it, faded only beside a key it is not.
+            var own = items[i].Color is not null ? AccentOf(items[i]) : (Rgb?)null;
+            var y = Draw(head, x, top, own ?? (favored ? _p.Accent : _p.Muted), items[i].Head.Span);
+            _out.Elements.Add(new RectElement(x, y + 12, colW, 6, own ?? (favored ? _p.Accent : _p.Line)));
             var body = items[i].Body.Select(p => TextLayout.Typeset(p, Body, colW - (p.Bullet ? BulletIndent : 0), Wrap.Pretty, fonts)).ToList();
             y = DrawParas(items[i].Body, body, x, y + 44, colW, _p.Fg);
             Region(items[i].Span, x, top, colW, y - top);

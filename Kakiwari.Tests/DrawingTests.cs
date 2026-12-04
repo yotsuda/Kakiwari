@@ -211,6 +211,26 @@ public class DrawingTests
     }
 
     [Fact]
+    public void A_line_breaks_before_an_arrow_not_inside_the_phrase_after_it()
+    {
+        // trials8: 「青い光をよく散らす→昼の空は青い」 broke as 「…散らす→昼の／空は青い」.
+        var c = Compilation.Create("slide process/steps\n  point p\n  - 太陽の光\n    いろいろな色が混ざっている\n  - 空気の粒\n    青い光をよく散らす→昼の空は青い\n  - 夕方の光\n    長い道のりで青が散りきる→赤が残る\n");
+        var lines = c.Slides[0].Elements.OfType<TextElement>().Select(t => t.Text).ToList();
+        Assert.DoesNotContain(lines, l => l.EndsWith("→") || l.EndsWith("昼の"));
+        Assert.Contains(lines, l => l.StartsWith("→昼の空は青い"));
+    }
+
+    [Fact]
+    public void A_compared_side_keeps_its_own_color()
+    {
+        // trials8: blue light and red light, both `@key`, each `@color`; both rules came out in the emphasis.
+        var c = Compilation.Create("slide relation/compare\n  point p\n  - Blue light @key @color(blue)\n    short waves\n  - Red light @key @color(red)\n    long waves\n");
+        var hues = c.Deck.Theme.Hues;
+        var rules = c.Slides[0].Elements.OfType<RectElement>().Where(r => r.H == 6).Select(r => r.Fill).ToList();
+        Assert.Equal([hues.Color("blue")!.Value, hues.Color("red")!.Value], rules);
+    }
+
+    [Fact]
     public void A_glow_that_fades_out_has_no_edge_to_cut_a_label()
     {
         // The report: a sun's glow (a radial gradient to clear) was taken as a filled shape's edge across "太陽".
