@@ -42,6 +42,34 @@ public class LspTests
     private const string Text = "deck T\n  goal g\n  audience a\n\nslide text/statement\n  point one\n\nslide text/statement\n  point two\n";
 
     [Fact]
+    public void A_quick_fix_settles_what_it_is_offered_for()
+    {
+        // A pale label and pale strong words on a light page; a label whose color comes from its group.
+        var deck = "slide picture/drawing\n  point Light is **scattered**{#FFF3B0} by the air\n  ```svg\n  <svg viewBox=\"0 0 400 200\">\n"
+            + "    <text x=\"100\" y=\"60\" font-size=\"24\" fill=\"#FFF3B0\">pale label</text>\n"
+            + "    <g fill=\"#FFE8F0\"><text x=\"100\" y=\"140\" font-size=\"24\">pale in a group</text></g>\n  </svg>\n  ```\n";
+        var c = Compilation.Create(deck);
+        Assert.Equal(2, c.Diagnostics.Count(d => d.Code == "KW323"));
+        Assert.Contains(c.Diagnostics, d => d.Code == "KW215");
+        var actions = System.Text.Json.JsonSerializer.SerializeToElement(Server.Actions(c, 0, deck.Length, "file:///d.kwr").ToList());
+        Assert.Equal(6, actions.GetArrayLength());   // two for each label, two for the strong words
+        foreach (var action in actions.EnumerateArray())
+        {
+            var edit = action.GetProperty("edit").GetProperty("changes").GetProperty("file:///d.kwr")[0];
+            var range = edit.GetProperty("range");
+            var source = c.Tree.Text;
+            int At(System.Text.Json.JsonElement e) => source.GetPosition(new Kakiwari.Syntax.LinePosition(e.GetProperty("line").GetInt32(), e.GetProperty("character").GetInt32()));
+            var (start, end) = (At(range.GetProperty("start")), At(range.GetProperty("end")));
+            var fixedDeck = deck[..start] + edit.GetProperty("newText").GetString() + deck[end..];
+            var code = action.GetProperty("diagnostics")[0].GetProperty("code").GetString();
+            var before = c.Diagnostics.Count(d => d.Code == code);
+            var after = Compilation.Create(fixedDeck).Diagnostics.Count(d => d.Code == code);
+            Assert.True(after == before - 1, $"\"{action.GetProperty("title").GetString()}\" left {code}: {fixedDeck}");
+        }
+    }
+
+
+    [Fact]
     public void Typing_waits_as_long_as_the_last_keystrokes_took()
     {
         Assert.Equal(100, Server.Pause([5.0, 6.0]).TotalMilliseconds);              // not yet three measured

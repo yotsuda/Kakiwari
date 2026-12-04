@@ -1809,8 +1809,16 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
                     var ground = Rgb.Contrast(color, _p.Bg) >= Rgb.Contrast(color, _p.Accent) ? _p.Bg : _p.Accent;
                     var ratio = Rgb.Contrast(fill, ground);
                     if (ratio < 3 && _paletteReported.Add("dim " + dim))
+                    {
+                        var readable = Theme.ReadableOn(fill, ground);
+                        var mark = $@"\{{\s*{System.Text.RegularExpressions.Regex.Escape(dim)}\s*\}}";
+                        // Already strong: without its color it is in the page's emphasis, which reads on any page.
+                        Fix[] fixes = strong
+                            ? [new Fix("Leave out the color: strong words in the page's emphasis", mark, ""), new Fix($"Use {readable} (same hue, readable here)", mark, $"{{{readable}}}")]
+                            : [new Fix($"Use {readable} (same hue, readable here)", mark, $"{{{readable}}}")];
                         _out.Diagnostics.Add(Diagnostic.Warning("KW215", $"Words in `{dim}` do not stand out on this slide: {fill} on {ground} is {ratio:0.0}:1, 3:1 is the floor.", where,
-                            "A named color is the palette's on every slide, an inverse page too: there use `**strong**` (the page's emphasis), or name a color that reads on it (`#RRGGBB`)."));
+                            $"A named color is the palette's on every slide, an inverse page too: there use `**strong**` (the page's emphasis), or a color that reads on it: {readable} is the same hue.") with { Fixes = fixes });
+                    }
                 }
                 // `^4^` and `~2~`: smaller, raised or lowered on the line.
                 var shift = run.Style.HasFlag(InlineStyle.Super) ? 1 : run.Style.HasFlag(InlineStyle.Sub) ? -1 : 0;

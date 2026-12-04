@@ -11,6 +11,9 @@ public enum Severity { Error, Warning, Info }
 /// </summary>
 public sealed record Diagnostic(Severity Severity, string Code, string Message, TextSpan Span, string? Hint = null)
 {
+    /// <summary>Ready changes that settle it, as the editor offers them (a quick fix): the first is the one to take.</summary>
+    public IReadOnlyList<Fix> Fixes { get; init; } = [];
+
     public static Diagnostic Error(string code, string message, TextSpan span, string? hint = null) =>
         new(Severity.Error, code, message, span, hint);
 
@@ -20,3 +23,11 @@ public sealed record Diagnostic(Severity Severity, string Code, string Message, 
     public static Diagnostic Info(string code, string message, TextSpan span, string? hint = null) =>
         new(Severity.Info, code, message, span, hint);
 }
+
+/// <summary>
+/// A quick fix: in the finding's span, the first match of <see cref="Pattern"/> (a regular expression) replaced
+/// by <see cref="Replacement"/> (with its <c>$1</c> groups). The layout, which does not hold the source, says
+/// what to change; the editor finds it.
+/// </summary>
+public sealed record Fix(string Title, string Pattern, string Replacement);
+

@@ -108,6 +108,7 @@ public sealed class Server(JsonRpc rpc)
         capabilities = new
         {
             textDocumentSync = new { openClose = true, change = 2 /* incremental: what changed */, save = true },
+                codeActionProvider = new { codeActionKinds = new[] { "quickfix" } },
             completionProvider = new { triggerCharacters = new[] { " " } },
             hoverProvider = true,
             documentSymbolProvider = true,
@@ -509,6 +510,44 @@ public sealed class Server(JsonRpc rpc)
         if (span is not { } at) return new { };
         var position = c.Tree.Text.GetLinePosition(at.Start);
         return new { line = position.Line, character = position.Character };
+    }
+
+    /// <summary>The quick fixes of the findings in the range: each a change in the finding's span, found by its pattern.</summary>
+    [JsonRpcMethod("textDocument/codeAction")]
+    public object[] CodeAction(JsonElement p)
+    {
+        if (!_documents.TryGetValue(p.GetProperty("textDocument").GetProperty("uri").GetString()!, out var doc)) return [];
+        var c = doc.Compilation;
+        var source = c.Tree.Text;
+        var range = p.GetProperty("range");
+        int At(JsonElement e) => source.GetPosition(new LinePosition(e.GetProperty("line").GetInt32(), e.GetProperty("character").GetInt32()));
+        var (from, to) = (At(range.GetProperty("start")), At(range.GetProperty("end")));
+        return [.. Actions(c, from, to, doc.Uri)];
+    }
+
+    public static IEnumerable<object> Actions(Compilation c, int from, int to, string uri)
+    {
+        var source = c.Tree.Text;
+        foreach (var d in c.Diagnostics.Where(d => d.Fixes.Count > 0 && d.Span.Start <= to && d.Span.End >= from))
+        {
+            var text = source.Text.Substring(d.Span.Start, d.Span.Length);
+            var preferred = true;
+            foreach (var fix in d.Fixes)
+            {
+                var match = System.Text.RegularExpressions.Regex.Match(text, fix.Pattern);
+                if (!match.Success) continue;
+                var span = new TextSpan(d.Span.Start + match.Index, match.Length);
+                yield return new
+                {
+                    title = fix.Title,
+                    kind = "quickfix",
+                    isPreferred = preferred,
+                    diagnostics = new[] { new { range = Range(source, d.Span), code = d.Code, source = "kakiwari", message = d.Message } },
+                    edit = new { changes = new Dictionary<string, object[]> { [uri] = [new { range = Range(source, span), newText = match.Result(fix.Replacement) }] } },
+                };
+                preferred = false;
+            }
+        }
     }
 
     private Task SendPreview(Document doc, Compilation compilation, int laidOut, double ms)

@@ -178,6 +178,18 @@ public sealed record Theme(string Name, Rgb Bg, Rgb Bg2, Rgb Fg, Rgb Muted, Rgb 
         return c;
     }
 
+    /// <summary>
+    /// The color of the same hue that reads on <paramref name="ground"/>: darkened on a light ground, lightened on
+    /// a dark one, step by step until it reaches <paramref name="ratio"/>. For a quick fix: words keep their color, readable.
+    /// </summary>
+    public static Rgb ReadableOn(Rgb tone, Rgb ground, double ratio = 4.5)
+    {
+        var toward = Rgb.Contrast(new Rgb(0, 0, 0), ground) >= Rgb.Contrast(new Rgb(255, 255, 255), ground) ? new Rgb(0, 0, 0) : new Rgb(255, 255, 255);
+        var c = tone;
+        for (var i = 0; i < 40 && Rgb.Contrast(c, ground) < ratio; i++) c = c.Mix(toward, 0.05);
+        return c;
+    }
+
     public static Rgb OnAccentFor(Rgb accent, Rgb bg)
     {
         var white = new Rgb(255, 255, 255);

@@ -39,7 +39,7 @@ public sealed partial class SlideLayouter
         public required CodeListing Code;
         public XElement? Root;
         public required (float X, float Y, float W, float H) Frame;
-        public readonly List<(float X, float Y, float W, float H, TextSpan Span, Rgb Ink, float Size)> Labels = [];
+        public readonly List<(float X, float Y, float W, float H, TextSpan Span, Rgb Ink, float Size, string? Fill)> Labels = [];
         public readonly List<(ShapeElement Shape, int Index)> Filled = [];
         public readonly List<ShapeElement> Stroked = [];
         public readonly HashSet<string> Reported = [];
@@ -445,7 +445,7 @@ public sealed partial class SlideLayouter
                 Draw(block, at, baseline - Baseline(0, style), runInk, span);
                 at += block.Width;
             }
-            state.Labels.Add((left, sy - size * 0.88f, width, size * 1.1f, span, ink, size));
+            state.Labels.Add((left, sy - size * 0.88f, width, size * 1.1f, span, ink, size, e.Attribute("fill")?.Value));
         }
     }
 
@@ -493,8 +493,20 @@ public sealed partial class SlideLayouter
             var ground = under is { Fill: { } g } ? (under.Opacity < 1 ? g.Mix(_p.Bg, 1 - under.Opacity) : g) : _p.Bg;
             var ratio = Rgb.Contrast(l.Ink, ground);
             if (ratio < 3)
+            {
+                var role = Rgb.Contrast(_p.Fg, ground) >= Rgb.Contrast(_p.Bg, ground) ? "text" : "background";
+                var readable = Theme.ReadableOn(l.Ink, ground);
+                var darker = Rgb.Contrast(new Rgb(0, 0, 0), ground) >= Rgb.Contrast(new Rgb(255, 255, 255), ground) ? "darker" : "lighter";
+                // Its own fill written: that is replaced; inherited (from a group): one is written on the element.
+                Fix FillFix(string title, string value) => l.Fill is { } written
+                    ? new Fix(title, $@"\bfill\s*=\s*([""']){Regex.Escape(written)}\1", $"fill=\"{value}\"")
+                    : new Fix(title, @"<text\b", $"<text fill=\"{value}\"");
                 _out.Diagnostics.Add(Diagnostic.Warning("KW323", $"This label reads poorly: {l.Ink} on {ground} is {ratio:0.0}:1 (3:1 at least).", l.Span,
-                    Rgb.Contrast(_p.Fg, ground) >= Rgb.Contrast(_p.Bg, ground) ? "Write it in fill=\"text\", or lighten what it sits on." : "Write it in fill=\"background\", or darken what it sits on."));
+                    $"Write it in fill=\"{role}\", or in a {darker} color of its hue: {readable}.") with
+                {
+                    Fixes = [FillFix($"Write it in fill=\"{role}\"", role), FillFix($"Make it {darker}: {readable} (same hue)", readable.ToString())],
+                });
+            }
         }
     }
 
