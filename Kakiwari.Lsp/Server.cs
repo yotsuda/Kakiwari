@@ -522,7 +522,7 @@ public sealed class Server(JsonRpc rpc)
             foreach (var fix in d.Fixes)
             {
                 var from0 = Math.Max(0, d.Span.Start - fix.Before);
-                var text = source.Text[from0..d.Span.End];
+                var text = source.Text[from0..Math.Min(source.Text.Length, d.Span.End + fix.After)];
                 var match = System.Text.RegularExpressions.Regex.Match(text, fix.Pattern);
                 if (!match.Success) continue;
                 var span = new TextSpan(from0 + match.Index, match.Length);

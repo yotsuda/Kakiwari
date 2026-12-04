@@ -86,6 +86,26 @@ public class LspTests
         }
     }
 
+    [Fact]
+    public void A_label_written_with_its_figure_is_moved_under_it_and_the_marks_stay_on_the_figure()
+    {
+        var deck = "slide list/stats\n  point p\n  - 売上高 1,284 億円 @key @was(1,108 億円)\n    計画 1,235 億円\n  - 2\n    Two\n";
+        var c = Compilation.Create(deck);
+        var found = Assert.Single(c.Diagnostics, d => d.Code == "KW303");
+        Assert.Equal(Severity.Error, found.Severity);
+        Assert.Contains("`- 1,284 億円`, then `売上高`", found.Hint);
+        var action = System.Text.Json.JsonSerializer.SerializeToElement(Server.Actions(c, 0, deck.Length, "file:///d.kwr").ToList())
+            .EnumerateArray().Single(a => a.GetProperty("diagnostics")[0].GetProperty("code").GetString() == "KW303");
+        var edit = action.GetProperty("edit").GetProperty("changes").GetProperty("file:///d.kwr")[0];
+        var range = edit.GetProperty("range");
+        int At(System.Text.Json.JsonElement e) => c.Tree.Text.GetPosition(new Kakiwari.Syntax.LinePosition(e.GetProperty("line").GetInt32(), e.GetProperty("character").GetInt32()));
+        var after = deck[..At(range.GetProperty("start"))] + edit.GetProperty("newText").GetString() + deck[At(range.GetProperty("end"))..];
+        Assert.Equal("slide list/stats\n  point p\n  - 1,284 億円 @key @was(1,108 億円)\n    売上高\n    計画 1,235 億円\n  - 2\n    Two\n", after);
+        var fixedDeck = Compilation.Create(after);
+        Assert.DoesNotContain(fixedDeck.Diagnostics, d => d.Severity == Severity.Error);
+        Assert.Equal(Kakiwari.Language.Emphasis.Key, fixedDeck.Deck.Slides[0].Items[0].Emphasis);
+    }
+
 
     [Fact]
     public void A_mark_follows_a_space_or_Japanese_and_one_glued_to_a_word_is_reported()

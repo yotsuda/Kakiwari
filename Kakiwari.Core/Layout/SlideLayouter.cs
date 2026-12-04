@@ -605,6 +605,10 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
         if (by.Count > 0) Draw(by, AreaLeft + 160, y + 40, _p.Muted, _slide.Field("by")!.Span);
     }
 
+    /// <summary>A label then a figure on one line (`売上高 1,284 億円`, `Revenue $1.2M`): words with no digit, then a number.</summary>
+    [System.Text.RegularExpressions.GeneratedRegex(@"^([^\d\s][^\d]*?)\s+([+\-−±]?[$¥€£]?\d.*)$")]
+    private static partial System.Text.RegularExpressions.Regex LabelAndFigure();
+
     private void Number()
     {
         var top = Headline();
@@ -619,8 +623,17 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
             var value = TextLayout.Typeset(item.Head, valueStyle, float.MaxValue, Wrap.None, fonts);
             if (value.Width > colW)
             {
-                _out.Diagnostics.Add(Diagnostic.Error("KW303", $"The figure is {value.Width - colW:0} px wider than its column.", item.Head.Span,
-                    "Shorten the figure (move the unit into the label), or use fewer stats."));
+                // `- 売上高 1,284 億円`: a label and its figure on one line, the label taken for part of the figure.
+                // The figure goes on the item's line (its marks with it) and the label on the line under it.
+                var split = LabelAndFigure().Match(item.Head.Plain);
+                _out.Diagnostics.Add(split.Success
+                    ? Diagnostic.Error("KW303", $"\"{item.Head.Plain}\" is drawn as one figure, {value.Width - colW:0} px wider than its column.", item.Head.Span,
+                        $"The item's line is the figure, and its label goes under it: `- {split.Groups[2].Value}`, then `{split.Groups[1].Value}` on the next line.")
+                        with { Fixes = [new Fix($"Put \"{split.Groups[1].Value}\" under the figure",
+                            $@"(?m)^( *)- {System.Text.RegularExpressions.Regex.Escape(split.Groups[1].Value)}\s+({System.Text.RegularExpressions.Regex.Escape(split.Groups[2].Value)})([^\n]*)",
+                            $"$1- $2$3\n$1  {split.Groups[1].Value.Replace("$", "$$")}", Before: 400, After: 400)] }
+                    : Diagnostic.Error("KW303", $"The figure is {value.Width - colW:0} px wider than its column.", item.Head.Span,
+                        "Shorten the figure (move the unit into the label), or use fewer stats."));
             }
             var label = item.Body.Select(p => TextLayout.Typeset(p, Body, colW, Wrap.Pretty, fonts)).ToList();
             // `@was(107%)`: where the figure came from, small above it, so the change is read.
