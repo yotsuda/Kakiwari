@@ -321,7 +321,7 @@ function openPreview(context: vscode.ExtensionContext): void {
     const uri = editor.document.uri.toString();
     if (!preview) {
         preview = new Preview(context,
-            (line, target) => reveal(target, line),
+            (line, character, target) => reveal(target, line, character),
             (order, target) => reorder(target, order),
             (slide, target) => client!.sendRequest<Alternative[]>('kakiwari/alternatives', { uri: target, slide }),
             (slide, kind, target) => setKind(target, slide, kind),
@@ -361,10 +361,11 @@ async function setKind(uri: string, slide: number, kind: string): Promise<void> 
     await vscode.workspace.applyEdit(edit);
 }
 
-async function reveal(uri: string, line: number): Promise<void> {
+/** The editor at a line of the deck (at <paramref name="character"/>, else where the line's text starts): where a click in the preview went. */
+async function reveal(uri: string, line: number, character?: number): Promise<void> {
     const document = await vscode.workspace.openTextDocument(vscode.Uri.parse(uri));
     const editor = await vscode.window.showTextDocument(document, vscode.ViewColumn.One);
-    const position = new vscode.Position(line, document.lineAt(line).firstNonWhitespaceCharacterIndex);
+    const position = new vscode.Position(line, character ?? document.lineAt(line).firstNonWhitespaceCharacterIndex);
     editor.selection = new vscode.Selection(position, position);
     editor.revealRange(new vscode.Range(position, position), vscode.TextEditorRevealType.InCenterIfOutsideViewport);
 }

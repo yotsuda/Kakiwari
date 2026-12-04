@@ -185,4 +185,6 @@ public sealed class SlideLayout
 
     /// <summary>The source span of each laid-out block, with its box: for going from the picture back to the text.</summary>
     public List<(TextSpan Span, float X, float Y, float W, float H)> Regions { get; } = [];
+    /// <summary>What a click on the slide lands on: each block of text and each shape drawn, with the source it comes from.</summary>
+    public List<(TextSpan Span, float X, float Y, float W, float H)> Hits { get; } = [];
 }

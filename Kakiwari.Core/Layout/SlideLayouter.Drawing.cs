@@ -287,6 +287,7 @@ public sealed partial class SlideLayouter
             _out.Diagnostics.Add(Diagnostic.Warning("KW320", $"This shape runs {MathF.Ceiling(outside / m.Scale):0} units past the drawing's edge (its viewBox); it is not cut off there.", span,
                 "Bring it inside the viewBox, or widen the viewBox."));
         if (fill is not null && closed) state.Filled.Add((shape, _out.Elements.Count));
+        if (span.Length > 0) { var b = shape.Box; _out.Hits.Add((span, b.X, b.Y, b.W, b.H)); }
         if (stroke is not null) state.Stroked.Add(shape);
         _out.Elements.Add(shape);
     }

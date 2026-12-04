@@ -396,6 +396,13 @@ public sealed class Server(JsonRpc rpc)
         return todos;
     }
 
+    /// <summary>Two hits alike in every number are one.</summary>
+    private sealed class HitComparer : IEqualityComparer<double[]>
+    {
+        public bool Equals(double[]? a, double[]? b) => a is not null && b is not null && a.SequenceEqual(b);
+        public int GetHashCode(double[] h) => HashCode.Combine(h[0], h[1], h[2], h[3]);
+    }
+
     private Task SendPreview(Document doc, Compilation compilation, int laidOut, double ms)
     {
         var source = compilation.Tree.Text;
@@ -424,6 +431,13 @@ public sealed class Server(JsonRpc rpc)
                 // Overlays, in fractions of the slide: the click each part of a built slide comes at, and the @todo notes.
                 parts = layout.Parts.Select(p => new { step = p.Step, x = p.X / SlideLayout.Width, y = p.Y / SlideLayout.Height, w = p.W / SlideLayout.Width, h = p.H / SlideLayout.Height }),
                 todos = Todos(compilation, slide, layout),
+                // What a click lands on, in fractions of the slide: the source line and column of each block of text,
+                // each shape of a drawing and each item drawn; the preview takes the smallest under the pointer.
+                hits = layout.Hits.Concat(layout.Regions).Where(h => h.W > 0 && h.H > 0).Select(h =>
+                {
+                    var at = source.GetLinePosition(h.Span.Start);
+                    return new[] { at.Line, at.Character, Math.Round(h.X / SlideLayout.Width, 4), Math.Round(h.Y / SlideLayout.Height, 4), Math.Round(h.W / SlideLayout.Width, 4), Math.Round(h.H / SlideLayout.Height, 4) };
+                }).Distinct(new HitComparer()).ToList(),
             });
         }
         if (doc.Sent.Count > compilation.Slides.Count) doc.Sent.RemoveRange(compilation.Slides.Count, doc.Sent.Count - compilation.Slides.Count);

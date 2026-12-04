@@ -49,7 +49,7 @@ export class Preview {
     private uri = '';
 
     constructor(context: vscode.ExtensionContext,
-        onReveal: (line: number, uri: string) => void,
+        onReveal: (line: number, character: number | undefined, uri: string) => void,
         onReorder: (order: number[], uri: string) => void,
         onAlternatives: (slide: number, uri: string) => Promise<Alternative[]>,
         onSetKind: (slide: number, kind: string, uri: string) => void,
@@ -64,8 +64,8 @@ export class Preview {
             localResourceRoots: fontsDir ? [vscode.Uri.file(fontsDir)] : [],
         });
         this.panel.webview.html = html(nonce(), this.panel.webview.cspSource, fontFaces(this.panel.webview, fontsDir));
-        this.panel.webview.onDidReceiveMessage(async (m: { type: string; line: number; order: number[]; slide: number; kind: string }) => {
-            if (m.type === 'reveal' && this.uri) onReveal(m.line, this.uri);
+        this.panel.webview.onDidReceiveMessage(async (m: { type: string; line: number; character?: number; order: number[]; slide: number; kind: string }) => {
+            if (m.type === 'reveal' && this.uri) onReveal(m.line, m.character, this.uri);
             if (m.type === 'reorder' && this.uri) onReorder(m.order, this.uri);
             if (m.type === 'alternatives' && this.uri) {
                 const items = await onAlternatives(m.slide, this.uri);
@@ -328,11 +328,26 @@ ${faces}
         el = document.createElement('div');
         el.className = 'slide';
         el.innerHTML = '<div class="label"></div><div class="frame"></div>';
-        el.addEventListener('click', () => vscode.postMessage({ type: 'reveal', line: Number(el.dataset.start) }));
+        // A click goes to what it lands on: the smallest block of text, shape or item under it; elsewhere, the slide's first line.
+        el.addEventListener('click', e => {
+          let line = Number(el.dataset.start), character;
+          const svg = el.querySelector('.frame svg');
+          if (svg && el._hits) {
+            const r = svg.getBoundingClientRect();
+            const fx = (e.clientX - r.left) / r.width, fy = (e.clientY - r.top) / r.height;
+            let best = null, area = Infinity;
+            for (const h of el._hits) {
+              if (fx >= h[2] && fx <= h[2] + h[4] && fy >= h[3] && fy <= h[3] + h[5] && h[4] * h[5] < area) { best = h; area = h[4] * h[5]; }
+            }
+            if (best) { line = best[0]; character = best[1]; }
+          }
+          vscode.postMessage({ type: 'reveal', line, character });
+        });
         makeDraggable(el);
         main.appendChild(el);
       }
       el.dataset.start = s.startLine;
+      el._hits = s.hits || [];
       el.dataset.end = s.endLine;
       el.classList.toggle('has-error', s.errors > 0);
       el.classList.toggle('skipped', !!s.skipped);

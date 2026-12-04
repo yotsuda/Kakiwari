@@ -252,6 +252,25 @@ public class DrawingTests
     }
 
     [Fact]
+    public void A_click_on_the_slide_lands_on_the_source_of_what_is_there()
+    {
+        const string deck = "slide picture/drawing\n  point Light through the air\n  ```svg\n  <svg viewBox=\"0 0 400 200\">\n  <circle cx=\"60\" cy=\"100\" r=\"30\" fill=\"yellow\"/>\n  <rect x=\"200\" y=\"80\" width=\"120\" height=\"40\" fill=\"blue\"/>\n  </svg>\n  ```\n";
+        var c = Compilation.Create(deck);
+        var hits = c.Slides[0].Hits;
+        (Kakiwari.Syntax.TextSpan Span, float X, float Y, float W, float H) At(float x, float y) =>
+            hits.Where(h => x >= h.X && x <= h.X + h.W && y >= h.Y && y <= h.Y + h.H).MinBy(h => h.W * h.H);
+        string Source((Kakiwari.Syntax.TextSpan Span, float X, float Y, float W, float H) h) => deck.Substring(h.Span.Start, h.Span.Length);
+        var head = c.Slides[0].Elements.OfType<TextElement>().First(t => t.Text.StartsWith("Light"));
+        Assert.StartsWith("Light through", Source(At(head.Box.X + 10, head.Box.Y + head.Box.H / 2)));
+        var rect = c.Slides[0].Elements.OfType<ShapeElement>().First(s => s.Points.Count == 4);
+        Assert.Contains("<rect", Source(At(rect.Box.X + rect.Box.W / 2, rect.Box.Y + rect.Box.H / 2)));
+        // A cached slide moved down the file still lands where it now is.
+        var moved = Compilation.Create("slide text/statement\n  point first\n\n" + deck, previous: c);
+        var shifted = moved.Slides[1].Hits.First(h => moved.Tree.Text.Text.Substring(h.Span.Start, h.Span.Length).StartsWith("Light"));
+        Assert.True(shifted.Span.Start > deck.IndexOf("Light", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void A_line_breaks_before_an_arrow_not_inside_the_phrase_after_it()
     {
         // trials8: 「青い光をよく散らす→昼の空は青い」 broke as 「…散らす→昼の／空は青い」.
