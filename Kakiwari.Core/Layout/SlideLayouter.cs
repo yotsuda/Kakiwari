@@ -65,8 +65,8 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
         }
         return deck.Theme.For(slide.Field("tone")?.Plain.Trim() ?? slide.Kind.Name switch
         {
-            "divider" => "alt",
-            "closing" => "accent",
+            "divider" => "surface",
+            "closing" => "emphasis",
             _ => "base",
         });
     }

@@ -114,33 +114,38 @@ public sealed record Theme(string Name, Rgb Bg, Rgb Bg2, Rgb Fg, Rgb Muted, Rgb 
     public Kakiwari.Layout.Motion Motion { get; init; } = Kakiwari.Layout.Motion.Calm;
 
     /// <summary>The colors by their names in a <c>colors</c> block.</summary>
-    public static readonly IReadOnlyList<string> ColorNames = ["bg", "bg2", "fg", "muted", "accent1", "accent2", "accent3", "accent4", "accent5", "accent6", "on-accent", "line"];
+    /// <summary>
+    /// The roles a <c>colors</c> block gives colors to, by what they are for: the slide's `background`, the
+    /// `surface` cards and table headers and code sit on, the body `text`, the `subtext` of notes, labels and axes,
+    /// the `line` of rules and grids, the `emphasis` (a key, a strong word, a kicker, a closing slide, the first
+    /// series), the `on-emphasis` text set on it, and `color2` … `color6`, the colors of the next series and items.
+    /// </summary>
+    public static readonly IReadOnlyList<string> ColorNames = ["background", "surface", "text", "subtext", "line", "emphasis", "on-emphasis", "color2", "color3", "color4", "color5", "color6"];
 
     /// <summary>
     /// The theme with one role given a color of the author's own (a corporate color): a ground, the text, the
-    /// line, or one of the palette's six (`accent1` is the accent itself), which may be renamed to the color
+    /// line, or one of the palette's six (`emphasis` is the first), which may be renamed to the color
     /// name `@color` will call it by. Null when the palette has no such slot (`mono` has one).
     /// </summary>
     public Theme? WithColor(string name, Rgb c, string? slotName = null)
     {
         switch (name)
         {
-            case "bg": return this with { Bg = c, Hues = Hues with { Bg = c } };
-            case "bg2": return this with { Bg2 = c, Hues = Hues with { Bg2 = c } };
-            case "fg": return this with { Fg = c, Hues = Hues with { Fg = c } };
-            case "muted": return this with { Muted = c, Hues = Hues with { Muted = c } };
-            case "on-accent": return this with { OnAccent = c };
+            case "background": return this with { Bg = c, Hues = Hues with { Bg = c } };
+            case "surface": return this with { Bg2 = c, Hues = Hues with { Bg2 = c } };
+            case "text": return this with { Fg = c, Hues = Hues with { Fg = c } };
+            case "subtext": return this with { Muted = c, Hues = Hues with { Muted = c } };
+            case "on-emphasis": return this with { OnAccent = c };
             case "line": return this with { Line = c };
         }
-        if (name.Length != 7 || !name.StartsWith("accent", StringComparison.Ordinal) || name[6] is < '1' or > '6') return null;
-        var slot = name[6] - '1';
+        if (Hues.SlotOf(name) is not { } slot) return null;
         var order = Hues.OrderNames.Count > 0 ? Hues.OrderNames.ToList() : [Hues.AccentName];
         if (slot >= order.Count) return null;
         var old = order[slot];
         // Without a name, the color is called the color it is nearest (a navy is `blue`), not the one it replaced.
         var renamed = slotName ?? Hues.Reference.MinBy(r => Rgb.Distance(r.Value, c)).Key;
         var colors = Hues.Areas.Where(kv => kv.Key != old && kv.Key != renamed).ToDictionary(kv => kv.Key, kv => kv.Value);
-        // A name another slot has: the two swap names (`accent2 #1B3A6B red` where accent4 was red: accent4 becomes the old accent2's name).
+        // A name another slot has: the two swap names (`color2 #1B3A6B red` where color4 was red: color4 becomes the old color2's name).
         if (renamed != old && order.IndexOf(renamed) is var other and >= 0)
         {
             order[other] = old;
@@ -196,37 +201,37 @@ public sealed record Theme(string Name, Rgb Bg, Rgb Bg2, Rgb Fg, Rgb Muted, Rgb 
             if (t.WithColor(key, color, name) is { } changed) t = changed; else missing.Add(key);
         var keys = written.Select(w => w.Key).Except(missing).ToHashSet();
 
-        if (keys.Contains("bg") || keys.Contains("fg"))
+        if (keys.Contains("background") || keys.Contains("text"))
         {
             var light = t.Bg.Luminance > 0.2;
             var hue = t.Accent.ToHsl().H;
-            if (!keys.Contains("fg") && Rgb.Contrast(t.Fg, t.Bg) < 7)
-                t = t.WithColor("fg", light ? Rgb.FromHsl(hue, 0.15, 0.12) : Rgb.FromHsl(hue, 0.08, 0.92))!;
-            if (!keys.Contains("bg2")) t = t.WithColor("bg2", t.Bg.Mix(t.Fg, light ? 0.06 : 0.08))!;
-            if (!keys.Contains("muted"))
+            if (!keys.Contains("text") && Rgb.Contrast(t.Fg, t.Bg) < 7)
+                t = t.WithColor("text", light ? Rgb.FromHsl(hue, 0.15, 0.12) : Rgb.FromHsl(hue, 0.08, 0.92))!;
+            if (!keys.Contains("surface")) t = t.WithColor("surface", t.Bg.Mix(t.Fg, light ? 0.06 : 0.08))!;
+            if (!keys.Contains("subtext"))
             {
                 var muted = t.Fg.Mix(t.Bg, 0.38);
                 for (var i = 0; i < 10 && (Rgb.Contrast(muted, t.Bg) < 4.6 || Rgb.Contrast(muted, t.Bg2) < 4.6); i++) muted = muted.Mix(t.Fg, 0.12);
-                t = t.WithColor("muted", muted)!;
+                t = t.WithColor("subtext", muted)!;
             }
             if (!keys.Contains("line")) t = t.WithColor("line", t.Bg.Mix(t.Fg, 0.18))!;
         }
 
-        var slots = Enumerable.Range(1, 6).Select(i => $"accent{i}").ToList();
+        var slots = Hues.SlotNames.ToList();
         var writtenSlots = slots.Where(keys.Contains).ToList();
         if (writtenSlots.Count > 0 && writtenSlots.Count < 6 && t.Hues.OrderNames.Count == 6)
         {
             var order = t.Hues.OrderNames.ToList();
             var areas = t.Hues.Areas.ToDictionary(kv => kv.Key, kv => kv.Value);
-            var fixedHues = writtenSlots.Select(s => areas[order[s[6] - '1']].ToHsl().H).ToList();
-            var (h0, s0, l0) = areas[order[writtenSlots[0][6] - '1']].ToHsl();
+            var fixedHues = writtenSlots.Select(s => areas[order[Hues.SlotOf(s)!.Value]].ToHsl().H).ToList();
+            var (h0, s0, l0) = areas[order[Hues.SlotOf(writtenSlots[0])!.Value]].ToHsl();
             var (sat, lit) = (Math.Clamp(s0, 0.45, 0.85), Math.Clamp(l0, 0.42, 0.6));
             var made = new List<double>();
             static double Apart(double a, double b) => Math.Abs(((a - b) % 360 + 540) % 360 - 180);
             // The complement first, then the wheel at even steps, skipping what is close to a color already there.
             var candidates = new[] { 180.0, 60, 240, 120, 300, 30, 210, 90, 270, 150, 330 }.Select(o => (h0 + o) % 360);
             var newOrder = order.ToList();
-            var newAreas = writtenSlots.ToDictionary(s => order[s[6] - '1'], s => areas[order[s[6] - '1']]);
+            var newAreas = writtenSlots.ToDictionary(s => order[Hues.SlotOf(s)!.Value], s => areas[order[Hues.SlotOf(s)!.Value]]);
             var used = newAreas.Keys.ToHashSet();
             foreach (var slot in slots.Where(s => !keys.Contains(s)))
             {
@@ -236,17 +241,17 @@ public sealed record Theme(string Name, Rgb Bg, Rgb Bg2, Rgb Fg, Rgb Muted, Rgb 
                 var color = Rgb.FromHsl(h, sat, lit);
                 var name = Hues.Reference.Where(r => !used.Contains(r.Key)).MinBy(r => Rgb.Distance(r.Value, color)).Key;
                 used.Add(name);
-                newOrder[slot[6] - '1'] = name;
+                newOrder[Hues.SlotOf(slot)!.Value] = name;
                 newAreas[name] = color;
             }
             t = t with { Hues = t.Hues with { OrderNames = newOrder, Colors = newAreas, Areas = newAreas } };
-            if (!keys.Contains("accent1"))
+            if (!keys.Contains("emphasis"))
             {
                 var (accent, on) = AccentFor(newAreas[newOrder[0]], t.Bg, t.Fg);
-                t = t with { Accent = accent, OnAccent = keys.Contains("on-accent") ? t.OnAccent : on };
+                t = t with { Accent = accent, OnAccent = keys.Contains("on-emphasis") ? t.OnAccent : on };
             }
         }
-        if (!keys.Contains("on-accent"))
+        if (!keys.Contains("on-emphasis"))
             t = t with { OnAccent = new[] { t.Bg, new Rgb(255, 255, 255), t.Fg }.MaxBy(c => Rgb.Contrast(c, t.Accent)) };
         return (t, missing);
     }
@@ -261,12 +266,12 @@ public sealed record Theme(string Name, Rgb Bg, Rgb Bg2, Rgb Fg, Rgb Muted, Rgb 
     /// <summary>Pairs that must read, with the ratio each needs: what KW205 checks.</summary>
     public IEnumerable<(string What, Rgb Text, Rgb On, double Need)> ContrastPairs()
     {
-        yield return ("fg on bg", Fg, Bg, 4.5);
-        yield return ("fg on bg2", Fg, Bg2, 4.5);
-        yield return ("muted on bg", Muted, Bg, 4.5);
-        yield return ("muted on bg2", Muted, Bg2, 4.5);
-        yield return ("accent on bg", Accent, Bg, 3.0);
-        yield return ("on-accent on accent", OnAccent, Accent, 4.5);
+        yield return ("text on background", Fg, Bg, 4.5);
+        yield return ("text on surface", Fg, Bg2, 4.5);
+        yield return ("subtext on background", Muted, Bg, 4.5);
+        yield return ("subtext on surface", Muted, Bg2, 4.5);
+        yield return ("emphasis on background", Accent, Bg, 3.0);
+        yield return ("on-emphasis on emphasis", OnAccent, Accent, 4.5);
     }
 
     /// <summary>
@@ -284,8 +289,8 @@ public sealed record Theme(string Name, Rgb Bg, Rgb Bg2, Rgb Fg, Rgb Muted, Rgb 
     /// <summary>The colors one slide uses, by its tone.</summary>
     public Palette For(string tone) => tone switch
     {
-        "alt" => new Palette(Bg2, Bg, Fg, Muted, Accent, OnAccent, Line) { Hues = Hues.On(Bg2, Accent) },
-        "accent" => new Palette(Accent, Accent.Mix(OnAccent, 0.14), OnAccent, OnAccent.Mix(Accent, 0.22), OnAccent, Accent, OnAccent.Mix(Accent, 0.5)) { Hues = Hues.Mono.On(Accent, OnAccent) },
+        "surface" => new Palette(Bg2, Bg, Fg, Muted, Accent, OnAccent, Line) { Hues = Hues.On(Bg2, Accent) },
+        "emphasis" => new Palette(Accent, Accent.Mix(OnAccent, 0.14), OnAccent, OnAccent.Mix(Accent, 0.22), OnAccent, Accent, OnAccent.Mix(Accent, 0.5)) { Hues = Hues.Mono.On(Accent, OnAccent) },
         "dark" => Dark(),
         _ => new Palette(Bg, Bg2, Fg, Muted, Accent, OnAccent, Line) { Hues = Hues.On(Bg, Accent) },
     };
@@ -329,13 +334,13 @@ public sealed record Palette(Rgb Bg, Rgb Surface, Rgb Fg, Rgb Muted, Rgb Accent,
     /// <summary>A color as <c>@color</c> or a drawing names it: a hue of the palette, a role of the theme, or <c>#RRGGBB</c>.</summary>
     public Rgb? Named(string name) => name switch
     {
-        "accent1" => Accent,
-        "fg" => Fg,
-        "muted" => Muted,
-        "bg" => Bg,
-        "bg2" or "surface" => Surface,
+        "emphasis" => Accent,
+        "text" => Fg,
+        "subtext" => Muted,
+        "background" => Bg,
+        "surface" => Surface,
         "line" => Line,
-        "on-accent" => OnAccent,
+        "on-emphasis" => OnAccent,
         _ when name.EndsWith("-light", StringComparison.Ordinal) && Hues.Area(name[..^6]) is { } c => c.Mix(new Rgb(255, 255, 255), 0.45),
         _ when name.EndsWith("-pale", StringComparison.Ordinal) && Hues.Area(name[..^5]) is { } c => c.Mix(new Rgb(255, 255, 255), 0.75),
         _ => Rgb.TryParse(name, out var rgb) ? rgb : Hues.Color(name),
@@ -370,14 +375,20 @@ public sealed record Hues(string Name, IReadOnlyDictionary<string, Rgb> Colors, 
     public const int Size = 6;
     public static readonly IReadOnlyList<string> ColorNames = ["blue", "red", "green", "orange", "purple", "teal", "yellow", "pink", "brown", "gray"];
     /// <summary>The theme's roles, which <c>@color</c> can name as well.</summary>
-    public static readonly IReadOnlyList<string> RoleNames = ["fg", "muted", "bg", "bg2", "line", "on-accent"];
+    public static readonly IReadOnlyList<string> RoleNames = ["text", "subtext", "background", "surface", "line", "on-emphasis"];
+
+    /// <summary>The six colors' roles, in order: the first is the emphasis, the rest are numbered.</summary>
+    public static readonly IReadOnlyList<string> SlotNames = ["emphasis", "color2", "color3", "color4", "color5", "color6"];
+
+    /// <summary>The place (0–5) of `emphasis` or `color2` … `color6` among the six, else null.</summary>
+    public static int? SlotOf(string name) => SlotNames.ToList().IndexOf(name) is var i and >= 0 ? i : null;
 
     public IReadOnlyList<Rgb> Order => OrderNames.Select(n => Colors[n]).ToList();
 
     /// <summary>What <c>@color</c> and a drawing may name: a palette color, a theme role or <c>#RRGGBB</c>.</summary>
     public static bool IsColor(string? name) => name is { Length: > 0 }
         && (ColorNames.Contains(name) || RoleNames.Contains(name) || Rgb.TryParse(name, out _)
-            || (name.Length == 7 && name.StartsWith("accent", StringComparison.Ordinal) && name[6] is >= '1' and <= '6')
+            || SlotOf(name) is not null
             || (name.EndsWith("-light", StringComparison.Ordinal) && ColorNames.Contains(name[..^6]))
             || (name.EndsWith("-pale", StringComparison.Ordinal) && ColorNames.Contains(name[..^5])));
 
@@ -456,8 +467,8 @@ public sealed record Hues(string Name, IReadOnlyDictionary<string, Rgb> Colors, 
     /// </summary>
     public string? Nearest(string name) =>
         Areas.ContainsKey(name) ? name
-        : name.Length == 7 && name.StartsWith("accent", StringComparison.Ordinal) && name[6] is >= '1' and <= '6'
-            ? (name[6] - '1' < OrderNames.Count ? OrderNames[name[6] - '1'] : AccentName)
+        : SlotOf(name) is { } slot
+            ? (slot < OrderNames.Count ? OrderNames[slot] : AccentName)
         : Reference.TryGetValue(name, out var want) && Areas.Count > 0
             ? Areas.MinBy(kv => Rgb.Distance(kv.Value, want)).Key
             : null;

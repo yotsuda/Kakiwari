@@ -188,7 +188,7 @@ public sealed class Server(JsonRpc rpc)
     {
         if (Hues.Get(p.GetProperty("name").GetString() ?? "") is not { } hues) return new { colors = Array.Empty<object>() };
         // Its grounds and text, then its six colors, as PowerPoint shows a theme's colors.
-        var colors = new[] { ("bg", hues.Bg), ("bg2", hues.Bg2), ("fg", hues.Fg), ("muted", hues.Muted) }
+        var colors = new[] { ("background", hues.Bg), ("surface", hues.Bg2), ("text", hues.Fg), ("subtext", hues.Muted) }
             .Concat(hues.OrderNames.Count > 0 ? hues.OrderNames.Select(n => (n, hues.Area(n)!.Value)) : [(hues.AccentName, hues.Area(hues.AccentName)!.Value)]);
         return new { colors = colors.Select(c => new { name = c.Item1, hex = c.Item2.Hex }).ToArray() };
     }

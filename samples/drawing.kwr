@@ -68,11 +68,11 @@ slide picture/drawing @build
     <g>
       <circle cx="110" cy="210" r="70" fill="yellow"/>
       <text x="110" y="330" text-anchor="middle" font-size="30">太陽</text>
-      <line x1="200" y1="210" x2="470" y2="210" stroke="fg" stroke-width="10" marker-end="url(#a)"/>
+      <line x1="200" y1="210" x2="470" y2="210" stroke="text" stroke-width="10" marker-end="url(#a)"/>
       <text x="335" y="180" text-anchor="middle" font-size="26">白い光</text>
     </g>
     <g>
-      <circle cx="520" cy="210" r="22" fill="fg"/>
+      <circle cx="520" cy="210" r="22" fill="text"/>
       <text x="470" y="290" text-anchor="middle" font-size="26">空気の粒</text>
     </g>
     <g>

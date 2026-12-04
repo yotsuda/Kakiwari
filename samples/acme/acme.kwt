@@ -2,12 +2,12 @@
 theme ACME
   palette paper
   colors
-    bg #F7F6F2
-    bg2 #E8ECF2
-    fg #18202B
-    muted #4D5866
-    accent1 #1B3A6B
-    on-accent #F7F6F2
+    background #F7F6F2
+    surface #E8ECF2
+    text #18202B
+    subtext #4D5866
+    emphasis #1B3A6B
+    on-emphasis #F7F6F2
     line #CBD3DE
   fonts
     head Noto Serif JP

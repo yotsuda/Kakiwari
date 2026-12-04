@@ -21,7 +21,7 @@ public class PaletteTests
         Assert.True(ink.Deck.Theme.Bg.Luminance < 0.05);   // ink is the dark one
         Assert.Contains(Compilation.Create("deck d\n  palette fielld\n\nslide text/statement\n  point p\n").Diagnostics, d => d.Code == "KW206" && d.Hint!.Contains("`field`"));
         // Six colors: a name the palette lacks is drawn in its nearest, and reported.
-        var teal = Compilation.Create("deck d\n  palette classic\n\nslide list/cards\n  point p\n  - A @color(teal)\n  - B @color(accent2)\n");
+        var teal = Compilation.Create("deck d\n  palette classic\n\nslide list/cards\n  point p\n  - A @color(teal)\n  - B @color(color2)\n");
         Assert.Contains(teal.Diagnostics, d => d.Code == "KW206" && d.Message.Contains("`teal`") && d.Message.Contains("`blue`"));
         Assert.Equal(6, Hues.Get("classic")!.OrderNames.Count);
     }

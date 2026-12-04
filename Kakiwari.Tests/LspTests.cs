@@ -238,7 +238,7 @@ public class LspTests
 
         // The swatches after a `palette` value: its grounds and text, then its six colors.
         var swatches = await rpc.InvokeWithParameterObjectAsync<JsonElement>("kakiwari/palette", new { name = "paper" });
-        Assert.Equal("bg", swatches.GetProperty("colors")[0].GetProperty("name").GetString());
+        Assert.Equal("background", swatches.GetProperty("colors")[0].GetProperty("name").GetString());
         Assert.Equal("red", swatches.GetProperty("colors")[4].GetProperty("name").GetString());
         Assert.Equal(10, swatches.GetProperty("colors").GetArrayLength());
         Assert.Equal(0, (await rpc.InvokeWithParameterObjectAsync<JsonElement>("kakiwari/palette", new { name = "nope" })).GetProperty("colors").GetArrayLength());

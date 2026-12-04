@@ -224,12 +224,12 @@ public sealed class Binder
                         }
                         else if (rest.Split(' ', StringSplitOptions.RemoveEmptyEntries) is [var hex, ..] parts && Rgb.TryParse(hex, out var rgb))
                         {
-                            // `accent2 #E8A33D yellow`: a slot of the six, its color, and the name it answers to (else the palette's).
+                            // `color2 #E8A33D yellow`: one of the six, its color, and the name `@color` calls it (else the nearest).
                             var slotName = parts.Length > 1 ? parts[1] : null;
-                            if (slotName is not null && (!key.StartsWith("accent", StringComparison.Ordinal) || !Hues.ColorNames.Contains(slotName)))
-                                report(Diagnostic.Error("KW206", key.StartsWith("accent", StringComparison.Ordinal)
-                                    ? $"`{slotName}` is not a color name." : $"`{key}` takes only a color.", span,
-                                    key.StartsWith("accent", StringComparison.Ordinal) ? "Names: " + string.Join(", ", Hues.ColorNames) + "." : $"Write `{key} {hex}`."));
+                            var isSlot = Hues.SlotOf(key) is not null;
+                            if (slotName is not null && (!isSlot || !Hues.ColorNames.Contains(slotName)))
+                                report(Diagnostic.Error("KW206", isSlot ? $"`{slotName}` is not a color name." : $"`{key}` takes only a color.", span,
+                                    isSlot ? "Names: " + string.Join(", ", Hues.ColorNames) + "." : $"Write `{key} {hex}`."));
                             else
                             {
                                 written.Add((key, rgb, slotName));
@@ -241,7 +241,7 @@ public sealed class Binder
                     var (authored, missing) = theme.WithAuthored(written);
                     theme = authored;
                     foreach (var key in missing)
-                        report(Diagnostic.Error("KW206", $"The `{theme.Hues.Name}` palette has no `{key}`.", spans[key], "`mono` has one color, `accent1`."));
+                        report(Diagnostic.Error("KW206", $"The `{theme.Hues.Name}` palette has no `{key}`.", spans[key], "`mono` has one color, its `emphasis`."));
                     if (written.Count > missing.Count) colorsSpan ??= external ?? child.Span;
                     break;
                 }

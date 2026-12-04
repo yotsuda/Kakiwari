@@ -184,7 +184,7 @@ public sealed partial class SlideLayouter
             }
 
             case "line":
-                Shape([(N(e, "x1"), N(e, "y1")), (N(e, "x2"), N(e, "y2"))], false, m, paint with { Stroke = paint.Stroke ?? "fg" }, span, state, defaultFill: false);
+                Shape([(N(e, "x1"), N(e, "y1")), (N(e, "x2"), N(e, "y2"))], false, m, paint with { Stroke = paint.Stroke ?? "text" }, span, state, defaultFill: false);
                 return;
 
             case "polyline" or "polygon":
@@ -192,7 +192,7 @@ public sealed partial class SlideLayouter
                 var v = Numbers(e.Attribute("points")?.Value);
                 var pts = Enumerable.Range(0, v.Count / 2).Select(i => (v[2 * i], v[2 * i + 1])).ToList();
                 if (pts.Count >= 2)
-                    Shape(pts, name == "polygon", m, name == "polyline" ? paint with { Stroke = paint.Stroke ?? "fg" } : paint, span, state, defaultFill: name == "polygon");
+                    Shape(pts, name == "polygon", m, name == "polyline" ? paint with { Stroke = paint.Stroke ?? "text" } : paint, span, state, defaultFill: name == "polygon");
                 return;
             }
 
@@ -217,7 +217,7 @@ public sealed partial class SlideLayouter
     {
         var gradient = paint.Fill is { } f0 ? GradientOf(f0, local, m, span, state) : null;
         // An area keeps the palette's true tone (a sunny yellow); a line is darkened to stand out, as words are.
-        var fill = gradient?.Mean ?? (paint.Fill is "none" ? null : SvgColor(paint.Fill ?? (defaultFill ? "fg" : "none"), span, state, area: true));
+        var fill = gradient?.Mean ?? (paint.Fill is "none" ? null : SvgColor(paint.Fill ?? (defaultFill ? "text" : "none"), span, state, area: true));
         var strokeGradient = paint.Stroke is { } s0 ? GradientOf(s0, local, m, span, state) : null;
         var stroke = strokeGradient?.Mean ?? (paint.Stroke is null or "none" ? null : SvgColor(paint.Stroke, span, state));
         if (fill is null && stroke is null) return;
@@ -350,7 +350,7 @@ public sealed partial class SlideLayouter
             foreach (var (run, style, block) in laid)
             {
                 var baseline = sy - run.Shift * size * (run.Shift > 0 ? 0.42f : 0.18f);
-                var runInk = SvgColor(run.Paint.Fill is null or "none" ? "fg" : run.Paint.Fill, span, state) ?? _p.Fg;
+                var runInk = SvgColor(run.Paint.Fill is null or "none" ? "text" : run.Paint.Fill, span, state) ?? _p.Fg;
                 if (run.Shift == 0) ink = runInk;
                 Draw(block, at, baseline - Baseline(0, style), runInk, span);
                 at += block.Width;
@@ -404,7 +404,7 @@ public sealed partial class SlideLayouter
             var ratio = Rgb.Contrast(l.Ink, ground);
             if (ratio < 3)
                 _out.Diagnostics.Add(Diagnostic.Warning("KW323", $"This label reads poorly: {l.Ink} on {ground} is {ratio:0.0}:1 (3:1 at least).", l.Span,
-                    Rgb.Contrast(_p.Fg, ground) >= Rgb.Contrast(_p.Bg, ground) ? "Write it in fill=\"fg\", or lighten what it sits on." : "Write it in fill=\"bg\", or darken what it sits on."));
+                    Rgb.Contrast(_p.Fg, ground) >= Rgb.Contrast(_p.Bg, ground) ? "Write it in fill=\"text\", or lighten what it sits on." : "Write it in fill=\"background\", or darken what it sits on."));
         }
     }
 
@@ -476,7 +476,7 @@ public sealed partial class SlideLayouter
     }
 
     /// <summary>
-    /// A color as a drawing writes it: a palette color (<c>blue</c>), a theme role (<c>fg</c>, <c>accent</c>),
+    /// A color as a drawing writes it: a palette color (<c>blue</c>), a role (<c>text</c>, <c>emphasis</c>),
     /// <c>#RRGGBB</c> or <c>#RGB</c>, <c>rgb(r, g, b)</c>, <c>black</c>, <c>white</c> or <c>currentColor</c>.
     /// </summary>
     private Rgb? SvgColor(string value, TextSpan span, DrawingState state, bool area = false)
@@ -494,7 +494,7 @@ public sealed partial class SlideLayouter
         if (_p.Named(v) is { } named) return named;
         if (state.Reported.Add("color " + v))
             _out.Diagnostics.Add(Diagnostic.Warning("KW325", $"`{v}` is not a color Kakiwari knows; it is drawn in the text color.", span,
-                "A palette color (" + string.Join(", ", Hues.ColorNames) + "), a theme role (fg, muted, accent, bg, bg2, line), #RRGGBB, black or white."));
+                "A palette color (" + string.Join(", ", Hues.ColorNames) + "), a role (text, subtext, emphasis, color2 … color6, background, surface, line), #RRGGBB, black or white."));
         return _p.Fg;
     }
 

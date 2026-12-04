@@ -82,7 +82,7 @@ AI（私）がスライドを作るときの手順は、次の 5 段になる。
 
 - 同じ言語の `theme` ブロック。デッキの中に書くか、`.kwt` ファイルに書いて `template` で読む。
   重なる順はテンプレート → brief の `palette` → デッキ内の `theme`。後のものが前のものを上書きする。
-- テーマが持つのは、パレットと色（bg, bg2, fg, muted, accent1〜6, on-accent, line。5.3q）、書体 3 つ（head, body, mono）、
+- テーマが持つのは、パレットと役割の色（background, surface, text, subtext, line, emphasis, on-emphasis, color2〜6。5.3q・5.3r）、書体 3 つ（head, body, mono）、
   枠（logo, logo-inverse, footer, section-label）。型ごとのレイアウトはテーマでは変えない。
 - 色を 1 つでも変えたら、文字と背景の組み合わせをすべてコントラスト検査する（KW205）。
 - 書体が入っていなければ KW210。改行位置は書体で決まるので、黙って代わりの書体で測らない。
@@ -415,6 +415,26 @@ trials5 で残った 2 つ: まとめの `process/steps` が小さく、スラ�
   - 重ねる順: テンプレート → brief の `palette` → デッキの `theme` ブロック（会社の色は最後に効く）。
 - **PPTX**: テーマの accent1〜6 にパレットの 6 色（1 色目は強調色）。PowerPoint で足した図形もこの 6 色から選べる。
 - **エディタ**: `palette` の値の上で Ctrl+Shift+↑/↓（端で止まる）。値の後ろの色見本は、背景・文字の 4 色、少し空けて 6 色。
+
+### 5.3r 色の役割名を、何に使うかの名前に（2026-12-04）
+
+ユーザーの指摘: accent1 などでは、テキストや図にどの色を当てるべきか分からない。背景、通常のテキスト、強調したいテキストのような具体的な名前がほしい。
+役割の色は対象に自動で割り当て、不満なときだけ別の色を指定する。後方互換は入れない。
+
+| 役割 | 使われる所 | 前の名前 |
+|---|---|---|
+| `background` | スライドの地 | bg |
+| `surface` | カード・表の見出し・コードの箱・`tone surface` | bg2 |
+| `text` | 本文・見出し・絵の中の色を書かない文字と線 | fg |
+| `subtext` | 注・キャプション・ラベル・軸・`sub` | muted |
+| `line` | 罫線・目盛り | line |
+| `emphasis` | `@key`・強調語・kicker・締め・1 番目の系列 | accent1 |
+| `on-emphasis` | 強調色の上の文字 | on-accent |
+| `color2` … `color6` | 2 番目以降の系列・扇形・カード・手順 | accent2〜6 |
+
+- `colors` の鍵、`@color`、文中の `{…}`、絵の `fill`/`stroke`、KW205 の文言、エディタの色見本、すべてこの名前。`Hues.SlotNames` / `SlotOf` が 6 色の名前と位置。
+- スライドの `tone` も `base`・`surface`・`emphasis`・`dark`（`alt`・`accent` は無くした）。
+- ガイドは「色を塗らない。役割が塗る。意味のある色のときだけ名前を書く」を先に書き、役割と取るものの表を置いた。
 
 ### 5.4 編集できる PPTX
 

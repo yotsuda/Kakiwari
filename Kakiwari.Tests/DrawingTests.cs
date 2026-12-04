@@ -11,7 +11,7 @@ public class DrawingTests
     [Fact]
     public void Shapes_and_words_are_fitted_under_the_headline_in_the_deck_s_colors()
     {
-        var c = Drawing("<svg viewBox=\"0 0 100 50\">\n<rect x=\"0\" y=\"0\" width=\"50\" height=\"50\" fill=\"blue\"/>\n<line x1=\"50\" y1=\"25\" x2=\"100\" y2=\"25\" stroke=\"accent1\" stroke-width=\"2\" marker-end=\"url(#a)\"/>\n<text x=\"75\" y=\"45\" font-size=\"6\" text-anchor=\"middle\">Light</text>\n</svg>");
+        var c = Drawing("<svg viewBox=\"0 0 100 50\">\n<rect x=\"0\" y=\"0\" width=\"50\" height=\"50\" fill=\"blue\"/>\n<line x1=\"50\" y1=\"25\" x2=\"100\" y2=\"25\" stroke=\"emphasis\" stroke-width=\"2\" marker-end=\"url(#a)\"/>\n<text x=\"75\" y=\"45\" font-size=\"6\" text-anchor=\"middle\">Light</text>\n</svg>");
         Assert.DoesNotContain(c.Diagnostics, d => d.Severity is Severity.Error or Severity.Warning);
         var shapes = c.Slides[0].Elements.OfType<ShapeElement>().ToList();
         var theme = c.Deck.Theme;
@@ -25,7 +25,7 @@ public class DrawingTests
     [Fact]
     public void A_label_off_the_drawing_on_another_too_small_or_lost_is_reported()
     {
-        var c = Drawing("<svg viewBox=\"0 0 400 200\">\n<text x=\"390\" y=\"20\" font-size=\"20\">Far too far</text>\n<text x=\"10\" y=\"100\" font-size=\"20\">One</text>\n<text x=\"12\" y=\"104\" font-size=\"20\">Two</text>\n<text x=\"10\" y=\"190\" font-size=\"3\">tiny</text>\n<rect x=\"200\" y=\"120\" width=\"190\" height=\"70\" fill=\"fg\"/>\n<text x=\"220\" y=\"160\" font-size=\"20\">dark on dark</text>\n<line x1=\"0\" y1=\"60\" x2=\"200\" y2=\"60\" stroke=\"fg\"/>\n<text x=\"20\" y=\"66\" font-size=\"20\">crossed</text>\n</svg>");
+        var c = Drawing("<svg viewBox=\"0 0 400 200\">\n<text x=\"390\" y=\"20\" font-size=\"20\">Far too far</text>\n<text x=\"10\" y=\"100\" font-size=\"20\">One</text>\n<text x=\"12\" y=\"104\" font-size=\"20\">Two</text>\n<text x=\"10\" y=\"190\" font-size=\"3\">tiny</text>\n<rect x=\"200\" y=\"120\" width=\"190\" height=\"70\" fill=\"text\"/>\n<text x=\"220\" y=\"160\" font-size=\"20\">dark on dark</text>\n<line x1=\"0\" y1=\"60\" x2=\"200\" y2=\"60\" stroke=\"text\"/>\n<text x=\"20\" y=\"66\" font-size=\"20\">crossed</text>\n</svg>");
         var codes = c.Diagnostics.Select(d => d.Code).ToList();
         Assert.Contains("KW320", codes);
         Assert.Contains("KW321", codes);

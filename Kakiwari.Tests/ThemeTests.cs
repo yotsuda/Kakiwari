@@ -52,7 +52,7 @@ public class ThemeTests : IDisposable
 
             slide text/statement
               point p
-            """, "theme\n  palette ink\n  colors\n    accent1 #F5B041\n    line #112233\n  footer from the template\n");
+            """, "theme\n  palette ink\n  colors\n    emphasis #F5B041\n    line #112233\n  footer from the template\n");
         var t = c.Deck.Theme;
         Assert.Equal(Theme.Get("ink").Bg, t.Bg);               // the template's palette
         Assert.Equal(Rgb.Parse("#F5B041"), t.Accent);          // the template's colors
@@ -60,7 +60,7 @@ public class ThemeTests : IDisposable
         Assert.Equal("from the template", t.Footer);
 
         // The brief's palette over the template's; the deck's own corporate color over both.
-        var corporate = Compile("deck d\n  template t.kwt\n  palette field\n\ntheme\n  colors\n    accent1 #0B5394\n    accent2 #E8A33D yellow\n\nslide list/cards\n  point p\n  - A @color(yellow)\n");
+        var corporate = Compile("deck d\n  template t.kwt\n  palette field\n\ntheme\n  colors\n    emphasis #0B5394\n    color2 #E8A33D yellow\n\nslide list/cards\n  point p\n  - A @color(yellow)\n");
         Assert.Equal(Theme.Get("field").Bg, corporate.Deck.Theme.Bg);
         Assert.Equal(Rgb.Parse("#0B5394"), corporate.Deck.Theme.Accent);
         Assert.Equal(Rgb.Parse("#E8A33D"), corporate.Deck.Theme.Hues.Area("yellow"));
@@ -73,7 +73,7 @@ public class ThemeTests : IDisposable
     public void One_color_written_makes_the_rest_go_with_it()
     {
         // A corporate navy alone: the other five made around the wheel, its complement first.
-        var one = Compile("theme\n  colors\n    accent1 #1B3A6B\n\nslide text/statement\n  point p");
+        var one = Compile("theme\n  colors\n    emphasis #1B3A6B\n\nslide text/statement\n  point p");
         var hues = one.Deck.Theme.Hues;
         Assert.Equal(Rgb.Parse("#1B3A6B"), one.Deck.Theme.Accent);
         Assert.Equal(6, hues.OrderNames.Distinct().Count());
@@ -84,7 +84,7 @@ public class ThemeTests : IDisposable
         Assert.DoesNotContain(one.Diagnostics, d => d.Severity != Severity.Info && d.Code != "KW401");
 
         // A dark ground alone: the text turns light, the muted text and the second ground follow, all readable.
-        var dark = Compile("theme\n  colors\n    bg #102030\n\nslide text/statement\n  point p");
+        var dark = Compile("theme\n  colors\n    background #102030\n\nslide text/statement\n  point p");
         var t = dark.Deck.Theme;
         Assert.True(Rgb.Contrast(t.Fg, t.Bg) >= 7 && t.Fg.Luminance > 0.5);
         Assert.True(Rgb.Contrast(t.Muted, t.Bg) >= 4.5 && Rgb.Contrast(t.Muted, t.Bg2) >= 4.5);
@@ -95,12 +95,12 @@ public class ThemeTests : IDisposable
     public void Findings_in_a_template_point_at_the_template_line()
     {
         var deck = "deck d\n  template t.kwt\n\nslide text/statement\n  point p";
-        var c = Compile(deck, "theme\n  colors\n    acent1 #112233\n    fg #EEEEEE\n");
+        var c = Compile(deck, "theme\n  colors\n    emphsis #112233\n    text #EEEEEE\n");
         var unknown = Assert.Single(c.Diagnostics, d => d.Code == "KW201");
         Assert.StartsWith("t.kwt:3:", unknown.Message);
-        Assert.Equal("Did you mean `accent1`?", unknown.Hint);
+        Assert.Equal("Did you mean `emphasis`?", unknown.Hint);
         Assert.Equal(deck.IndexOf("t.kwt", StringComparison.Ordinal), unknown.Span.Start);
-        Assert.Contains(c.Diagnostics, d => d.Code == "KW205" && d.Message.StartsWith("fg on bg"));
+        Assert.Contains(c.Diagnostics, d => d.Code == "KW205" && d.Message.StartsWith("text on background"));
     }
 
     [Fact]

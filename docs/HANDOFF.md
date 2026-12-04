@@ -33,7 +33,7 @@
 - slide 行の CodeLens: 発表でのページ（`p. 3 / 12`、スライドに印刷される番号）。`@skip` は「skipped · not presented」
 - 画面の言葉は英語が元で、表示言語が日本語なら日本語（VS Code 拡張・CodeLens・HTML の再生。DESIGN 7）
 - 動きのテーマ: `deck` の `motion calm | lively | none`。部分の出方は型が決める（棒は軸から伸び、扇は開き、カードは浮き上がる）。HTML の再生と PPTX で動く（DESIGN 5.3）
-- 色: `palette paper|field|classic|calm|vivid|mono|ink`（brief か theme）。パレットは配色の全部（背景・第 2 の背景・文字・控えめな文字・6 色）で、`look` は無くした。theme の `colors` で役割（accent1〜6 など）に色を当てると、書いていない役割はそれに合わせて作り直す（DESIGN 5.3q）。並ぶもの（系列、扇形、カード、手順…）は 6 色を順に取る。`@color(blue | #RRGGBB)`、文中は `**語**{blue}`（DESIGN 5.3l）
+- 色: `palette paper|field|classic|calm|vivid|mono|ink`（brief か theme）。パレットは配色の全部（背景・第 2 の背景・文字・控えめな文字・6 色）で、`look` は無くした。色には何に使うかの役割名（background・surface・text・subtext・line・emphasis・on-emphasis・color2〜6）があり、Kakiwari が自分で割り当てる。気に入らない所だけ `@color` で替える。theme の `colors` で役割に色を当てると、書いていない役割はそれに合わせて作り直す（DESIGN 5.3q）。`@color(blue | #RRGGBB)`、文中は `**語**{blue}`（DESIGN 5.3l）
 - `picture/drawing`: 型にない絵を ```svg で書く。編集できる図形とテキストボックスにし、ラベルのはみ出し・重なり・小ささ・見分けにくさを測る（KW320〜325）
 - 絵の色: 面はパレットの元の色（`yellow` は明るい黄）、線と文字は 3:1 まで暗く。`blue-light` / `blue-pale`。グラデーション（直線・放射）は HTML・PDF・PPTX でそのまま。スライドの `tone dark`（DESIGN 5.3m）
 - 空きが多いと大きく組む（steps・cards・stats・compare・timeline・chevron・cycle・plain、最大 1.5 倍、見出しより大きくしない）。表紙の ```svg は右半分の絵（DESIGN 5.3n）

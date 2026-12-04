@@ -26,12 +26,24 @@ With no project folder to put it in, give the deck a folder of its own named aft
 (`Documents/Slides/<name>/<name>.kwr`); `kakiwari_proposeDeck` creates the folder, and
 exported files go beside the deck.
 
-### Colors: one palette, six colors
+### Colors: one palette, roles that color everything on their own
 
-`palette` is the deck's whole color scheme, as a PowerPoint theme is: a background, a second
-background, the text, a muted text, and six colors, the first of them the accent.
+`palette` is the deck's whole color scheme, as a PowerPoint theme is, and every color in it has
+a role that Kakiwari gives the things on a slide by itself. You do not color anything: the
+roles do.
 
-| palette | ground | its six colors, in order |
+| role | what takes it |
+|---|---|
+| `background` | the slide |
+| `surface` | cards, table headers, code boxes, a `tone surface` slide |
+| `text` | body text, headlines, what a drawing writes without a color |
+| `subtext` | notes, captions, labels, axes, the `sub` line |
+| `line` | rules and gridlines |
+| `emphasis` | a `@key`, a `**strong**` word, a kicker, a closing slide, the first series |
+| `on-emphasis` | words set on the emphasis |
+| `color2` … `color6` | the next series, slices, cards, steps |
+
+| palette | ground | emphasis, color2 … color6 |
 |---|---|---|
 | `paper` (the default) | warm light | red, blue, green, yellow, purple, orange |
 | `field` | cool light | green, blue, orange, red, purple, yellow |
@@ -41,34 +53,33 @@ background, the text, a muted text, and six colors, the first of them the accent
 | `mono` | neutral light | one blue: everything in it and its tints |
 | `ink` | dark | orange, blue, green, red, purple, yellow |
 
-Series, pie slices, cards, steps, chevrons and venn circles take the six in order, so a slide
-of parallel things is not one tone; `@key` overrides that: the key in the accent, the rest
-quiet. Six colors keep a deck of a piece: choose the palette whose six cover the meanings you
-need (a lesson on blue and red light wants a palette with both).
+`@key` puts the key in the emphasis and quiets the rest. Six colors keep a deck of a piece:
+choose the palette whose six cover the meanings you need (a lesson on blue and red light wants
+a palette with both).
 
-When the color itself means something (blue light and red light, the red team, the green
-path), say it: `@color(blue)` on an item, a data point, a series or a table row, and
-`**words**{blue}` for strong words in a line. Name a color of the palette (`blue`, or by its
-slot, `accent2`), a role (`fg`, `muted`, `accent1`), a tint for an area (`blue-light`,
-`blue-pale`), or `#RRGGBB` for the one color that must stand apart (a wavelength, a logo). A
-name the palette lacks is drawn in its nearest color and reported (KW206).
+Only where a role's color is not what you mean, because the color itself means something (blue
+light and red light, the red team, the green path), name another: `@color(blue)` on an item, a
+data point, a series or a table row, and `**words**{blue}` for strong words in a line. Name a
+color of the palette (`blue`, or its role, `color2`), another role (`subtext`), a tint for an
+area (`blue-light`, `blue-pale`), or `#RRGGBB` for the one color that must stand apart (a
+wavelength, a logo). A name the palette lacks is drawn in its nearest color and reported (KW206).
 
 If the deck has to wear an organization's look, it comes from a theme, never from the slides.
 `template acme.kwt` in the brief loads a theme file; a `theme` block in the deck does the same
 inline. They apply in this order: the template, the brief's `palette`, the deck's own `theme`
-blocks. In a theme, `colors` gives the palette's roles colors of your own (`bg`, `bg2`, `fg`,
-`muted`, `accent1` … `accent6`, `on-accent`, `line`). Write only what you must: what is not
-written is made to go with what is. One corporate color as `accent1` gives the other five
-around the color wheel, its complement first; a ground alone gives the second ground, the
-muted text and the line (and the text, if the old one no longer reads). A name after an
-accent's value is what `@color` calls it (`accent2 #E8A33D yellow`); without one, the color is
-called what it is nearest.
+blocks. In a theme, `colors` gives roles colors of your own (`background`, `surface`, `text`,
+`subtext`, `line`, `emphasis`, `on-emphasis`, `color2` … `color6`). Write only what you must:
+what is not written is made to go with what is. One corporate color as `emphasis` gives the
+other five around the color wheel, its complement first; a background alone gives the surface,
+the subtext and the line (and the text, if the old one no longer reads). A name after one of the
+six is what `@color` calls it (`color2 #E8A33D yellow`); without one, the color is called what
+it is nearest.
 
 ```kakiwari
 theme ACME
   palette paper
   colors
-    accent1 #1B3A6B
+    emphasis #1B3A6B
   fonts
     head Noto Serif JP
   logo logo.png
@@ -80,7 +91,7 @@ theme ACME
 Every color pair is checked for contrast (KW205); a font that is not installed is reported
 (KW210), because line breaks depend on it.
 
-A slide's ground is its `tone`: `base`, `alt` (the second tone), `accent`, or `dark` (a dark
+A slide's ground is its `tone`: `base` (the background), `surface`, `emphasis`, or `dark` (a dark
 ground in a light deck, the text turned light). A deck where every slide stands on the same ground
 looks flat; set the slides that carry the turn of the story, or light itself, apart. `@key` paints in the accent and quiets the rest; where the colors themselves mean
 something, give the items their `@color`: the key keeps its own color, and the others keep theirs,
@@ -193,8 +204,9 @@ slide picture/drawing
   that fades as it goes). Any `marker-end` (or
   `marker-start`) is an arrowhead: no marker needs defining. A `line` or `polyline` without a
   stroke is drawn in the text color.
-- Colors as on slides: the palette's names (or `accent1` … `accent6`), `-light` and `-pale`
-  tints, theme roles (`fg`, `muted`, `bg`), `#RRGGBB`. A palette color filling an area keeps its true tone (`yellow` is a
+- Colors as on slides: the palette's names, its roles (`text`, `subtext`, `emphasis`, `color2` …
+  `color6`, `background`, `surface`), `-light` and `-pale` tints, `#RRGGBB`. A shape with no fill and
+  a word with no color take `text`, as text on a slide does. A palette color filling an area keeps its true tone (`yellow` is a
   sunny yellow); as a line or a word it is darkened (on a dark ground, lightened) until it stands
   out. Text is set in the deck's faces; `**bold**{red}` works inside it.
 - The viewBox is fitted under the headline. Under a one-line headline the room is about
