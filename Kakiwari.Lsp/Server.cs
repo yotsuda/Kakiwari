@@ -24,7 +24,36 @@ public sealed class Server(JsonRpc rpc)
         public string Text { get; set; } = "";
         /// <summary>Changes that came before the one they follow: kept by version until it has come.</summary>
         public SortedDictionary<int, JsonElement> Waiting { get; } = [];
-        public Compilation? Compilation { get; set; }
+
+        private readonly object _compiling = new();
+        private string? _compiledText;
+        private Compilation? _compilation;
+        /// <summary>How long the last compilation took, for the preview's line of figures.</summary>
+        public double CompileMs { get; private set; }
+
+        /// <summary>
+        /// The compilation of the text as it is now: compiled here, from the last one, when the text has changed
+        /// since. So a request (a completion typed right after a letter) always sees the newest text, while the
+        /// findings and the preview wait for a pause in the typing.
+        /// </summary>
+        public Compilation Compilation
+        {
+            get
+            {
+                lock (_compiling)
+                {
+                    var text = Text;
+                    if (_compilation is null || !ReferenceEquals(text, _compiledText))
+                    {
+                        var watch = Stopwatch.StartNew();
+                        _compilation = Compilation.Create(text, Path, _compilation);
+                        _compiledText = text;
+                        CompileMs = watch.Elapsed.TotalMilliseconds;
+                    }
+                    return _compilation;
+                }
+            }
+        }
         /// <summary>The SVG last sent for each slide, so an unchanged slide is not sent again.</summary>
         public List<string> Sent { get; } = [];
         /// <summary>
@@ -104,7 +133,7 @@ public sealed class Server(JsonRpc rpc)
         var uri = item.GetProperty("uri").GetString()!;
         var doc = new Document { Uri = uri, Path = PathOf(uri), Version = item.GetProperty("version").GetInt32(), Text = item.GetProperty("text").GetString()! };
         _documents[uri] = doc;
-        return Update(doc, doc.Text);
+        return Update(doc);
     }
 
     [JsonRpcMethod("textDocument/didChange")]
@@ -114,7 +143,6 @@ public sealed class Server(JsonRpc rpc)
         if (!_documents.TryGetValue(id.GetProperty("uri").GetString()!, out var doc)) return Task.CompletedTask;
         // The editor sends what changed (a range and its new text), version after version: each is applied to the
         // text in turn, one that comes early waiting for the ones before it.
-        string text;
         int version;
         lock (doc)
         {
@@ -127,9 +155,9 @@ public sealed class Server(JsonRpc rpc)
                 doc.Version++;
             }
             doc.Waiting.Keys.Where(v => v <= doc.Version).ToList().ForEach(v => doc.Waiting.Remove(v));
-            (text, version) = (doc.Text, doc.Version);
+            version = doc.Version;
         }
-        return Update(doc, text, version);
+        return Update(doc, version);
     }
 
     /// <summary>The changes of one version applied to the text: each a range (lines and UTF-16 columns) and its new text, or the whole text.</summary>
@@ -389,17 +417,23 @@ public sealed class Server(JsonRpc rpc)
     }
 
     /// <param name="version">The version this text is; when a later one has come in while this one waited, it is skipped.</param>
-    private async Task Update(Document doc, string text, int? version = null)
+    /// <summary>How long typing must pause before the findings and the preview follow it.</summary>
+    internal static TimeSpan Pause { get; set; } = TimeSpan.FromMilliseconds(100);
+
+    private async Task Update(Document doc, int? version = null)
     {
+        // A keystroke: wait for a pause; typed on in the meantime, the newer keystroke will do it.
+        if (version is not null)
+        {
+            await Task.Delay(Pause);
+            if (version != doc.Version) return;
+        }
         await _gate.WaitAsync();
         try
         {
-            // Typed on while the last keystroke was compiled: this text is already old, and the newest will be compiled.
             if (version is { } v && v != doc.Version) return;
-            var watch = Stopwatch.StartNew();
-            var compilation = Compilation.Create(text, doc.Path, doc.Compilation);
-            doc.Compilation = compilation;
-            var ms = watch.Elapsed.TotalMilliseconds;
+            var compilation = doc.Compilation;
+            var ms = doc.CompileMs;
 
             var source = compilation.Tree.Text;
             var diagnostics = compilation.Diagnostics.Select(d => new
