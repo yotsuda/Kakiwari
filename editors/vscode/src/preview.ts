@@ -140,6 +140,7 @@ function texts(): Record<string, string> {
         close: t('Close (Esc)'),
         export: t('Export…'),
         present: t('Present'),
+        dragCount: t('{0} slides', '{0}'),
         presentTitle: t('Present from the slide at the cursor, or the first one in view (F5)'),
         exportTitle: t('Export the deck: PowerPoint, HTML or PDF, written beside it'),
         galleryTitle: t('Kinds for slide {0}', '{0}'),
@@ -220,6 +221,12 @@ ${faces}
   .slide.has-error .frame { outline: 3px solid var(--vscode-errorForeground); }
   .slide svg { width: 100%; height: auto; display: block; }
   .slide.dragging { opacity: .35; }
+  /* Chosen (Shift or Ctrl and a click), two or more: tinted and edged in the focus color. */
+  .slide.selected .frame { outline: 3px solid var(--vscode-focusBorder); }
+  .slide.selected .frame::after { content: ""; position: absolute; inset: 0; pointer-events: none;
+                                  background: color-mix(in srgb, var(--vscode-focusBorder) 22%, transparent); }
+  #dragBadge { position: absolute; top: -100px; left: 0; padding: 4px 10px; border-radius: 12px; font-weight: 600;
+               background: var(--vscode-focusBorder); color: #fff; box-shadow: 0 2px 6px rgba(0,0,0,.35); }
   .slide.skipped .frame { opacity: .35; }
   .slide .frame { position: relative; }
   .slide .overlay { position: absolute; inset: 0; pointer-events: none; line-height: 1.2; }
@@ -279,6 +286,7 @@ ${faces}
   </span>
 </header>
 <main id="slides" data-columns="1"></main>
+<div id="dragBadge"></div>
 <div id="gallery"><div class="bar"><b id="galleryTitle"></b><span>${say('galleryHelp')}</span><button id="galleryClose">${say('close')}</button></div><div class="grid" id="galleryGrid"></div></div>
 <script nonce="${nonce}">
   const vscode = acquireVsCodeApi();
@@ -328,9 +336,37 @@ ${faces}
     });
   }
 
-  // Dragging a slide to a new place: the new order goes to the extension, which rewrites the deck
-  // through the language server (an ordinary edit: Ctrl+Z undoes it).
+  // Choosing slides: Shift and a click chooses the run from the last one chosen, Ctrl (Cmd) and a click adds or
+  // removes one. A plain click chooses only the slide it is on; Escape lets go. Two or more chosen are tinted.
+  const selected = new Set();
+  let anchor = -1;
+  function paintSelection() {
+    const many = selected.size > 1;
+    Array.from(main.children).forEach((el, i) => el.classList.toggle('selected', many && selected.has(i)));
+  }
+  function choose(index, run, toggle) {
+    if (run) {
+      const from = anchor >= 0 ? anchor : Math.max(0, Array.from(main.children).findIndex(el => el.classList.contains('current')));
+      if (!toggle) selected.clear();
+      for (let i = Math.min(from, index); i <= Math.max(from, index); i++) selected.add(i);
+      if (anchor < 0) anchor = from;
+    } else {
+      if (selected.size === 0) {
+        // The first Ctrl+click: the slide at the cursor is the one already chosen.
+        const current = Array.from(main.children).findIndex(el => el.classList.contains('current'));
+        if (current >= 0 && current !== index) selected.add(current);
+      }
+      if (selected.has(index)) selected.delete(index); else selected.add(index);
+      anchor = index;
+    }
+    paintSelection();
+  }
+  const dragBadge = document.getElementById('dragBadge');
+
+  // Dragging slides to a new place (the chosen ones together): the new order goes to the extension, which rewrites
+  // the deck through the language server (an ordinary edit: Ctrl+Z undoes it).
   let dragFrom = -1;
+  let moving = [];
   const indexOf = el => Array.prototype.indexOf.call(main.children, el);
   const clearMarks = () => main.querySelectorAll('.drop-before, .drop-after').forEach(e => e.classList.remove('drop-before', 'drop-after'));
   const after = (event, el) => {
@@ -341,11 +377,23 @@ ${faces}
     el.draggable = true;
     el.addEventListener('dragstart', e => {
       dragFrom = indexOf(el);
-      el.classList.add('dragging');
+      // A chosen slide takes the others chosen with it; another one goes alone.
+      if (!selected.has(dragFrom)) { selected.clear(); selected.add(dragFrom); anchor = dragFrom; paintSelection(); }
+      moving = [...selected].sort((a, b) => a - b);
+      moving.forEach(i => main.children[i]?.classList.add('dragging'));
       e.dataTransfer.effectAllowed = 'move';
-      e.dataTransfer.setData('text/plain', String(dragFrom + 1));
+      e.dataTransfer.setData('text/plain', moving.map(i => i + 1).join(','));
+      if (moving.length > 1) {
+        dragBadge.textContent = fill(T.dragCount, moving.length);
+        e.dataTransfer.setDragImage(dragBadge, -12, -12);
+      }
     });
-    el.addEventListener('dragend', () => { el.classList.remove('dragging'); clearMarks(); dragFrom = -1; });
+    el.addEventListener('dragend', () => {
+      main.querySelectorAll('.dragging').forEach(d => d.classList.remove('dragging'));
+      clearMarks();
+      dragFrom = -1;
+      moving = [];
+    });
     el.addEventListener('dragover', e => {
       if (dragFrom < 0) return;
       e.preventDefault();
@@ -356,13 +404,20 @@ ${faces}
     el.addEventListener('drop', e => {
       e.preventDefault();
       if (dragFrom < 0) return;
-      let to = indexOf(el) + (after(e, el) ? 1 : 0);
-      const order = Array.from(main.children, (_, i) => i + 1);
-      const [moved] = order.splice(dragFrom, 1);
-      if (dragFrom < to) to--;
-      order.splice(to, 0, moved);
+      // The slides moved, in their order, go in where the mark is, among the ones that stay.
+      const to = indexOf(el) + (after(e, el) ? 1 : 0);
+      const stay = Array.from(main.children, (_, i) => i).filter(i => !moving.includes(i));
+      const at = stay.filter(i => i < to).length;
+      const order = [...stay.slice(0, at), ...moving, ...stay.slice(at)].map(i => i + 1);
       clearMarks();
-      if (order.some((n, i) => n !== i + 1)) vscode.postMessage({ type: 'reorder', order });
+      if (order.some((n, i) => n !== i + 1)) {
+        vscode.postMessage({ type: 'reorder', order });
+        // The slides moved stay chosen, where they now are.
+        selected.clear();
+        moving.forEach((_, k) => selected.add(at + k));
+        anchor = at;
+        paintSelection();
+      }
       dragFrom = -1;
     });
   }
@@ -373,7 +428,11 @@ ${faces}
   const galleryGrid = document.getElementById('galleryGrid');
   const closeGallery = () => gallery.classList.remove('open');
   document.getElementById('galleryClose').addEventListener('click', closeGallery);
-  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeGallery(); });
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape') return;
+    if (gallery.classList.contains('open')) closeGallery();
+    else { selected.clear(); paintSelection(); }
+  });
   function showGallery(slide, items) {
     document.getElementById('galleryTitle').textContent = fill(T.galleryTitle, slide);
     galleryGrid.innerHTML = '';
@@ -414,6 +473,16 @@ ${faces}
         // three slides to a row, the slide's first line.
         // The server knows the shapes: it says what the click lands on, by their outlines, not their boxes.
         el.addEventListener('click', e => {
+          // Shift: the slides from the last one chosen to this one; Ctrl (Cmd): this one in or out. Choosing stays here.
+          const index = indexOf(el);
+          if (e.shiftKey || e.ctrlKey || e.metaKey) {
+            choose(index, e.shiftKey, e.ctrlKey || e.metaKey);
+            return;
+          }
+          selected.clear();
+          selected.add(index);
+          anchor = index;
+          paintSelection();
           clickedAt = Date.now();
           const svg = el.querySelector('.frame svg');
           const start = Number(el.dataset.start);
@@ -486,6 +555,9 @@ ${faces}
     badge('errors', errors, T.errors);
     badge('warnings', warnings, T.warnings);
     document.getElementById('clean').hidden = errors + warnings > 0;
+    // Slides gone (the deck shorter): out of the choice too.
+    for (const i of [...selected]) if (i >= incoming.length) selected.delete(i);
+    paintSelection();
     follow(cursorLine, false);
   }
 
