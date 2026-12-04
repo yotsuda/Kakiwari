@@ -23,6 +23,11 @@ public sealed class Server(JsonRpc rpc)
         public Compilation? Compilation { get; set; }
         /// <summary>The SVG last sent for each slide, so an unchanged slide is not sent again.</summary>
         public List<string> Sent { get; } = [];
+        /// <summary>
+        /// The SVG of each slide by its green node and page number: a slide not laid out again (its text, its context
+        /// and its number as before) draws the same picture, so it is not rendered again.
+        /// </summary>
+        public Dictionary<(Kakiwari.Syntax.GreenNode Green, int Page), string> Painted { get; set; } = [];
     }
 
     /// <summary>A server listening on a pair of streams (stdio in the real thing, a pipe in the tests).</summary>
@@ -106,7 +111,7 @@ public sealed class Server(JsonRpc rpc)
         doc.Version = id.GetProperty("version").GetInt32();
         var changes = p.GetProperty("contentChanges");
         var text = changes[changes.GetArrayLength() - 1].GetProperty("text").GetString()!;
-        return Update(doc, text);
+        return Update(doc, text, doc.Version);
     }
 
     [JsonRpcMethod("textDocument/didSave")]
@@ -350,11 +355,14 @@ public sealed class Server(JsonRpc rpc)
             : (object)new { error = message };
     }
 
-    private async Task Update(Document doc, string text)
+    /// <param name="version">The version this text is; when a later one has come in while this one waited, it is skipped.</param>
+    private async Task Update(Document doc, string text, int? version = null)
     {
         await _gate.WaitAsync();
         try
         {
+            // Typed on while the last keystroke was compiled: this text is already old, and the newest will be compiled.
+            if (version is { } v && v != doc.Version) return;
             var watch = Stopwatch.StartNew();
             var compilation = Compilation.Create(text, doc.Path, doc.Compilation);
             doc.Compilation = compilation;
@@ -416,11 +424,14 @@ public sealed class Server(JsonRpc rpc)
     {
         var source = compilation.Tree.Text;
         var slides = new List<object>();
+        var painting = new Dictionary<(Kakiwari.Syntax.GreenNode, int), string>();
         for (var i = 0; i < compilation.Slides.Count; i++)
         {
             var layout = compilation.Slides[i];
             var slide = compilation.Deck.Slides[i];
-            var svg = SvgRenderer.Render(layout, compilation.Fonts);
+            var key = (slide.Green, layout.PageNumber);
+            var svg = !layout.Fresh && doc.Painted.TryGetValue(key, out var painted) ? painted : SvgRenderer.Render(layout, compilation.Fonts);
+            painting[key] = svg;
             var changed = i >= doc.Sent.Count || doc.Sent[i] != svg;
             if (i < doc.Sent.Count) doc.Sent[i] = svg; else doc.Sent.Add(svg);
 
@@ -443,6 +454,7 @@ public sealed class Server(JsonRpc rpc)
             });
         }
         if (doc.Sent.Count > compilation.Slides.Count) doc.Sent.RemoveRange(compilation.Slides.Count, doc.Sent.Count - compilation.Slides.Count);
+        doc.Painted = painting;
 
         return rpc.NotifyWithParameterObjectAsync("kakiwari/preview", new
         {

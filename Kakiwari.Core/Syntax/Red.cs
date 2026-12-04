@@ -7,6 +7,9 @@ namespace Kakiwari.Syntax;
 public sealed class SyntaxNode
 {
     private object?[]? _children;
+    /// <summary>Where each child starts, made once: the sum of the widths before it.</summary>
+    private int[]? _starts;
+    private TextSpan? _span;
 
     internal SyntaxNode(SyntaxTree tree, GreenNode green, SyntaxNode? parent, int position)
     {
@@ -30,13 +33,23 @@ public sealed class SyntaxNode
     public TextSpan FullSpan => new(Position, Green.FullWidth);
 
     /// <summary>From the first token's text to the last token's text: no trivia at either end.</summary>
-    public TextSpan Span
+    public TextSpan Span => _span ??= Measure();
+
+    /// <summary>The first token's start to the last token's end, found by going down the first and the last child.</summary>
+    private TextSpan Measure()
     {
-        get
+        var first = Edge(this, fromEnd: false);
+        if (first is null) return new TextSpan(Position, 0);
+        return TextSpan.FromBounds(first.Span.Start, Edge(this, fromEnd: true)!.Span.End);
+        static SyntaxToken? Edge(SyntaxNode node, bool fromEnd)
         {
-            var tokens = DescendantTokens().ToList();
-            if (tokens.Count == 0) return new TextSpan(Position, 0);
-            return TextSpan.FromBounds(tokens[0].Span.Start, tokens[^1].Span.End);
+            for (var k = 0; k < node.ChildCount; k++)
+            {
+                var child = node.ChildAt(fromEnd ? node.ChildCount - 1 - k : k);
+                if (child is SyntaxToken token) return token;
+                if (Edge((SyntaxNode)child, fromEnd) is { } found) return found;
+            }
+            return null;
         }
     }
 
@@ -48,8 +61,13 @@ public sealed class SyntaxNode
         _children ??= new object?[Green.Children.Length];
         if (_children[index] is { } made) return made;
 
-        var position = Position;
-        for (var i = 0; i < index; i++) position += Green.Children[i].FullWidth;
+        if (_starts is null)
+        {
+            _starts = new int[Green.Children.Length];
+            var at = Position;
+            for (var i = 0; i < _starts.Length; i++) { _starts[i] = at; at += Green.Children[i].FullWidth; }
+        }
+        var position = _starts[index];
 
         object child = Green.Children[index] switch
         {

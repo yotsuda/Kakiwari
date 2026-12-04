@@ -12,7 +12,8 @@ namespace Kakiwari;
 /// </summary>
 public sealed class Compilation
 {
-    private sealed record Cached(string Context, SlideLayout Layout);
+    /// <summary>A slide's layout with what it depended on: the theme (one string for every slide) and the slide's own context.</summary>
+    private sealed record Cached(string Look, string Context, SlideLayout Layout);
 
     private readonly ConditionalWeakTable<GreenNode, Cached> _cache;
 
@@ -64,25 +65,34 @@ public sealed class Compilation
         var laidOut = 0;
         var pageNumber = 0;
 
+        var look = LookOf(deck);
         foreach (var slide in deck.Slides)
         {
             var context = ContextOf(deck, slide) + "|" + layouter.ImageStamp(slide);
             SlideLayout body;
-            if (cache.TryGetValue(slide.Green, out var hit) && hit.Context == context)
+            var fresh = false;
+            if (cache.TryGetValue(slide.Green, out var hit) && hit.Context == context && hit.Look == look)
             {
                 body = Rebase(hit.Layout, slide);
             }
             else
             {
                 body = layouter.Layout(slide);
-                cache.AddOrUpdate(slide.Green, new Cached(context, Rebase(body, slide, toZero: true)));
+                cache.AddOrUpdate(slide.Green, new Cached(look, context, Rebase(body, slide, toZero: true)));
                 laidOut++;
+                fresh = true;
             }
 
             // A skipped slide is not a page: it has no number, and the pages after it go on without it. A
             // handout slide is a page of the PDF, and numbered as one.
-            var page = new SlideLayout { Index = slide.Index, Background = body.Background, Skipped = slide.Skipped, Handout = slide.Handout, Build = body.Build, Backdrop = body.Backdrop };
-            IReadOnlyList<Element> number = slide.Skipped && !slide.Handout ? [] : layouter.PageNumber(slide, ++pageNumber);
+            var numbered = !slide.Skipped || slide.Handout;
+            if (numbered) pageNumber++;
+            var page = new SlideLayout
+            {
+                Index = slide.Index, Background = body.Background, Skipped = slide.Skipped, Handout = slide.Handout, Build = body.Build, Backdrop = body.Backdrop,
+                Fresh = fresh, PageNumber = numbered ? pageNumber : 0,
+            };
+            IReadOnlyList<Element> number = numbered ? layouter.PageNumber(slide, pageNumber) : [];
             page.Elements.AddRange(body.Elements);
             page.Elements.AddRange(number);
             page.Steps.AddRange(body.Steps.Select(s => (IReadOnlyList<Element>)s.Concat(number).ToList()));
@@ -108,16 +118,24 @@ public sealed class Compilation
         return new Compilation(tree, deck, slides, diagnostics, laidOut, cache, fonts);
     }
 
-    /// <summary>What a slide's layout depends on besides its own text.</summary>
+    /// <summary>
+    /// What every slide's layout depends on, made once a compilation: the theme (its colors and names print; its
+    /// backdrops are drawings, so their text goes in as well, and its frames).
+    /// </summary>
+    private static string LookOf(Deck deck)
+    {
+        var backdrops = string.Join("|", deck.Theme.Backdrops.OrderBy(kv => kv.Key).Select(kv => kv.Key + ":" + string.Join("\n", kv.Value.Lines)));
+        var frames = string.Join("|", deck.Theme.Frames.OrderBy(kv => kv.Key).Select(kv => kv.Key + ":" + kv.Value));
+        return $"{deck.Theme}|{backdrops}|{frames}";
+    }
+
+    /// <summary>What a slide's layout depends on besides its own text and the theme: its section, where it shows it.</summary>
     private static string ContextOf(Deck deck, Slide slide)
     {
         var s = slide.Section;
         var showsSection = slide.Kind.Name == "divider" || (deck.Theme.SectionLabel && slide.Kind.Name != "cover");
         var section = showsSection && s is not null ? $"{s.Ordinal}|{s.Title}|{s.Story?.Plain}" : "";
-        // The theme prints its colors and names; its backdrops are drawings, so their text goes in as well.
-        var backdrops = string.Join("|", deck.Theme.Backdrops.OrderBy(kv => kv.Key).Select(kv => kv.Key + ":" + string.Join("\n", kv.Value.Lines)));
-        var frames = string.Join("|", deck.Theme.Frames.OrderBy(kv => kv.Key).Select(kv => kv.Key + ":" + kv.Value));
-        return $"{deck.Theme}|{backdrops}|{frames}|{section}";
+        return section;
     }
 
     /// <summary>

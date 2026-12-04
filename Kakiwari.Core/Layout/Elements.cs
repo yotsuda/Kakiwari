@@ -158,6 +158,13 @@ public sealed class SlideLayout
     public required Rgb Background { get; init; }
     public List<Element> Elements { get; } = [];
     public List<Diagnostic> Diagnostics { get; } = [];
+    /// <summary>
+    /// Laid out in this compilation, not taken from the cache: what changed. A slide that was not, with the same
+    /// page number, draws the same picture as before (what the preview need not render again).
+    /// </summary>
+    public bool Fresh { get; init; }
+    /// <summary>The number the slide carries (0: none, a skipped slide).</summary>
+    public int PageNumber { get; init; }
     /// <summary>How many of the first elements are the theme's backdrop, drawn under the rest.</summary>
     public int Backdrop { get; set; }
 
