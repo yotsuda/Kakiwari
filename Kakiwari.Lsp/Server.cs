@@ -515,20 +515,30 @@ public sealed class Server(JsonRpc rpc)
                     "side" => new[] { ("left", "The picture on the left."), ("right", "The picture on the right.") },
                     "direction" => new[] { ("right", "Arrows run left to right."), ("down", "Arrows run top to bottom.") },
                     "tone" => Spec.Tones.Select(t => (t, "A tone.")),
+                    "theme" when headerWord == "deck" => Looks.Names.Select(n => Looks.Get(n)!)
+                        .Select(l => (l.Name, Say(l.Description, l.Ja) + Say($" Palette: `{l.Palette}`.", $" パレット: `{l.Palette}`"))),
                     _ => [],
                 };
             }
         }
 
+        // A word that takes one of a few values (`theme`, `motion`, `tone` …) is put in with its space, and the
+        // values are offered at once.
+        var chained = typingFirstWord && indent > 0;
         return items.Select((i, n) => new
         {
             label = i.Label,
             kind = 14, // keyword
             documentation = new { kind = "markdown", value = i.Doc },
             sortText = n.ToString("D3"),
+            insertText = chained && TakesAValue.Contains(i.Label) ? i.Label + " " : null,
+            command = chained && TakesAValue.Contains(i.Label) ? new { title = "", command = "editor.action.triggerSuggest" } : null,
             textEdit = kindWord is { } w ? new { range = Range(text, w), newText = i.Label } : null,
         }).ToArray();
     }
+
+    /// <summary>The words whose value is one of a few the completion offers.</summary>
+    private static readonly HashSet<string> TakesAValue = ["theme", "motion", "section-label", "fit", "focus", "side", "direction", "tone"];
 
     /// <summary>The words a slide of this kind takes: its fields, and `edge` where it draws arrows.</summary>
     private static IEnumerable<(string, string)> SlideWords(KindSpec kind) =>

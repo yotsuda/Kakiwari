@@ -37,6 +37,7 @@ public class LspTests
 
     private const string Uri = "file:///c:/decks/test.kwr";
     private const string SplitUri = "file:///c:/decks/split.kwr";
+    private const string ThemeUri = "file:///c:/decks/theme.kwr";
 
     private const string Text = "deck T\n  goal g\n  audience a\n\nslide text/statement\n  point one\n\nslide text/statement\n  point two\n";
 
@@ -170,6 +171,22 @@ public class LspTests
         var fields = await rpc.InvokeWithParameterObjectAsync<JsonElement>("textDocument/completion",
             new { textDocument = new { uri = Uri }, position = new { line = 5, character = 3 } });
         Assert.Contains("point", fields.EnumerateArray().Select(i => i.GetProperty("label").GetString()));
+
+        // The brief's `theme`: put in with its space and the values offered at once; after it, the themes.
+        await rpc.NotifyWithParameterObjectAsync("textDocument/didOpen", new
+        {
+            textDocument = new { uri = ThemeUri, languageId = "kakiwari", version = 1, text = "deck d\n  th\n  theme \n\nslide text/statement\n  point p\n" },
+        });
+        Take(client.Diagnostics);
+        Take(client.Previews);
+        var briefWords = await rpc.InvokeWithParameterObjectAsync<JsonElement>("textDocument/completion",
+            new { textDocument = new { uri = ThemeUri }, position = new { line = 1, character = 4 } });
+        var themeWord = briefWords.EnumerateArray().Single(i => i.GetProperty("label").GetString() == "theme");
+        Assert.Equal("theme ", themeWord.GetProperty("insertText").GetString());
+        Assert.Equal("editor.action.triggerSuggest", themeWord.GetProperty("command").GetProperty("command").GetString());
+        var themes = await rpc.InvokeWithParameterObjectAsync<JsonElement>("textDocument/completion",
+            new { textDocument = new { uri = ThemeUri }, position = new { line = 2, character = 8 } });
+        Assert.Equal(Kakiwari.Language.Looks.Names, themes.EnumerateArray().Select(i => i.GetProperty("label").GetString()!).ToList());
 
         // Completion inside a split: the kinds a panel can be, and inside a panel the words of its kind.
         await rpc.NotifyWithParameterObjectAsync("textDocument/didOpen", new
