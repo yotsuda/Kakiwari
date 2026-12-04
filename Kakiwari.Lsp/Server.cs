@@ -179,7 +179,6 @@ public sealed class Server(JsonRpc rpc)
             "vivid" => Say("white, saturated: blue, orange, green, red, purple, yellow", "白、鮮やか: 青、橙、緑、赤、紫、黄"),
             _ => Say("dark: orange, blue, green, red, purple, yellow", "暗い地: 橙、青、緑、赤、紫、黄"),
         },
-        colors = Hues.Preset(n)!.Select(l => l.Color.Hex).ToArray(),
     }).ToArray();
 
     /// <summary>A preset written into the `colors` block on <c>line</c>: the lines to replace and the new text.</summary>

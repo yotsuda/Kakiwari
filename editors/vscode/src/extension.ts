@@ -73,9 +73,9 @@ const pendingAdjust = new Map<string, ReturnType<typeof setTimeout>>();
  */
 async function choosePreset(uri: string, line: number): Promise<void> {
     if (!client) return;
-    const presets = await client.sendRequest<{ name: string; description: string; colors: string[] }[]>('kakiwari/presets', {});
+    const presets = await client.sendRequest<{ name: string; description: string }[]>('kakiwari/presets', {});
     const picked = await vscode.window.showQuickPick(
-        presets.map(p => ({ label: p.name, description: p.description, detail: p.colors.join('  ') })),
+        presets.map(p => ({ label: p.name, description: p.description })),
         { placeHolder: vscode.l10n.t('Kakiwari: a preset for every color role (lines marked @fixed are kept)') });
     if (!picked) return;
     const answer = await client.sendRequest<{ start?: number; end?: number; text?: string }>('kakiwari/preset', { uri, line, name: picked.label });
