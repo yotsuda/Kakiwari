@@ -83,8 +83,10 @@ export class Preview {
     }
 
     show(uri: string, message: PreviewMessage | undefined): void {
-        this.uri = uri;
         this.panel.reveal(undefined, true);
+        // The deck shown already (its editor came to the front, as a click here brings it): kept as it is, scrolled where it was.
+        if (uri === this.uri) return;
+        this.uri = uri;
         void this.panel.webview.postMessage({ type: 'reset' });
         if (message) this.update(message);
     }
