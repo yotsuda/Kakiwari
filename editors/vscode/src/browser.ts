@@ -39,6 +39,8 @@ export class PresentationBrowser {
             child.on('exit', () => { if (this.process === child) this.close(); });
 
             await this.send('Browser.grantPermissions', { origin, permissions: ['windowManagement'] });
+            // Told when a window closes: the show ended (or was closed) and no window is left, the browser goes too.
+            await this.send('Target.setDiscoverTargets', { discover: true });
             const main = await this.attach(u => u.startsWith(origin) && !u.includes('#presenter'));
             await this.loaded(main);
             await this.key(main, 'p');   // the page starts presenting at its first key ("?present")
@@ -64,6 +66,14 @@ export class PresentationBrowser {
         this.input = undefined;
     }
 
+    /** No page left (the show ended, or its windows were closed): the browser of its own is not left running. */
+    private async quitIfNoWindow(): Promise<void> {
+        try {
+            const { targetInfos } = await this.send('Target.getTargets');
+            if (!targetInfos.some((t: { type: string }) => t.type === 'page')) this.close();
+        } catch { /* gone already */ }
+    }
+
     // ---- the protocol: JSON messages, each ended by a NUL byte, on file descriptors 3 (in) and 4 (out) ----
 
     private read(output: Readable): void {
@@ -75,6 +85,7 @@ export class PresentationBrowser {
             while ((end = buffer.indexOf('\0')) >= 0) {
                 const message = JSON.parse(buffer.slice(0, end));
                 buffer = buffer.slice(end + 1);
+                if (message.method === 'Target.targetDestroyed') void this.quitIfNoWindow();
                 const waiting = message.id !== undefined ? this.pending.get(message.id) : undefined;
                 if (!waiting) continue;
                 this.pending.delete(message.id);

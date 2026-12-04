@@ -12,8 +12,8 @@
     start: 'クリックかキーで発表を始めます',
     pressAgain: '許可しました。もう一度 P を押すと発表を始めます',
     fullscreen: 'クリックかキーで全画面にします',
-    next: '次', step: (a, b) => `段 ${a} / ${b}`, last: '(最後のスライド。次は黒い画面)', over: '(終わり)',
-    noNotes: '（ノートなし）', end: 'スライドショーの終わり（← で戻る）', black: '黒画面（B で戻る）', white: '白画面（W で戻る）',
+    next: '次', step: (a, b) => `段 ${a} / ${b}`, last: '(最後のスライド。次は黒い画面)', over: '(次で発表を終える)',
+    noNotes: '（ノートなし）', end: 'スライドショーの終わり（→ で終了、← で戻る）', black: '黒画面（B で戻る）', white: '白画面（W で戻る）',
     plan: m => `予定 ${m} 分`, notStarted: '最初のクリックで計り始めます', ahead: '先行', behind: '遅れ',
     swap: '⇄ 画面を入れ替え (S)', showSlides: '▶ スライドショーを表示 (S)', showPresenter: '☰ 発表者ツールを表示 (S)',
     move: n => `スライドショー: 画面 ${n} · 次へ (M)`,
@@ -24,8 +24,8 @@
     start: 'Click or press a key to start presenting',
     pressAgain: 'Allowed. Press P again to start presenting',
     fullscreen: 'Click or press a key to go full screen',
-    next: 'Next', step: (a, b) => `step ${a} / ${b}`, last: '(last slide: next is a black screen)', over: '(the end)',
-    noNotes: '(no notes)', end: 'End of the slides (← to go back)', black: 'Black screen (B to return)', white: 'White screen (W to return)',
+    next: 'Next', step: (a, b) => `step ${a} / ${b}`, last: '(last slide: next is a black screen)', over: '(next: the show ends)',
+    noNotes: '(no notes)', end: 'End of the slides (→ to finish, ← to go back)', black: 'Black screen (B to return)', white: 'White screen (W to return)',
     plan: m => `Plan ${m} min`, notStarted: 'the timer starts at the first click', ahead: 'ahead', behind: 'behind',
     swap: '⇄ Swap screens (S)', showSlides: '▶ Show the slides (S)', showPresenter: '☰ Show the presenter view (S)',
     move: n => `Slides on screen ${n} · next (M)`,
@@ -152,13 +152,22 @@
     if (!isPopup && how !== 'hash') history.replaceState(null, '', '#' + (state.i + 1));
   }
 
+  // Past the black screen at the end: the show is over. The presenter's window closes, the full screen ends, and the
+  // window closes itself (an app window, opened with one page in its history, may; a browser tab keeps the page).
+  function endShow() {
+    if (popup && !popup.closed) popup.close();
+    popup = null;
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => { });
+    window.close();
+  }
+
   // Either window: a command. The popup sends it to the main window, which owns the state.
   function command(name, arg) {
     if (isPopup) { window.opener.postMessage({ kakiwari: 'command', name, arg }, delegate()); return; }
     switch (name) {
       case 'next':
         if (!state.t0 && presenting()) state.t0 = Date.now();   // the clock starts with the first press on
-        if (state.ended) return;
+        if (state.ended) { endShow(); return; }
         if (state.j + 1 < steps[state.i].length) apply(s => { s.j++; s.blank = ''; }, 'next');
         else if (state.i + 1 < slides.length) apply(s => { s.i++; s.j = 0; s.blank = ''; });
         else apply(s => { s.ended = true; });
