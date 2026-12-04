@@ -1,6 +1,7 @@
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
+import { exec } from 'child_process';
 import * as vscode from 'vscode';
 import { LanguageClient, LanguageClientOptions, ServerOptions } from 'vscode-languageclient/node';
 import { Presenter } from './present';
@@ -37,6 +38,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
         vscode.commands.registerCommand('kakiwari.exportHtml', () => exportAs('html')),
         vscode.commands.registerCommand('kakiwari.exportPdf', () => exportAs('pdf')),
         vscode.commands.registerCommand('kakiwari.present', () => present(context)),
+    vscode.commands.registerCommand('kakiwari.installMcp', () => installMcp(context)),
         vscode.commands.registerCommand('kakiwari.nextKind', () => stepKind(1, 'kind')),
         vscode.commands.registerCommand('kakiwari.previousKind', () => stepKind(-1, 'kind')),
         vscode.commands.registerCommand('kakiwari.nextCategory', () => stepKind(1, 'category')),
@@ -247,6 +249,65 @@ async function stepKind(step: number, by: 'kind' | 'category'): Promise<void> {
     if (ok) {
         const p = at.range.start.translate(0, offset);
         editor.selection = new vscode.Selection(p, p);
+    }
+}
+
+/**
+ * "Install the MCP server for Claude Code": the MCP server this extension carries (mcp/) copied to a place of
+ * its own that outlives the extension's updates (%LOCALAPPDATA%\Kakiwari\mcp, as tools/Deploy-Mcp.ps1 uses),
+ * and registered with Claude Code for the user. A file a running server holds is renamed aside, not
+ * overwritten (Windows will not overwrite it): running servers keep their files, the next start runs the new.
+ */
+async function installMcp(context: vscode.ExtensionContext): Promise<void> {
+    const exeName = process.platform === 'win32' ? 'kakiwari-mcp.exe' : 'kakiwari-mcp';
+    const source = path.join(context.extensionPath, 'mcp');
+    if (!fs.existsSync(path.join(source, exeName))) {
+        void vscode.window.showErrorMessage(vscode.l10n.t('Kakiwari: this extension has no MCP server inside it (build it with tools/Package-And-Install.ps1).'));
+        return;
+    }
+    const home = process.env.LOCALAPPDATA ?? path.join(os.homedir(), process.platform === 'darwin' ? 'Library/Application Support' : '.local/share');
+    const target = path.join(home, 'Kakiwari', 'mcp');
+    const exe = path.join(target, exeName);
+    try {
+        await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: vscode.l10n.t('Kakiwari: installing the MCP server…') }, async () => {
+            copyAside(source, target, new Date().toISOString().replace(/\D/g, '').slice(0, 14));
+        });
+    } catch (e) {
+        void vscode.window.showErrorMessage(vscode.l10n.t('Kakiwari: could not install the MCP server: {0}', String(e)));
+        return;
+    }
+    const add = `claude mcp add --scope user kakiwari -- "${exe}"`;
+    const run = (command: string) => new Promise<boolean>(resolve => exec(command, { windowsHide: true }, error => resolve(!error)));
+    // Registered before (another place, an older name): taken off first, so the add does not fail on the name.
+    await run('claude mcp remove --scope user kakiwari');
+    if (await run(add)) {
+        void vscode.window.showInformationMessage(vscode.l10n.t('Kakiwari: the MCP server is in {0} and registered with Claude Code. A Claude Code started from now on uses it (in one already open: /mcp, then Reconnect).', target));
+        return;
+    }
+    const copy = vscode.l10n.t('Copy the command');
+    const picked = await vscode.window.showWarningMessage(
+        vscode.l10n.t('Kakiwari: the MCP server is in {0}, but the claude command was not found. Register it by running this:', target) + `\n${add}`, copy);
+    if (picked === copy) await vscode.env.clipboard.writeText(add);
+}
+
+/** Copies a folder's files over another's; a file in use there is renamed `*.old-<stamp>` first. Old ones nothing holds are deleted. */
+function copyAside(from: string, to: string, stamp: string): void {
+    fs.mkdirSync(to, { recursive: true });
+    for (const entry of fs.readdirSync(to, { withFileTypes: true })) {
+        if (entry.isFile() && /\.old-\d+$/.test(entry.name)) {
+            try { fs.unlinkSync(path.join(to, entry.name)); } catch { /* still held: next time */ }
+        }
+    }
+    for (const entry of fs.readdirSync(from, { withFileTypes: true })) {
+        const source = path.join(from, entry.name);
+        const target = path.join(to, entry.name);
+        if (entry.isDirectory()) { copyAside(source, target, stamp); continue; }
+        try {
+            fs.copyFileSync(source, target);
+        } catch {
+            fs.renameSync(target, `${target}.old-${stamp}`);
+            fs.copyFileSync(source, target);
+        }
     }
 }
 

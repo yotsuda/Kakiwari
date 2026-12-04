@@ -6,3 +6,4 @@ node_modules/
 .vs/
 *.user
 editors/vscode/server/
+editors/vscode/mcp/

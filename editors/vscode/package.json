@@ -96,6 +96,11 @@
         "category": "Kakiwari"
       },
       {
+        "command": "kakiwari.installMcp",
+        "title": "%command.installMcp%",
+        "category": "Kakiwari"
+      },
+      {
         "command": "kakiwari.present",
         "title": "%command.present%",
         "category": "Kakiwari",

@@ -1,4 +1,4 @@
-# Builds the Kakiwari VS Code extension with the language server inside it, and installs it into this
+# Builds the Kakiwari VS Code extension with the language server and the MCP server inside it, and installs it into this
 # machine's VS Code.
 #
 # Run it after changing the compiler (Kakiwari.Core / Kakiwari.Lsp) or the extension (editors/vscode),
@@ -19,6 +19,10 @@ try {
     $rid = [System.Runtime.InteropServices.RuntimeInformation]::RuntimeIdentifier
     dotnet publish ..\..\Kakiwari.Lsp\Kakiwari.Lsp.csproj -c Release -r $rid --no-self-contained -o server --nologo -v q
     if ($LASTEXITCODE -ne 0) { throw 'dotnet publish failed' }
+    # The MCP server ships beside it, in mcp/: the command "Install the MCP server for Claude Code" copies it out.
+    if (Test-Path mcp) { Remove-Item mcp -Recurse -Force }
+    dotnet publish ..\..\Kakiwari.Mcp\Kakiwari.Mcp.csproj -c Release -r $rid --no-self-contained -o mcp --nologo -v q
+    if ($LASTEXITCODE -ne 0) { throw 'dotnet publish failed (mcp)' }
 
     npm run build
     if ($LASTEXITCODE -ne 0) { throw 'npm run build failed' }
