@@ -17,6 +17,24 @@ public class McpTests : IDisposable
     private static string Text(IEnumerable<ContentBlock> blocks) => string.Join("\n", blocks.OfType<TextContentBlock>().Select(b => b.Text));
 
     [Fact]
+    public void The_guide_comes_in_parts_each_small_enough_to_read_at_once()
+    {
+        // trials7: the guide and the reference together (56 KB) went past a tool's output and had to be read again.
+        var parts = new[] { "write", "kinds", "reference" }.ToDictionary(p => p, DeckTools.ReadGuide);
+        Assert.All(parts.Values, text => Assert.InRange(System.Text.Encoding.UTF8.GetByteCount(text), 5_000, 25_000));
+        Assert.Contains("## 1. The brief", parts["write"]);
+        Assert.Contains("### Themes", parts["write"]);
+        Assert.DoesNotContain("## 3.", parts["write"]);
+        Assert.Contains("## 3. Pick the kind", parts["kinds"]);
+        Assert.Contains("## 4. Fill in the content", parts["kinds"]);
+        Assert.StartsWith("# Reference", parts["reference"]);
+        // Nothing of the guide is lost between the two.
+        var guide = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "docs", "GUIDE_FOR_LLM.md")).Replace("\r\n", "\n");
+        foreach (var heading in guide.Split('\n').Where(l => l.StartsWith("## ")))
+            Assert.True(parts["write"].Contains(heading) || parts["kinds"].Contains(heading), heading);
+    }
+
+    [Fact]
     public void A_deck_with_an_error_is_not_written()
     {
         var lines = string.Join("\n", Enumerable.Range(1, 30).Select(i => $"    line {i}"));
@@ -102,6 +120,6 @@ public class McpTests : IDisposable
             Assert.True(new FileInfo(Path.ChangeExtension(Deck, "." + format)).Length > 0);
         }
         Assert.StartsWith("There is no format", DeckTools.Export(Deck, "key"));
-        Assert.Contains("# Reference", DeckTools.ReadGuide());
+        Assert.Contains("# Reference", DeckTools.ReadGuide("reference"));
     }
 }
