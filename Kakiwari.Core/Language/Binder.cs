@@ -278,7 +278,9 @@ public sealed class Binder
                     else if (child.ChildNodes().FirstOrDefault(n => n.Kind == SyntaxKind.CodeBlock) is { } fence)
                     {
                         var backdrops = theme.Backdrops.ToDictionary(kv => kv.Key, kv => kv.Value);
-                        backdrops[plain] = ReadCode(fence);
+                        // Written in a template, its lines are in another file: what is said of it goes to the deck's `template` line.
+                        var code = ReadCode(fence);
+                        backdrops[plain] = external is { } at ? code with { Span = at, LineSpans = code.LineSpans.Select(_ => at).ToList() } : code;
                         theme = theme with { Backdrops = backdrops };
                     }
                     else if (child.ChildNodes().Any())

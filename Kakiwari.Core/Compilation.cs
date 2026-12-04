@@ -102,6 +102,8 @@ public sealed class Compilation
                 "Install the family, or name one that is installed. Lines break where the installed font puts them."));
         }
 
+        // The same finding from every slide (a backdrop's mistake, drawn under each) is one finding.
+        diagnostics = diagnostics.Distinct().ToList();
         diagnostics.Sort((a, b) => a.Span.Start.CompareTo(b.Span.Start));
         return new Compilation(tree, deck, slides, diagnostics, laidOut, cache, fonts);
     }

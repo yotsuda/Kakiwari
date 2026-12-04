@@ -92,7 +92,8 @@ public sealed partial class SlideLayouter
     private void Backdrop()
     {
         var role = RoleOf(_slide);
-        if (role is null || !deck.Theme.Backdrops.TryGetValue(role, out var code) || ParseSvg(code, []) is not { } svg) return;
+        if (role is null || !deck.Theme.Backdrops.TryGetValue(role, out var code)) return;
+        if (ParseSvg(code, code.Span.Length > 0 ? _out.Diagnostics : []) is not { } svg) return;
         var (vx, vy, vw, vh) = ViewBox(svg);
         var (sx, sy) = (W / vw, H / vh);
         var state = new DrawingState { Code = code, Frame = (0, 0, W, H), Root = svg };
@@ -100,7 +101,12 @@ public sealed partial class SlideLayouter
         var paint = new Paint(null, null, 1, 1, false, false, false, 16, false, "start", "auto");
         var findings = _out.Diagnostics.Count;
         foreach (var child in svg.Elements()) DrawSvg(child, matrix, paint, state);
+        // A backdrop runs past the slide's edges and under its words on purpose: of what the drawing checks say, only
+        // its mistakes are kept (a color not known, one outside the palette), and only for a backdrop written in the
+        // deck or its template; the presets are held to their rules by tests.
+        var said = _out.Diagnostics.Skip(findings).Where(d => code.Span.Length > 0 && d.Code is "KW202" or "KW204" or "KW206" or "KW325").ToList();
         _out.Diagnostics.RemoveRange(findings, _out.Diagnostics.Count - findings);
+        _out.Diagnostics.AddRange(said);
         _out.Backdrop = _out.Elements.Count;
     }
 

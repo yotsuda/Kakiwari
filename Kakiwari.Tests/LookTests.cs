@@ -127,6 +127,29 @@ public class LookTests
     }
 
     [Fact]
+    public void A_mistake_in_a_backdrop_of_ones_own_is_reported_once()
+    {
+        // A color no one knows, in a backdrop drawn under every content slide: one finding, at its line.
+        const string deck = "deck d\n\ntheme\n  backdrop base\n    ```svg\n    <svg viewBox=\"0 0 1920 1080\"><rect x=\"0\" y=\"0\" width=\"40\" height=\"1080\" fill=\"skyblu\"/><circle cx=\"1920\" cy=\"0\" r=\"300\" fill=\"color2\"/></svg>\n    ```\n\nslide text/statement\n  point one\n\nslide text/statement\n  point two\n";
+        var c = Compilation.Create(deck);
+        var unknown = Assert.Single(c.Diagnostics, d => d.Code == "KW325");
+        Assert.Contains("skyblu", deck.Substring(unknown.Span.Start, unknown.Span.Length));
+        Assert.DoesNotContain(c.Diagnostics, d => d.Code == "KW320");   // past the slide's edge on purpose: not reported
+        // Not well-formed: reported, once.
+        Assert.Single(Compilation.Create(deck.Replace("</svg>", "")).Diagnostics, d => d.Code == "KW202");
+        // The presets say nothing of themselves.
+        Assert.DoesNotContain(Compilation.Create("deck d\n  theme arc\n\nslide text/statement\n  point p\n").Diagnostics, d => d.Code is "KW320" or "KW325" or "KW202");
+    }
+
+    [Fact]
+    public void An_empty_colors_block_is_the_theme_s_palette_to_the_editor()
+    {
+        const string deck = "deck d\n  theme horizon\n  colors\n\nslide text/statement\n  point p\n";
+        Assert.Equal(("ocean", true), ColorsEditor.PresetOf(deck, 2, "ocean"));
+        Assert.Equal("paper", ColorsEditor.StepPreset(deck, 2, 1, "ocean").Name);   // the next after ocean, alphabetically
+    }
+
+    [Fact]
     public void A_side_headline_stands_in_a_column_and_the_content_beside_it()
     {
         foreach (var look in Looks.Names.Where(n => Looks.Get(n)!.Headline.Side))

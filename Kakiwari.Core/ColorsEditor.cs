@@ -52,13 +52,14 @@ public static class ColorsEditor
 
     /// <summary>
     /// The preset the block is, or is nearest (its colors as close as can be to one of the presets): the name,
-    /// and whether it is that preset exactly. A block with no colors in it is `paper`, the deck's default.
+    /// and whether it is that preset exactly. A block with no colors in it is <paramref name="unwritten"/>: the
+    /// palette the deck has without one (its theme's, `paper` for `plain`).
     /// </summary>
-    public static (string Name, bool Exact) PresetOf(string text, int colorsLine)
+    public static (string Name, bool Exact) PresetOf(string text, int colorsLine, string unwritten = "paper")
     {
         var (all, _, start, end) = Read(text, colorsLine);
         var free = all.Where(e => !e.Fixed).ToList();
-        if (free.Count == 0) return ("paper", true);
+        if (free.Count == 0) return (unwritten, true);
         // Exactly a preset: the block is what writing that preset into it gives (its fixed lines and all).
         var block = string.Join("\n", text.Split('\n').Skip(start).Take(end - start).Select(l => l.TrimEnd('\r'))) + "\n";
         if (Hues.Names.FirstOrDefault(n => Preset(text, colorsLine, n)?.Text == block) is { } exact) return (exact, true);
@@ -75,9 +76,9 @@ public static class ColorsEditor
     /// the presets in their order, with ends. A block that has been changed by hand steps to the preset it is
     /// nearest first. The name it steps to and the edit; or, at an end, which end.
     /// </summary>
-    public static (string? Name, (int Start, int End, string Text)? Edit, string? End) StepPreset(string text, int colorsLine, int step)
+    public static (string? Name, (int Start, int End, string Text)? Edit, string? End) StepPreset(string text, int colorsLine, int step, string unwritten = "paper")
     {
-        var (now, exact) = PresetOf(text, colorsLine);
+        var (now, exact) = PresetOf(text, colorsLine, unwritten);
         var names = Hues.Names.ToList();
         var target = exact ? names.IndexOf(now) + Math.Sign(step) : names.IndexOf(now);
         if (target < 0) return (null, null, "first");

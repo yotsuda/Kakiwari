@@ -218,8 +218,8 @@ public sealed class Server(JsonRpc rpc)
         try
         {
             if (!_documents.TryGetValue(p.GetProperty("uri").GetString()!, out var doc) || doc.Compilation is not { } c) return new { };
-            var (name, edit, end) = ColorsEditor.StepPreset(c.Tree.Text.Text, p.GetProperty("line").GetInt32(), p.GetProperty("step").GetInt32());
-            return end is not null ? new { end, name = ColorsEditor.PresetOf(c.Tree.Text.Text, p.GetProperty("line").GetInt32()).Name }
+            var (name, edit, end) = ColorsEditor.StepPreset(c.Tree.Text.Text, p.GetProperty("line").GetInt32(), p.GetProperty("step").GetInt32(), Unwritten(c));
+            return end is not null ? new { end, name = ColorsEditor.PresetOf(c.Tree.Text.Text, p.GetProperty("line").GetInt32(), Unwritten(c)).Name }
                 : edit is var (start, stop, text) ? new { name, start, end = stop, text, version = doc.Version, place = Hues.Names.ToList().IndexOf(name!) + 1, of = Hues.Names.Count }
                 : new { };
         }
@@ -635,7 +635,7 @@ public sealed class Server(JsonRpc rpc)
                 lenses.Add(new
                 {
                     range = Range(text, new TextSpan(at, 0)),
-                    command = new { title = PresetTitle(text.Text, line), command = "kakiwari.choosePreset", arguments = new object[] { uri, line } },
+                    command = new { title = PresetTitle(text.Text, line, Unwritten(c)), command = "kakiwari.choosePreset", arguments = new object[] { uri, line } },
                 });
             }
             return lenses;
@@ -647,9 +647,12 @@ public sealed class Server(JsonRpc rpc)
     }
 
     /// <summary>What the CodeLens over a `colors` line says: the preset it is (or is nearest) and how to change it.</summary>
-    private string PresetTitle(string text, int line)
+    /// <summary>The palette a deck has where its `colors` say nothing: its theme's (`paper` for `plain`).</summary>
+    private static string Unwritten(Compilation c) => Looks.Get(c.Deck.Theme.Look)?.Palette ?? "paper";
+
+    private string PresetTitle(string text, int line, string unwritten)
     {
-        var (name, exact) = ColorsEditor.PresetOf(text, line);
+        var (name, exact) = ColorsEditor.PresetOf(text, line, unwritten);
         return exact
             ? Say($"Colors: {name} · Ctrl+Shift+↑/↓ to change · choose…", $"色: {name} · Ctrl+Shift+↑/↓ で切り替え · 一覧から選ぶ…")
             : Say($"Colors: adjusted, nearest {name} · Ctrl+Shift+↑/↓ to a preset · choose…", $"色: 調整済み（{name} に近い） · Ctrl+Shift+↑/↓ でプリセットへ · 一覧から選ぶ…");
