@@ -8,8 +8,8 @@ deck 空はなぜ青いのか
     color2 #FF7A1A
     color3 #1DB954
     color4 #FF3B2F
-    color5 #8A4DFF
-    color6 #FFD21F
+    color5 #FFD21F
+    inv-emphasis #2F79F1
 
 slide deck/cover
   point 空はなぜ青く、夕焼けはなぜ赤いのか
@@ -68,7 +68,7 @@ slide picture/drawing
   ```
 
 slide picture/drawing @build
-  tone dark
+  tone inverse
   point 空気の粒は、**青い光**{blue}をよく散らす
   note 太陽の白い光が粒に当たると、青は四方へ、赤はまっすぐ進む。
   ```svg

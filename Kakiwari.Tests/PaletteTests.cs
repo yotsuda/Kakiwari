@@ -8,7 +8,7 @@ public class PaletteTests
     private static List<RectElement> Rects(Compilation c, int slide = 0) => c.Slides[slide].Elements.OfType<RectElement>().ToList();
 
     [Fact]
-    public void Every_preset_reads_and_its_six_are_told_apart_by_name()
+    public void Every_preset_reads_and_its_five_are_told_apart_by_name()
     {
         var problems = new List<string>();
         foreach (var name in Hues.Names)
@@ -24,15 +24,19 @@ public class PaletteTests
             Need("subtext/surface", t.Muted, t.Bg2, 4.5);
             Need("emphasis/background", t.Accent, t.Bg, 3);
             Need("on-emphasis/emphasis", t.OnAccent, t.Accent, 4.5);
+            var inverse = t.For("inverse");                                       // the page the other way round
+            Need("inv-emphasis/text", inverse.Accent, inverse.Bg, 3);
+            Need("words on inv-emphasis", inverse.OnAccent, inverse.Accent, 4.5);
+            Need("subtext on the inverse page", inverse.Muted, inverse.Bg, 4.5);
             var names = Hues.SlotNames.Select(s => Hues.NameOf(t.Hues.Area(s)!.Value)).ToList();
-            if (names.Distinct().Count() != 6) problems.Add($"{name}: six names {string.Join(",", names)}");
+            if (names.Distinct().Count() != Hues.Size) problems.Add($"{name}: five names {string.Join(",", names)}");
             if (Rgb.Distance(t.Fg, t.Accent) < 25) problems.Add($"{name}: text and emphasis alike");
         }
-        Assert.Empty(problems);
+        Assert.True(problems.Count == 0, string.Join("\n", problems));
     }
 
     [Fact]
-    public void Colors_written_from_a_preset_are_that_preset_and_a_color_outside_the_six_is_reported()
+    public void Colors_written_from_a_preset_are_that_preset_and_a_color_outside_the_five_is_reported()
     {
         // A preset written out is the preset: its grounds, its text, its emphasis.
         static string Block(string preset) => "deck d\n  colors\n" + string.Concat(Hues.Preset(preset)!.Select(l => $"    {l.Role} {l.Color.Hex}\n"));
@@ -45,12 +49,12 @@ public class PaletteTests
         Assert.True(ink.Deck.Theme.Bg.Luminance < 0.05);   // ink is the dark one
         // No colors written: paper.
         Assert.Equal(Theme.Get("paper").Bg, Compilation.Create("slide text/statement\n  point p\n").Deck.Theme.Bg);
-        // A name the six lack is its standard tone, and the step outside the palette is reported; a role never is.
+        // A name the five lack is its standard tone, and the step outside the palette is reported; a role never is.
         var teal = Compilation.Create(Block("classic") + "\nslide list/cards\n  point p\n  - A @color(teal)\n  - B @color(color2)\n");
         Assert.Single(teal.Diagnostics, d => d.Code == "KW206" && d.Message.Contains("`teal`"));
         var bar = teal.Slides[0].Elements.OfType<RectElement>().First(r => r.H <= 10 && r.W > 100);
         Assert.Equal(teal.Deck.Theme.Hues.Color("teal"), bar.Fill);
-        Assert.Equal(6, Hues.Get("classic")!.OrderNames.Count);
+        Assert.Equal(5, Hues.Get("classic")!.OrderNames.Count);
         // `@fixed` is the editor's: the deck reads the color as written.
         Assert.DoesNotContain(Compilation.Create("deck d\n  colors\n    emphasis #1B3A6B @fixed\n\nslide text/statement\n  point p\n").Diagnostics, d => d.Severity == Severity.Error);
     }

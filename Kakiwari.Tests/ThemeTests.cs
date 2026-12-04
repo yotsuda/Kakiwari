@@ -65,15 +65,15 @@ public class ThemeTests : IDisposable
         Assert.Equal(Rgb.Parse("#0B5394"), corporate.Deck.Theme.Accent);   // dark enough to stand as it is
         Assert.Equal(Hues.Reference["yellow"], corporate.Deck.Theme.Hues.Area("yellow"));   // a color by name, in its standard tone
         Assert.Equal(Hues.Reference["yellow"], corporate.Deck.Theme.Hues.Area("color2"));
-        Assert.Equal(6, Hues.SlotNames.Select(s => corporate.Deck.Theme.Hues.Area(s)).Distinct().Count());   // the other four made to go with them
+        Assert.Equal(5, Hues.SlotNames.Select(s => corporate.Deck.Theme.Hues.Area(s)).Distinct().Count());   // the other three made to go with them
         Assert.DoesNotContain(corporate.Diagnostics, d => d.Code == "KW206");
     }
 
     [Fact]
-    public void A_name_is_a_color_of_the_six_only_if_one_is_that_color()
+    public void A_name_is_a_color_of_the_five_only_if_one_is_that_color()
     {
-        // Six greens: `green` is the greenest of them; `blue` is no green renamed, but the standard blue.
-        var greens = Compile("deck d\n  colors\n    emphasis #1E6B3A\n    color2 #2E8B57\n    color3 #3CB371\n    color4 #6B8E23\n    color5 #228B22\n    color6 #8FBC8F\n\nslide text/statement\n  point p");
+        // Five greens: `green` is the greenest of them; `blue` is no green renamed, but the standard blue.
+        var greens = Compile("deck d\n  colors\n    emphasis #1E6B3A\n    color2 #2E8B57\n    color3 #3CB371\n    color4 #6B8E23\n    color5 #228B22\n\nslide text/statement\n  point p");
         var hues = greens.Deck.Theme.Hues;
         Assert.Contains(hues.Area("green")!.Value, Hues.SlotNames.Select(s => hues.Area(s)!.Value));
         Assert.Equal(Hues.Reference["blue"], hues.Area("blue"));
@@ -83,25 +83,25 @@ public class ThemeTests : IDisposable
     }
 
     [Fact]
-    public void The_six_are_the_same_on_every_slide_whatever_its_tone()
+    public void The_five_are_the_same_on_every_slide_whatever_its_tone()
     {
-        var c = Compile("deck d\n  colors\n    emphasis #C0502A\n    color4 #E8B33F\n\nslide text/statement\n  point p\n\nslide text/statement\n  tone dark\n  point q");
+        var c = Compile("deck d\n  colors\n    emphasis #C0502A\n    color4 #E8B33F\n\nslide text/statement\n  point p\n\nslide text/statement\n  tone inverse\n  point q");
         var t = c.Deck.Theme;
-        foreach (var tone in new[] { "base", "surface", "dark" })
-        {
-            Assert.Equal(Rgb.Parse("#C0502A"), t.For(tone).Accent);
+        foreach (var tone in new[] { "base", "surface", "inverse" })
             Assert.Equal(Rgb.Parse("#E8B33F"), t.For(tone).Hues.Color("color4"));
-        }
+        Assert.Equal(Rgb.Parse("#C0502A"), t.For("surface").Accent);
+        Assert.Equal(t.InvAccent, t.For("inverse").Accent);               // the inverse page's own emphasis, defined once
     }
 
     [Fact]
     public void One_color_written_makes_the_rest_go_with_it()
     {
-        // A corporate navy alone: the other five made around the wheel, its complement first.
+        // A corporate navy alone: the other four made around the wheel, its complement first; the inverse page's emphasis from it.
         var one = Compile("theme\n  colors\n    emphasis #1B3A6B\n\nslide text/statement\n  point p");
         var hues = one.Deck.Theme.Hues;
         Assert.Equal(Rgb.Parse("#1B3A6B"), one.Deck.Theme.Accent);
-        Assert.Equal(6, Hues.SlotNames.Select(s => hues.Area(s)).Distinct().Count());
+        Assert.Equal(5, Hues.SlotNames.Select(s => hues.Area(s)).Distinct().Count());
+        Assert.True(Rgb.Contrast(one.Deck.Theme.InvAccent, one.Deck.Theme.Fg) >= 3);
         var navy = Rgb.Parse("#1B3A6B").ToHsl().H;
         var second = hues.Area(hues.OrderNames[1])!.Value.ToHsl().H;
         Assert.True(Math.Abs(((second - navy) % 360 + 540) % 360 - 180) >= 175);   // 180° away: the complement

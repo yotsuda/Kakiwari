@@ -105,13 +105,15 @@ public sealed record Theme(string Name, Rgb Bg, Rgb Bg2, Rgb Fg, Rgb Muted, Rgb 
     /// <summary>The logo for the accent tone, where the usual one would vanish. Without it, accent slides show no logo.</summary>
     public string? LogoInversePath { get; init; }
     public string? Footer { get; init; }
+    /// <summary>The emphasis on an inverse page (`tone inverse`), where the text's color is the ground.</summary>
+    public Rgb InvAccent { get; init; }
     /// <summary>The preset theme the deck starts from (`theme horizon` in the brief): its name.</summary>
     public string Look { get; init; } = "plain";
     /// <summary>The backgrounds drawn under each kind of slide (base, cover, divider, closing), as SVG fences.</summary>
     public IReadOnlyDictionary<string, CodeListing> Backdrops { get; init; } = new Dictionary<string, CodeListing>();
     public bool SectionLabel { get; init; }
 
-    /// <summary>The palette: its six colors are what a chart's series, a pie's slices and parallel items take, and what <c>@color</c> names.</summary>
+    /// <summary>The palette: its five colors are what a chart's series, a pie's slices and parallel items take, and what <c>@color</c> names.</summary>
     public Hues Hues { get; init; } = Hues.Get("paper")!;
 
     /// <summary>How every built slide moves: a motion theme, chosen once for the deck.</summary>
@@ -122,13 +124,14 @@ public sealed record Theme(string Name, Rgb Bg, Rgb Bg2, Rgb Fg, Rgb Muted, Rgb 
     /// The roles a <c>colors</c> block gives colors to, by what they are for: the slide's `background`, the
     /// `surface` cards and table headers and code sit on, the body `text`, the `subtext` of notes, labels and axes,
     /// the `line` of rules and grids, the `emphasis` (a key, a strong word, a kicker, a closing slide, the first
-    /// series), the `on-emphasis` text set on it, and `color2` … `color6`, the colors of the next series and items.
+    /// series), the `on-emphasis` text set on it, `color2` … `color5`, the colors of the next series and items, and
+    /// `inv-emphasis`, the emphasis of an inverse page.
     /// </summary>
-    public static readonly IReadOnlyList<string> ColorNames = ["background", "surface", "text", "subtext", "line", "emphasis", "on-emphasis", "color2", "color3", "color4", "color5", "color6"];
+    public static readonly IReadOnlyList<string> ColorNames = ["background", "surface", "text", "subtext", "line", "emphasis", "on-emphasis", "color2", "color3", "color4", "color5", "inv-emphasis"];
 
     /// <summary>
     /// The theme with one role given a color of the author's own (a corporate color): a ground, the text, the
-    /// line, or one of the palette's six (`emphasis` is the first), which may be renamed to the color
+    /// line, or one of the palette's five (`emphasis` is the first), which may be renamed to the color
     /// name `@color` will call it by. Null when the palette has no such slot (`mono` has one).
     /// </summary>
     public Theme? WithColor(string name, Rgb c)
@@ -141,11 +144,12 @@ public sealed record Theme(string Name, Rgb Bg, Rgb Bg2, Rgb Fg, Rgb Muted, Rgb 
             case "subtext": return this with { Muted = c, Hues = Hues with { Muted = c } };
             case "on-emphasis": return this with { OnAccent = c };
             case "line": return this with { Line = c };
+            case "inv-emphasis": return this with { InvAccent = c, Hues = Hues with { Inv = c } };
         }
         if (Hues.SlotOf(name) is not { } slot) return null;
         // `mono` has the emphasis alone.
         if (slot > 0 && Hues.OrderNames.Count == 0) return null;
-        // The six are kept by role: the color written is the color drawn, everywhere in the deck.
+        // the five are kept by role: the color written is the color drawn, everywhere in the deck.
         var colors = Hues.Areas.ToDictionary(kv => kv.Key, kv => kv.Value);
         colors[name] = c;
         var theme = this with { Hues = Hues with { Colors = colors, Areas = colors } };
@@ -181,7 +185,7 @@ public sealed record Theme(string Name, Rgb Bg, Rgb Bg2, Rgb Fg, Rgb Muted, Rgb 
     /// <list type="bullet">
     /// <item>a ground or the text written: the second ground, the muted text and the line are made from them, and
     /// the text too when the written ground leaves it hard to read;</item>
-    /// <item>some of the six written: the others are made from the first written, around the color wheel, its
+    /// <item>some of the five written: the others are made from the first written, around the color wheel, its
     /// complement first, then the rest of the wheel at even steps, none close to a color written;</item>
     /// <item>the emphasis not written: made deep enough to stand out and to carry words.</item>
     /// </list>
@@ -263,11 +267,11 @@ public sealed record Theme(string Name, Rgb Bg, Rgb Bg2, Rgb Fg, Rgb Muted, Rgb 
                 t = t.WithColor("subtext", keys.Contains("subtext") ? Deepen(t.Muted) : Hues.SubtextFor(t.Bg, t.Bg2, t.Fg))!;
         }
 
-        // Some of the six written: the others made from the first written, around the wheel. A color made is part
+        // Some of the five written: the others made from the first written, around the wheel. A color made is part
         // of the definition the editor writes out, so the emphasis, when made, is made deep enough to carry words.
         var slots = Hues.SlotNames.ToList();
         var writtenSlots = slots.Where(keys.Contains).ToList();
-        if (writtenSlots.Count > 0 && writtenSlots.Count < 6 && t.Hues.OrderNames.Count == 6)
+        if (writtenSlots.Count > 0 && writtenSlots.Count < Hues.Size && t.Hues.OrderNames.Count == Hues.Size)
         {
             var areas = t.Hues.Areas;
             var fixedHues = writtenSlots.Select(s => areas[s].ToHsl().H).ToList();
@@ -297,6 +301,8 @@ public sealed record Theme(string Name, Rgb Bg, Rgb Bg2, Rgb Fg, Rgb Muted, Rgb 
                 t = t.WithColor("emphasis", Readable(was, t.Bg)) ?? t;
             var accent = t.Hues.Area(t.Hues.AccentName)!.Value;
             t = t with { Accent = accent, OnAccent = keys.Contains("on-emphasis") ? t.OnAccent : OnAccentFor(accent, t.Bg) };
+            // The inverse page's emphasis, not written: the emphasis made to stand on the text's color, once for the deck.
+            if (!keys.Contains("inv-emphasis")) t = t.WithColor("inv-emphasis", Readable(accent, t.Fg))!;
         }
         return (t, missing);
     }
@@ -317,16 +323,17 @@ public sealed record Theme(string Name, Rgb Bg, Rgb Bg2, Rgb Fg, Rgb Muted, Rgb 
         yield return ("subtext on surface", Muted, Bg2, 4.5);
         yield return ("emphasis on background", Accent, Bg, 3.0);
         yield return ("on-emphasis on emphasis", OnAccent, Accent, 4.5);
+        yield return ("inv-emphasis on text", InvAccent, Fg, 3.0);
     }
 
     /// <summary>
-    /// The theme a palette makes: its grounds, text and six as they are (the emphasis the first of the six), what
+    /// The theme a palette makes: its grounds, text and five as they are (the emphasis the first of the five), what
     /// reads best on the emphasis, and a faint line.
     /// </summary>
     public static Theme Get(Hues palette)
     {
         var accent = palette.Area(palette.AccentName)!.Value;
-        return new Theme(palette.Name, palette.Bg, palette.Bg2, palette.Fg, palette.Muted, accent, OnAccentFor(accent, palette.Bg), palette.Bg.Mix(palette.Fg, 0.18)) { Hues = palette };
+        return new Theme(palette.Name, palette.Bg, palette.Bg2, palette.Fg, palette.Muted, accent, OnAccentFor(accent, palette.Bg), palette.Bg.Mix(palette.Fg, 0.18)) { Hues = palette, InvAccent = palette.Inv };
     }
 
     public static Theme Get(string palette) => Get(Hues.Get(palette) ?? Hues.Get("paper")!);
@@ -334,24 +341,24 @@ public sealed record Theme(string Name, Rgb Bg, Rgb Bg2, Rgb Fg, Rgb Muted, Rgb 
     /// <summary>The colors one slide uses, by its tone.</summary>
     public Palette For(string tone) => tone switch
     {
-        // The six are the palette's on every slide, whatever its ground: only the grounds and the text change with the tone.
+        // the five are the palette's on every slide, whatever its ground: only the grounds and the text change with the tone.
         "surface" => new Palette(Bg2, Bg, Fg, Muted, Accent, OnAccent, Line) { Hues = Hues },
         // On the emphasis, parallel things take tints of what reads on it; a named color is still the palette's.
         "emphasis" => new Palette(Accent, Accent.Mix(OnAccent, 0.14), OnAccent, OnAccent.Mix(Accent, 0.22), OnAccent, Accent, OnAccent.Mix(Accent, 0.5)) { Hues = Hues with { OrderNames = [] } },
-        "dark" => Dark(),
+        "inverse" => Inverse(),
         _ => new Palette(Bg, Bg2, Fg, Muted, Accent, OnAccent, Line) { Hues = Hues },
     };
 
     /// <summary>
-    /// `tone dark`: a dark ground for one slide of a light deck (light, a night sky), from the deck's own text
-    /// color, with the text turned light; the emphasis and the six stay as defined. In a deck that
-    /// is dark already it is the deck's own ground.
+    /// `tone inverse`: the page the other way round, the text's color for its ground and the background's for its
+    /// words (a dark page in a light deck, a light one in a dark deck), with the palette's `inv-emphasis` for its
+    /// emphasis. No color is made for the page: the surface, subtext and line come from those two, as they do on
+    /// every page, and the five stay as defined.
     /// </summary>
-    private Palette Dark()
+    private Palette Inverse()
     {
-        if (Bg.Luminance < 0.2) return For("base");
-        var bg = Fg.Mix(new Rgb(12, 16, 28), 0.35);
-        return new Palette(bg, bg.Mix(Bg, 0.1), Bg, Bg.Mix(bg, 0.3), Accent, OnAccentFor(Accent, bg), bg.Mix(Bg, 0.25)) { Hues = Hues };
+        var surface = Hues.SurfaceFor(Fg, Bg);
+        return new Palette(Fg, surface, Bg, Hues.SubtextFor(Fg, surface, Bg), InvAccent, OnAccentFor(InvAccent, Fg), Fg.Mix(Bg, 0.25)) { Hues = Hues };
     }
 }
 
@@ -409,15 +416,19 @@ public sealed record Hues(string Name, IReadOnlyDictionary<string, Rgb> Colors, 
 
     /// <summary>
     /// A preset as the lines of a <c>colors</c> block: eight colors, as a PowerPoint theme shows them, the background,
-    /// the text and the six. The surface, the subtext, the line and the text on the emphasis are made from them.
+    /// the text, the five and `inv-emphasis`. The surface, the subtext, the line and the text on the emphasis are made from them.
     /// </summary>
     public static IReadOnlyList<(string Role, Rgb Color, string? Name)>? Preset(string name)
     {
         if (Get(name) is not { } h) return null;
         var lines = new List<(string, Rgb, string?)> { ("background", h.Bg, null), ("text", h.Fg, null) };
         lines.AddRange(h.OrderNames.Select(n => (n, h.Areas[n], (string?)null)));
+        lines.Add(("inv-emphasis", h.Inv, null));
         return lines;
     }
+
+    /// <summary>The emphasis on an inverse page (`tone inverse`: the text's color for the ground, the background's for the words).</summary>
+    public Rgb Inv { get; init; }
 
     /// <summary>The ground the palette sets: background, second background, text, muted text.</summary>
     public Rgb Bg { get; init; }
@@ -428,16 +439,16 @@ public sealed record Hues(string Name, IReadOnlyDictionary<string, Rgb> Colors, 
     /// <summary>The color that is the accent: the first in the order (`mono`: its only one).</summary>
     public string AccentName => OrderNames.Count > 0 ? OrderNames[0] : Areas.Keys.First();
 
-    /// <summary>A palette holds six colors, as a PowerPoint theme holds six accents: more, and a deck stops looking like one.</summary>
-    public const int Size = 6;
+    /// <summary>A palette holds five colors for parallel things (with `inv-emphasis`, six, as a PowerPoint theme holds six accents): more, and a deck stops looking like one.</summary>
+    public const int Size = 5;
     public static readonly IReadOnlyList<string> ColorNames = ["blue", "red", "green", "orange", "purple", "teal", "yellow", "pink", "brown", "gray"];
     /// <summary>The theme's roles, which <c>@color</c> can name as well.</summary>
     public static readonly IReadOnlyList<string> RoleNames = ["text", "subtext", "background", "surface", "line", "on-emphasis"];
 
-    /// <summary>The six colors' roles, in order: the first is the emphasis, the rest are numbered.</summary>
-    public static readonly IReadOnlyList<string> SlotNames = ["emphasis", "color2", "color3", "color4", "color5", "color6"];
+    /// <summary>The five colors' roles, in order: the first is the emphasis, the rest are numbered.</summary>
+    public static readonly IReadOnlyList<string> SlotNames = ["emphasis", "color2", "color3", "color4", "color5"];
 
-    /// <summary>The place (0–5) of `emphasis` or `color2` … `color6` among the six, else null.</summary>
+    /// <summary>The place (0–4) of `emphasis` or `color2` … `color5` among the five, else null.</summary>
     public static int? SlotOf(string name) => SlotNames.ToList().IndexOf(name) is var i and >= 0 ? i : null;
 
     public IReadOnlyList<Rgb> Order => OrderNames.Select(n => Colors[n]).ToList();
@@ -449,10 +460,10 @@ public sealed record Hues(string Name, IReadOnlyDictionary<string, Rgb> Colors, 
             || (name.EndsWith("-light", StringComparison.Ordinal) && ColorNames.Contains(name[..^6]))
             || (name.EndsWith("-pale", StringComparison.Ordinal) && ColorNames.Contains(name[..^5])));
 
-    /// <summary>The six by role, as defined: the same for areas, lines and words, on every slide.</summary>
+    /// <summary>the five by role, as defined: the same for areas, lines and words, on every slide.</summary>
     public IReadOnlyDictionary<string, Rgb> Areas { get; init; } = new Dictionary<string, Rgb>();
 
-    /// <summary>A color as lines, words and areas all take it: one of the six as defined, or a name they lack in its standard tone.</summary>
+    /// <summary>A color as lines, words and areas all take it: one of the five as defined, or a name they lack in its standard tone.</summary>
     public Rgb? Color(string name) => Area(name);
 
     /// <summary>The same: the palette's colors are never changed where they are drawn.</summary>
@@ -467,47 +478,48 @@ public sealed record Hues(string Name, IReadOnlyDictionary<string, Rgb> Colors, 
 
     public static Hues? Get(string name)
     {
-        // Eight colors each, as a PowerPoint theme shows them: the background, the text, then six in the order
-        // parallel things take them, the first being the emphasis. The surface and the subtext are made from the
-        // background and the text (SurfaceFor, SubtextFor), the same as when a deck writes its own. The six are
-        // drawn as they are here wherever they are used, so each emphasis is deep enough to carry words.
-        (string Bg, string Fg, (string Name, string Hex)[] Six)? p = name switch
+        // Eight colors each, as a PowerPoint theme shows them: the background, the text, five in the order parallel
+        // things take them (the first being the emphasis), and the emphasis of an inverse page (`tone inverse`, the
+        // text's color for its ground). The surface and the subtext are made from the background and the text
+        // (SurfaceFor, SubtextFor), as when a deck writes its own. Every color is drawn as it is here wherever it is
+        // used, so each emphasis is deep enough to carry words on its own ground.
+        (string Bg, string Fg, (string Name, string Hex)[] Five, string Inv)? p = name switch
         {
             "paper" => ("#F5F2EA", "#1F1D1A",
-                [("red", "#C0502A"), ("blue", "#3E6E9E"), ("green", "#5F8A3E"), ("yellow", "#E8B33F"), ("purple", "#7D5A8C"), ("orange", "#E07B2E")]),
+                [("red", "#C0502A"), ("blue", "#3E6E9E"), ("green", "#5F8A3E"), ("yellow", "#E8B33F"), ("orange", "#E07B2E")], "#CB6D4E"),
             "field" => ("#EEF1EC", "#16231C",
-                [("green", "#2A7A5E"), ("blue", "#3B78A8"), ("orange", "#E08A35"), ("red", "#C9503F"), ("purple", "#7A5FA6"), ("yellow", "#EBC43F")]),
+                [("green", "#2A7A5E"), ("blue", "#3B78A8"), ("orange", "#E08A35"), ("red", "#C9503F"), ("yellow", "#EBC43F")], "#599882"),
             "classic" => ("#FAFAF8", "#1C1C1C",
-                [("blue", "#3976CB"), ("orange", "#F58C2B"), ("green", "#43A65A"), ("red", "#E04A3F"), ("purple", "#8E63C9"), ("yellow", "#F7C631")]),
+                [("blue", "#3976CB"), ("orange", "#F58C2B"), ("green", "#43A65A"), ("red", "#E04A3F"), ("yellow", "#F7C631")], "#5086D1"),
             "calm" => ("#F4F3EF", "#2A2A28",
-                [("blue", "#597795"), ("orange", "#D9A06A"), ("green", "#7BA582"), ("red", "#C97570"), ("purple", "#9F8DBA"), ("teal", "#6AAAA5")]),
+                [("blue", "#597795"), ("orange", "#D9A06A"), ("green", "#7BA582"), ("red", "#C97570"), ("teal", "#6AAAA5")], "#7D95AC"),
             "vivid" => ("#FFFFFF", "#111418",
-                [("blue", "#2270F0"), ("orange", "#FF7A1A"), ("green", "#1DB954"), ("red", "#FF3B2F"), ("purple", "#8A4DFF"), ("yellow", "#FFD21F")]),
+                [("blue", "#2270F0"), ("orange", "#FF7A1A"), ("green", "#1DB954"), ("red", "#FF3B2F"), ("yellow", "#FFD21F")], "#2F79F1"),
             "ocean" => ("#F1F5F8", "#102230",
-                [("blue", "#1F5F8B"), ("teal", "#2A9D8F"), ("yellow", "#E9C46A"), ("orange", "#F4A261"), ("red", "#E76F51"), ("purple", "#7B5EA7")]),
+                [("blue", "#1F5F8B"), ("teal", "#2A9D8F"), ("yellow", "#E9C46A"), ("orange", "#F4A261"), ("red", "#E76F51")], "#618FAE"),
             "slate" => ("#F6F7F9", "#1B2430",
-                [("blue", "#2B4C7E"), ("teal", "#3E8E8A"), ("gray", "#8C8C94"), ("orange", "#D08C3E"), ("green", "#6E8B3D"), ("red", "#A8473F")]),
+                [("blue", "#2B4C7E"), ("teal", "#3E8E8A"), ("orange", "#D08C3E"), ("green", "#6E8B3D"), ("red", "#A8473F")], "#7E91B1"),
             "dusk" => ("#F7F1EC", "#2B1F24",
-                [("pink", "#8E3B66"), ("orange", "#E0742C"), ("yellow", "#D9A93A"), ("blue", "#4A6FA5"), ("teal", "#3A9A97"), ("red", "#C2453B")]),
+                [("pink", "#8E3B66"), ("orange", "#E0742C"), ("yellow", "#D9A93A"), ("blue", "#4A6FA5"), ("red", "#C2453B")], "#B47D99"),
             "sakura" => ("#FBF6F7", "#2E2328",
-                [("pink", "#B3446C"), ("blue", "#7FA7D9"), ("green", "#9CC5A1"), ("yellow", "#F2C46D"), ("purple", "#B79AD6"), ("red", "#F09A80")]),
+                [("pink", "#B3446C"), ("blue", "#7FA7D9"), ("green", "#9CC5A1"), ("yellow", "#F2C46D"), ("purple", "#B79AD6")], "#C87996"),
             "ember" => ("#1A1412", "#F1E8E2",
-                [("orange", "#F28C38"), ("yellow", "#F5C451"), ("red", "#E25F4F"), ("blue", "#7FB3D5"), ("green", "#9ACD7E"), ("purple", "#C792DF")]),
+                [("orange", "#F28C38"), ("yellow", "#F5C451"), ("red", "#E25F4F"), ("blue", "#7FB3D5"), ("green", "#9ACD7E")], "#A76027"),
             "night" => ("#0F1726", "#E6ECF5",
-                [("blue", "#4FC3F7"), ("orange", "#F7B955"), ("green", "#7EE0B5"), ("red", "#FF7A85"), ("purple", "#BC9CFF"), ("yellow", "#FFE066")]),
-            "mono" => ("#F7F7F5", "#1C1C1C", [("blue", "#2F64A8")]),
+                [("blue", "#4FC3F7"), ("orange", "#F7B955"), ("green", "#7EE0B5"), ("red", "#FF7A85"), ("yellow", "#FFE066")], "#337C9C"),
+            "mono" => ("#F7F7F5", "#1C1C1C", [("blue", "#2F64A8")], "#5A86C0"),
             "ink" => ("#15181D", "#ECE9E2",
-                [("orange", "#F0A43A"), ("blue", "#5B9BE6"), ("green", "#5CC08A"), ("red", "#EF6B5B"), ("purple", "#A68BEB"), ("yellow", "#F2D04A")]),
+                [("orange", "#F0A43A"), ("blue", "#5B9BE6"), ("green", "#5CC08A"), ("red", "#EF6B5B"), ("yellow", "#F2D04A")], "#986825"),
             _ => null,
         };
-        if (p is not var (bgHex, fgHex, six)) return null;
+        if (p is not var (bgHex, fgHex, five, invHex)) return null;
         // Kept by role; the names above are only what each color is (a name in a drawing finds a color by its hue).
-        var colors = six.Select((c, i) => (SlotNames[i], Rgb.Parse(c.Hex))).ToDictionary(c => c.Item1, c => c.Item2);
+        var colors = five.Select((c, i) => (SlotNames[i], Rgb.Parse(c.Hex))).ToDictionary(c => c.Item1, c => c.Item2);
         // `mono` has one color and no order: parallel things take tints of the accent.
-        IReadOnlyList<string> order = name == "mono" ? [] : SlotNames.Take(six.Length).ToList();
+        IReadOnlyList<string> order = name == "mono" ? [] : SlotNames.Take(five.Length).ToList();
         var (bg, fg) = (Rgb.Parse(bgHex), Rgb.Parse(fgHex));
         var bg2 = SurfaceFor(bg, fg);
-        return new Hues(name, colors, order) { Areas = colors, Bg = bg, Bg2 = bg2, Fg = fg, Muted = SubtextFor(bg, bg2, fg) };
+        return new Hues(name, colors, order) { Areas = colors, Bg = bg, Bg2 = bg2, Fg = fg, Muted = SubtextFor(bg, bg2, fg), Inv = Rgb.Parse(invHex) };
     }
 
     /// <summary>
@@ -549,10 +561,10 @@ public sealed record Hues(string Name, IReadOnlyDictionary<string, Rgb> Colors, 
     };
 
     /// <summary>
-    /// Which of the six a name stands for. A role (`color3`) is its own; a color name (`green`) is the one of the
-    /// six that is that color (nearer its standard tone than any other name's), the nearest if several are; null
+    /// Which of the five a name stands for. A role (`color3`) is its own; a color name (`green`) is the one of the
+    /// five that is that color (nearer its standard tone than any other name's), the nearest if several are; null
     /// when none is, and the name is then its standard tone, as `#RRGGBB` would be. Nothing is named by force:
-    /// six greens answer to `green` (the greenest), and `blue` is the standard blue.
+    /// five greens answer to `green` (the greenest), and `blue` is the standard blue.
     /// </summary>
     /// <summary>
     /// The color name a color is, by its hue (the angle on the color wheel), not by its distance to a standard

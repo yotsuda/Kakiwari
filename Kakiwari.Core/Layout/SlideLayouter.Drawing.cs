@@ -519,7 +519,7 @@ public sealed partial class SlideLayouter
         if (_p.Named(v) is { } named) return named;
         if (state.Reported.Add("color " + v))
             _out.Diagnostics.Add(Diagnostic.Warning("KW325", $"`{v}` is not a color Kakiwari knows; it is drawn in the text color.", span,
-                "A palette color (" + string.Join(", ", Hues.ColorNames) + "), a role (text, subtext, emphasis, color2 … color6, background, surface, line), #RRGGBB, black or white."));
+                "A palette color (" + string.Join(", ", Hues.ColorNames) + "), a role (text, subtext, emphasis, color2 … color5, inv-emphasis, background, surface, line), #RRGGBB, black or white."));
         return _p.Fg;
     }
 

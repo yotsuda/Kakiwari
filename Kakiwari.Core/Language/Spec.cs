@@ -100,7 +100,7 @@ public static class Spec
     [
         new("note", "Speaker notes: what to say. Not shown on the slide."),
         new("source", "Where a figure or a quote comes from: one small line at the bottom left."),
-        new("tone", "The slide's ground: `base` (the background), `surface` (the second ground), `emphasis` (a statement on the emphasis color) or `dark` (a dark ground in a light deck, the text turned light: for light, a night sky, a drawing that glows)."),
+        new("tone", "The slide's ground: `base` (the background), `surface` (the second ground), `emphasis` (a statement on the emphasis color) or `inverse` (the page the other way round: the text's color for the ground, the background's for the words, `inv-emphasis` for the emphasis; a dark page in a light deck for light, a night sky, a drawing that glows; a light page in a dark deck)."),
     ];
 
     private static readonly FieldSpec Src = new("src", "The image file (PNG, JPEG, WebP), relative to the deck. Reported if it would be enlarged enough to blur (KW306).");
@@ -132,7 +132,7 @@ public static class Spec
         new("theme", "A preset theme: the backgrounds the slides are drawn on and the palette that comes with it, `plain` (none, the default), `horizon` (a soft horizon, a sun on the cover: lectures, science), `studio` (a bar down the left edge: reports, business) or `ribbon` (slanted ribbons in the corners: talks, events). The backgrounds are drawn in the deck's colors, so `colors` repaints them; a template and the deck's own `theme` blocks go over it."),
         new("template", "A theme file (`.kwt`), relative to the deck: colors, faces and the frame every page shares. The brief's `colors` and the deck's own `theme` blocks go over it."),
         new("motion", "How built slides move, the same on every page: `calm` (short and quiet, the default), `lively` (parts follow one another and settle with a small bounce) or `none`. Over the template's."),
-        new("colors", "The deck's colors, one role a line under it, `role #RRGGBB` or `role orange` (a color name in its standard tone: red, blue, green, orange, purple, teal, yellow, pink, brown, gray); each role colors its things on its own: `background` (the slide), `surface` (cards, table headers, code), `text`, `subtext` (notes, labels, axes, the `sub` line), `line` (rules, grids), `emphasis` (a key, a strong word, a kicker, a closing slide, the first series), `on-emphasis` (words set on it), `color2` … `color6` (the next series and items). Write what you need and the rest is made to go with it: one of the six, and the others are made around the color wheel (its complement first); the background or the text, and the surface, subtext and line follow. Each of the six is called by the color name it is nearest (`@color(orange)`). Written colors are drawn as written on every slide, never changed where they are drawn; colors that cannot read together are reported (KW205). In the editor, changing one rewrites the other lines to go with it; `@fixed` at the end of a line keeps that line as it is. Left out, the deck has the `paper` preset; the editor's CodeLens over `colors` writes a preset (paper, field, classic, calm, vivid, ink), and the guide lists them. Checked for contrast (KW205)."),
+        new("colors", "The deck's colors, one role a line under it, `role #RRGGBB` or `role orange` (a color name in its standard tone: red, blue, green, orange, purple, teal, yellow, pink, brown, gray); each role colors its things on its own: `background` (the slide), `surface` (cards, table headers, code), `text`, `subtext` (notes, labels, axes, the `sub` line), `line` (rules, grids), `emphasis` (a key, a strong word, a kicker, a closing slide, the first series), `on-emphasis` (words set on it), `color2` … `color5` (the next series and items), `inv-emphasis` (the emphasis of a `tone inverse` page, where the text's color is the ground). Write what you need and the rest is made to go with it: one of the five, and the others are made around the color wheel (its complement first); the background or the text, and the surface, subtext and line follow; the emphasis, and `inv-emphasis` follows. A color name (`@color(orange)`) is the one of the five that is that color. Written colors are drawn as written on every slide, never changed where they are drawn; colors that cannot read together are reported (KW205). In the editor, changing one rewrites the other lines to go with it; `@fixed` at the end of a line keeps that line as it is. Left out, the deck has the `paper` preset; the editor's CodeLens over `colors` writes a preset (paper, field, classic, calm, vivid, ink), and the guide lists them. Checked for contrast (KW205)."),
     ];
 
     public static readonly IReadOnlyList<FieldSpec> ThemeFields =
@@ -323,7 +323,7 @@ public static class Spec
             MarkPlace.Item, TakesArg: true, Example: "- 人が深く読む @at(tr)"),
         new("was", "On a `list/stats` figure: the value before, shown small above it (`107% →`), so the audience reads the change, not only where it stands.",
             MarkPlace.Item, TakesArg: true, Example: "- 118% @was(107%)"),
-        new("color", "The color of an item, a row, a series or a slice, where its role's color (a series takes the next of the six, a key the emphasis) is not what you mean, because the color means something (blue light, the red team): one of the palette's six by role (`color2`), a color name (`blue`: the one of the six that is blue; if none is, the standard blue, reported as outside the palette), a role (`subtext`, `text`) or `#RRGGBB` for the one color that must stand apart. Without it, parallel things take the palette's colors in order.",
+        new("color", "The color of an item, a row, a series or a slice, where its role's color (a series takes the next of the five, a key the emphasis) is not what you mean, because the color means something (blue light, the red team): one of the palette's five by role (`color2`), a color name (`blue`: the one of the six that is blue; if none is, the standard blue, reported as outside the palette), a role (`subtext`, `text`) or `#RRGGBB` for the one color that must stand apart. Without it, parallel things take the palette's colors in order.",
             MarkPlace.Item | MarkPlace.Row, TakesArg: true, Example: "- 青い光 @color(blue)"),
         new("handout", "For the printed handout only: left out of the talk (and of HTML), a hidden slide in PowerPoint, but kept in the PDF. Use it for supplements the audience reads afterwards; `@skip` is for spares you may show if asked.",
             MarkPlace.Slide, Example: "slide text/plain @handout"),
@@ -395,7 +395,7 @@ public static class Spec
         ContentFields.Concat(CommonFields).Concat(Kinds.SelectMany(k => k.Fields)).DistinctBy(f => f.Name).ToList();
 
 
-    public static readonly IReadOnlyList<string> Tones = ["base", "surface", "emphasis", "dark"];
+    public static readonly IReadOnlyList<string> Tones = ["base", "surface", "emphasis", "inverse"];
 
     public static readonly IReadOnlyDictionary<string, string> TopLevel = new Dictionary<string, string>
     {

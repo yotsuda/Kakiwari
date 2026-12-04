@@ -63,18 +63,24 @@ colors its things by itself: you do not color anything, the roles do.
 | `line` | rules and gridlines |
 | `emphasis` | a `@key`, a `**strong**` word, a kicker, a closing slide, the first series |
 | `on-emphasis` | words set on the emphasis |
-| `color2` … `color6` | the next series, slices, cards, steps |
+| `color2` … `color5` | the next series, slices, cards, steps |
+| `inv-emphasis` | the emphasis on a `tone inverse` page |
 
-Without a `colors` block a deck has the `paper` preset. A role's value is `#RRGGBB`, or a color
-name in its standard tone (`emphasis orange`: red, blue, green, orange, purple, teal, yellow, pink,
-brown, gray). Write only what you need, and what is not written is made to go with what is: one
-corporate color as `emphasis`, and the other five are made around the color wheel (its complement
-first); any of the grounds and text (`background`, `surface`, `text`, …), and the others are made so
-that the text and subtext read on both grounds (a dark surface makes a dark deck with light text).
-Written colors are drawn as written, on every slide: Kakiwari never changes them where it draws.
-Colors that cannot read together are reported (KW205); the fix goes into `colors` itself. In the
-editor, changing one color rewrites the other lines to go with it; `@fixed` at the end of a line
-keeps that line as it is when the editor does so.
+A `tone inverse` slide is the page the other way round: the `text` color is its ground and the
+`background` color its words (a dark page in a light deck: light, a night sky, a drawing that
+glows; a light page in a dark deck), with `inv-emphasis` for its emphasis. On such a page the roles
+mean what they mean there: `fill="background"` in a drawing is that page's ground.
+
+Without a `colors` block a deck has its theme's palette (`paper` for `plain`). A role's value is
+`#RRGGBB`, or a color name in its standard tone (`emphasis orange`: red, blue, green, orange,
+purple, teal, yellow, pink, brown, gray). Write only what you need, and what is not written is made
+to go with what is: one corporate color as `emphasis`, and the other four are made around the color
+wheel (its complement first), and `inv-emphasis` from it; any of the grounds and text (`background`,
+`surface`, `text`, …), and the others are made so that the text and subtext read on both grounds (a
+dark surface makes a dark deck with light text). Written colors are drawn as written, on every
+slide: Kakiwari never changes them where it draws. Colors that cannot read together are reported
+(KW205); the fix goes into `colors` itself. In the editor, changing one color rewrites the other
+lines to go with it; `@fixed` at the end of a line keeps that line as it is when the editor does so.
 
 ```kakiwari
 deck Quarterly review
@@ -84,23 +90,23 @@ deck Quarterly review
 
 For a whole look, write a preset out (the editor's CodeLens over `colors` does the same, and
 Ctrl+Shift+↑/↓ on the `colors` line steps through them). A preset is eight colors, as a PowerPoint
-theme shows its colors: the background, the text and the six; the surface, the subtext, the line
-and the text on the emphasis are made from them.
+theme shows its colors: the background, the text, the five and `inv-emphasis`; the surface, the
+subtext, the line and the text on the emphasis are made from them.
 
-| preset | background | text | emphasis, color2 … color6 |
-|---|---|---|---|
-| `paper` (the default) | #F5F2EA | #1F1D1A | #C0502A (red), #3E6E9E (blue), #5F8A3E (green), #E8B33F (yellow), #7D5A8C (purple), #E07B2E (orange) |
-| `field` | #EEF1EC | #16231C | #2A7A5E (green), #3B78A8 (blue), #E08A35 (orange), #C9503F (red), #7A5FA6 (purple), #EBC43F (yellow) |
-| `classic` | #FAFAF8 | #1C1C1C | #3976CB (blue), #F58C2B (orange), #43A65A (green), #E04A3F (red), #8E63C9 (purple), #F7C631 (yellow) |
-| `calm` | #F4F3EF | #2A2A28 | #597795 (blue), #D9A06A (orange), #7BA582 (green), #C97570 (red), #9F8DBA (purple), #6AAAA5 (teal) |
-| `vivid` | #FFFFFF | #111418 | #2270F0 (blue), #FF7A1A (orange), #1DB954 (green), #FF3B2F (red), #8A4DFF (purple), #FFD21F (yellow) |
-| `ocean` | #F1F5F8 | #102230 | #1F5F8B (blue), #2A9D8F (teal), #E9C46A (yellow), #F4A261 (orange), #E76F51 (red), #7B5EA7 (purple) |
-| `slate` | #F6F7F9 | #1B2430 | #2B4C7E (blue), #3E8E8A (teal), #8C8C94 (gray), #D08C3E (orange), #6E8B3D (green), #A8473F (red) |
-| `dusk` | #F7F1EC | #2B1F24 | #8E3B66 (pink), #E0742C (orange), #D9A93A (yellow), #4A6FA5 (blue), #3A9A97 (teal), #C2453B (red) |
-| `sakura` | #FBF6F7 | #2E2328 | #B3446C (pink), #7FA7D9 (blue), #9CC5A1 (green), #F2C46D (yellow), #B79AD6 (purple), #F09A80 (red) |
-| `ember` (dark) | #1A1412 | #F1E8E2 | #F28C38 (orange), #F5C451 (yellow), #E25F4F (red), #7FB3D5 (blue), #9ACD7E (green), #C792DF (purple) |
-| `night` (dark) | #0F1726 | #E6ECF5 | #4FC3F7 (blue), #F7B955 (orange), #7EE0B5 (green), #FF7A85 (red), #BC9CFF (purple), #FFE066 (yellow) |
-| `ink` (dark) | #15181D | #ECE9E2 | #F0A43A (orange), #5B9BE6 (blue), #5CC08A (green), #EF6B5B (red), #A68BEB (purple), #F2D04A (yellow) |
+| preset | background | text | emphasis, color2 … color5 | inv-emphasis |
+|---|---|---|---|---|
+| `paper` (the default) | #F5F2EA | #1F1D1A | #C0502A (red), #3E6E9E (blue), #5F8A3E (green), #E8B33F (yellow), #E07B2E (orange) | #CB6D4E |
+| `field` | #EEF1EC | #16231C | #2A7A5E (green), #3B78A8 (blue), #E08A35 (orange), #C9503F (red), #EBC43F (yellow) | #599882 |
+| `classic` | #FAFAF8 | #1C1C1C | #3976CB (blue), #F58C2B (orange), #43A65A (green), #E04A3F (red), #F7C631 (yellow) | #5086D1 |
+| `calm` | #F4F3EF | #2A2A28 | #597795 (blue), #D9A06A (orange), #7BA582 (green), #C97570 (red), #6AAAA5 (teal) | #7D95AC |
+| `vivid` | #FFFFFF | #111418 | #2270F0 (blue), #FF7A1A (orange), #1DB954 (green), #FF3B2F (red), #FFD21F (yellow) | #2F79F1 |
+| `ocean` | #F1F5F8 | #102230 | #1F5F8B (blue), #2A9D8F (teal), #E9C46A (yellow), #F4A261 (orange), #E76F51 (red) | #618FAE |
+| `slate` | #F6F7F9 | #1B2430 | #2B4C7E (blue), #3E8E8A (teal), #D08C3E (orange), #6E8B3D (green), #A8473F (red) | #7E91B1 |
+| `dusk` | #F7F1EC | #2B1F24 | #8E3B66 (pink), #E0742C (orange), #D9A93A (yellow), #4A6FA5 (blue), #C2453B (red) | #B47D99 |
+| `sakura` | #FBF6F7 | #2E2328 | #B3446C (pink), #7FA7D9 (blue), #9CC5A1 (green), #F2C46D (yellow), #B79AD6 (purple) | #C87996 |
+| `ember` (dark) | #1A1412 | #F1E8E2 | #F28C38 (orange), #F5C451 (yellow), #E25F4F (red), #7FB3D5 (blue), #9ACD7E (green) | #A76027 |
+| `night` (dark) | #0F1726 | #E6ECF5 | #4FC3F7 (blue), #F7B955 (orange), #7EE0B5 (green), #FF7A85 (red), #FFE066 (yellow) | #337C9C |
+| `ink` (dark) | #15181D | #ECE9E2 | #F0A43A (orange), #5B9BE6 (blue), #5CC08A (green), #EF6B5B (red), #F2D04A (yellow) | #986825 |
 
 ```kakiwari
 deck Night sky
@@ -111,21 +117,21 @@ deck Night sky
     color2 #5B9BE6
     color3 #5CC08A
     color4 #EF6B5B
-    color5 #A68BEB
-    color6 #F2D04A
+    color5 #F2D04A
+    inv-emphasis #986825
 ```
 
-`@key` puts the key in the emphasis and quiets the rest. Six colors keep a deck of a piece: choose
-six that cover the meanings you need (a lesson on blue and red light wants both).
+`@key` puts the key in the emphasis and quiets the rest. Five colors keep a deck of a piece:
+choose five that cover the meanings you need (a lesson on blue and red light wants both).
 
 Only where a role's color is not what you mean, because the color itself means something (blue
 light and red light, the red team, the green path), name another: `@color(blue)` on an item, a
 data point, a series or a table row, and `**words**{blue}` for strong words in a line. Name one of
-the six (`blue`, or its role, `color2`), another role (`subtext`), a tint for an area
+the five (`blue`, or its role, `color2`), another role (`subtext`), a tint for an area
 (`blue-light`, `blue-pale`), or `#RRGGBB` for the one color that must stand apart (a wavelength, a
-logo). A color name is one of the six that is that color by its hue (`green` in a deck of greens is
-the greenest). A name none of the six is (`blue` in that deck) is drawn in its standard tone and
-reported (KW206): the deck steps outside its palette. To mean a color of the six whatever it is,
+logo). A color name is one of the five that is that color by its hue (`green` in a deck of greens is
+the greenest). A name none of the five is (`blue` in that deck) is drawn in its standard tone and
+reported (KW206): the deck steps outside its palette. To mean a color of the five whatever it is,
 write its role (`color3`); for a color outside the palette on purpose, write `#RRGGBB`, which is
 not reported.
 
@@ -218,7 +224,7 @@ for it; that loses the audience where a teacher would draw on the board.
 Draw a picture, not a wiring diagram. Fill the areas: the sky, the sea, the earth, a band of air,
 the inside of a machine. Paint a sky with a gradient, give the sun a glow. A thin outline on an
 empty ground is what makes a drawn slide look poor beside a designer's; a filled scene is what
-the audience remembers. Put light on a dark ground (`tone dark` on the slide) when the point is
+the audience remembers. Put light on a dark ground (`tone inverse` on the slide, in a light deck) when the point is
 light itself.
 
 ````kakiwari
@@ -262,10 +268,10 @@ slide picture/drawing
   that fades as it goes). Any `marker-end` (or
   `marker-start`) is an arrowhead: no marker needs defining. A `line` or `polyline` without a
   stroke is drawn in the text color.
-- Colors as on slides: the six's names, the roles (`text`, `subtext`, `emphasis`, `color2` …
-  `color6`, `background`, `surface`), `-light` and `-pale` tints, `#RRGGBB`. A shape with no fill and
-  a word with no color take `text`, as text on a slide does. The six are drawn as defined everywhere, area, line or word, on
-  every slide, a `tone dark` one too. Text is set in the deck's faces; `**bold**{red}` works inside it.
+- Colors as on slides: the five's names, the roles (`text`, `subtext`, `emphasis`, `color2` …
+  `color5`, `inv-emphasis`, `background`, `surface`), `-light` and `-pale` tints, `#RRGGBB`. A shape with no fill and
+  a word with no color take `text`, as text on a slide does. The five are drawn as defined everywhere, area, line or word, on
+  every slide, a `tone inverse` one too. Text is set in the deck's faces; `**bold**{red}` works inside it.
 - The viewBox is fitted under the headline. Under a one-line headline the room is about
   1660 × 660 px (wider than 5:2): a viewBox of 1000 × 420 is drawn at about 1.57×, so
   `font-size="13"` just makes the 20 px floor, and 24 to 30 reads well. Draw at that shape;

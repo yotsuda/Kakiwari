@@ -87,7 +87,7 @@ public static class ColorsEditor
 
     /// <summary>
     /// After the color on <paramref name="changedLine"/> was changed by hand: the block with every other color
-    /// not marked <c>@fixed</c> made again to go with it and with the fixed ones (from one of the six, the
+    /// not marked <c>@fixed</c> made again to go with it and with the fixed ones (from one of the five, the
     /// others around the wheel; from the background or the text, the surface, subtext and line).
     /// </summary>
     public static (int Start, int End, string Text)? Adjust(string text, int changedLine)
@@ -105,7 +105,7 @@ public static class ColorsEditor
         // Where things stand now, every line written; then what the change and the fixed lines say, the rest made again.
         var now = Theme.Get("paper").WithAuthored(all.Select(e => (e.Role, e.Color, e.Name)).ToList(), all.Where(e => e.Fixed || e == changed).Select(e => e.Role).ToHashSet()).Theme;
         // Only the changed color's own group goes with it: a ground changed, the grounds and text are made again
-        // and the six stay; one of the six changed, the other six are made again and the grounds stay.
+        // and the five stay; one of the five changed, the other four are made again and the grounds stay.
         static bool OfTheSix(string role) => Hues.SlotOf(role) is not null;
         var anchors = all.Where(e => e.Fixed || e == changed || OfTheSix(e.Role) != OfTheSix(changed.Role)).Select(e => (e.Role, e.Color, e.Name)).ToList();
         // The changed color and the fixed ones stay; the rest of the group gives way to them.
@@ -119,7 +119,7 @@ public static class ColorsEditor
         if (redo) { theme = theme.WithColor("emphasis", Theme.Readable(theme.Accent, theme.Bg))!; rewrite.Add("emphasis"); }
         // Strong words must stand out from the text: the emphasis and the text may not look alike (a blue text and a
         // blue emphasis). Whichever was not changed (and is not fixed) gives way: the text changed, the emphasis
-        // trades places with the one of the six farthest from the text; the emphasis changed, the text turns neutral.
+        // trades places with the one of the five farthest from the text; the emphasis changed, the text turns neutral.
         Entry? Line(string role) => all.FirstOrDefault(e => e.Role == role);
         if (Alike(theme.Fg, theme.Accent))
         {
@@ -148,6 +148,12 @@ public static class ColorsEditor
                     rewrite.Add("subtext");
                 }
             }
+        }
+        // The inverse page's emphasis follows the emphasis and the text: either changed (or given way), it is made again.
+        if (Line("inv-emphasis") is { Fixed: false } inv && inv != changed && (changed.Role is "emphasis" or "text" || rewrite.Contains("emphasis") || rewrite.Contains("text")))
+        {
+            theme = theme.WithColor("inv-emphasis", Theme.Readable(theme.Accent, theme.Fg))!;
+            rewrite.Add("inv-emphasis");
         }
         bool Keep(Entry e) => e.Fixed || e == changed || (OfTheSix(e.Role) != OfTheSix(changed.Role) && !rewrite.Contains(e.Role));
         var body = string.Join("\n", all.Select(e => Keep(e) ? Format(indent, e, e.Fixed) : Format(indent, e.Role, theme)));
@@ -210,6 +216,7 @@ public static class ColorsEditor
             "subtext" => theme.Muted,
             "line" => theme.Line,
             "on-emphasis" => theme.OnAccent,
+            "inv-emphasis" => theme.InvAccent,
             _ => slotName is not null ? theme.Hues.Area(slotName)!.Value : theme.Accent,
         };
         return $"{indent}{role} {color.Hex}";

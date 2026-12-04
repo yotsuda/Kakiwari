@@ -10,8 +10,8 @@ deck コードを見せる
     color2 #5B9BE6
     color3 #5CC08A
     color4 #EF6B5B
-    color5 #A68BEB
-    color6 #F2D04A
+    color5 #F2D04A
+    inv-emphasis #986825
 
 slide text/code
   point 変わらないブロックは、前の木からそのまま受け取る

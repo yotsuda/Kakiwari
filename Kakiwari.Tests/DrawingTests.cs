@@ -194,13 +194,20 @@ public class DrawingTests
     }
 
     [Fact]
-    public void A_dark_tone_turns_one_slide_of_a_light_deck_dark()
+    public void An_inverse_page_takes_the_text_for_its_ground_and_the_background_for_its_words()
     {
-        var c = Compilation.Create("slide text/statement\n  tone dark\n  point A claim\n\nslide text/statement\n  point Another\n");
-        Assert.True(c.Slides[0].Background.Luminance < 0.05);
-        Assert.True(c.Slides[1].Background.Luminance > 0.5);
-        var words = c.Slides[0].Elements.OfType<TextElement>().First(t => t.Text.StartsWith('A'));
-        Assert.True(Rgb.Contrast(words.Fill, c.Slides[0].Background) >= 7);
+        var c = Compilation.Create("slide text/statement\n  tone inverse\n  point A **claim**\n\nslide text/statement\n  point Another\n");
+        var t = c.Deck.Theme;
+        Assert.Equal(t.Fg, c.Slides[0].Background);                         // the text's color is the ground
+        Assert.Equal(t.Bg, c.Slides[1].Background);
+        var words = c.Slides[0].Elements.OfType<TextElement>().First(e => e.Text.StartsWith('A'));
+        Assert.Equal(t.Bg, words.Fill);                                    // the background's color writes on it
+        Assert.Contains(c.Slides[0].Elements.OfType<TextElement>(), e => e.Text.Contains("claim") && e.Fill == t.InvAccent);
+        Assert.True(Rgb.Contrast(t.InvAccent, t.Fg) >= 3);
+        // In a dark deck the inverse page is a light one.
+        var dark = Compilation.Create("deck d\n  colors\n    background #15181D\n    text #ECE9E2\n\nslide text/statement\n  tone inverse\n  point A claim\n");
+        Assert.True(dark.Slides[0].Background.Luminance > 0.5);
+        Assert.DoesNotContain(dark.Diagnostics, d => d.Code == "KW205");
     }
 
     [Fact]
