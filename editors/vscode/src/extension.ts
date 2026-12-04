@@ -253,7 +253,7 @@ async function stepKind(step: number, by: 'kind' | 'category'): Promise<void> {
 }
 
 /**
- * "Install the MCP server for Claude Code": the MCP server this extension carries (mcp/) copied to a place of
+ * "Add the MCP Server to Claude Code": the MCP server this extension carries (mcp/) copied to a place of
  * its own that outlives the extension's updates (%LOCALAPPDATA%\Kakiwari\mcp, as tools/Deploy-Mcp.ps1 uses),
  * and registered with Claude Code for the user. A file a running server holds is renamed aside, not
  * overwritten (Windows will not overwrite it): running servers keep their files, the next start runs the new.
@@ -269,11 +269,11 @@ async function installMcp(context: vscode.ExtensionContext): Promise<void> {
     const target = path.join(home, 'Kakiwari', 'mcp');
     const exe = path.join(target, exeName);
     try {
-        await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: vscode.l10n.t('Kakiwari: installing the MCP server…') }, async () => {
+        await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: vscode.l10n.t('Kakiwari: adding the MCP server…') }, async () => {
             copyAside(source, target, new Date().toISOString().replace(/\D/g, '').slice(0, 14));
         });
     } catch (e) {
-        void vscode.window.showErrorMessage(vscode.l10n.t('Kakiwari: could not install the MCP server: {0}', String(e)));
+        void vscode.window.showErrorMessage(vscode.l10n.t('Kakiwari: could not add the MCP server: {0}', String(e)));
         return;
     }
     const add = `claude mcp add --scope user kakiwari -- "${exe}"`;
