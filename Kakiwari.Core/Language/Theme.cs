@@ -109,6 +109,11 @@ public sealed record Theme(string Name, Rgb Bg, Rgb Bg2, Rgb Fg, Rgb Muted, Rgb 
     public Rgb InvAccent { get; init; }
     /// <summary>The preset theme the deck starts from (`theme horizon` in the brief): its name.</summary>
     public string Look { get; init; } = "plain";
+    /// <summary>Where each kind of slide lays out its content; the default where the theme gives none.</summary>
+    public IReadOnlyDictionary<string, Frame> Frames { get; init; } = new Dictionary<string, Frame>();
+    /// <summary>Where the headline goes: over the content, or in a column at its left.</summary>
+    public Headline Headline { get; init; } = Headline.Top;
+    public Frame FrameOf(string? role) => role is not null && Frames.TryGetValue(role, out var f) ? f : Frame.Default;
     /// <summary>The backgrounds drawn under each kind of slide (base, cover, divider, closing), as SVG fences.</summary>
     public IReadOnlyDictionary<string, CodeListing> Backdrops { get; init; } = new Dictionary<string, CodeListing>();
     public bool SectionLabel { get; init; }

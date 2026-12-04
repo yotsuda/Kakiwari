@@ -113,7 +113,8 @@ public sealed class Compilation
         var section = showsSection && s is not null ? $"{s.Ordinal}|{s.Title}|{s.Story?.Plain}" : "";
         // The theme prints its colors and names; its backdrops are drawings, so their text goes in as well.
         var backdrops = string.Join("|", deck.Theme.Backdrops.OrderBy(kv => kv.Key).Select(kv => kv.Key + ":" + string.Join("\n", kv.Value.Lines)));
-        return $"{deck.Theme}|{backdrops}|{section}";
+        var frames = string.Join("|", deck.Theme.Frames.OrderBy(kv => kv.Key).Select(kv => kv.Key + ":" + kv.Value));
+        return $"{deck.Theme}|{backdrops}|{frames}|{section}";
     }
 
     /// <summary>

@@ -45,6 +45,16 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
     private bool _inPanel;
 
     private SlideLayout _out = null!;
+    /// <summary>This slide's frame, from the theme: where its content goes.</summary>
+    private Frame _frame = Frame.Default;
+
+    /// <summary>The kind of slide a theme draws and frames apart: the cover, a divider, the closing slide, or the rest (none for a photo).</summary>
+    private static string? RoleOf(Slide slide) => slide.Kind.Name switch
+    {
+        "photo" => null,
+        "cover" or "divider" or "closing" => slide.Kind.Name,
+        _ => "base",
+    };
     private Palette _p = null!;
     private Slide _slide = null!;
     private float _bottomLimit;
@@ -287,14 +297,16 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
         _slide = slide;
         _p = PaletteOf(slide);
         _out = new SlideLayout { Index = slide.Index, Background = _p.Bg };
-        _bottomLimit = slide.Kind.Name == "cover" ? H - Margin : SafeBottom;
+        // The theme's frame for this kind of slide: where its content goes, clear of the backdrop.
+        _frame = deck.Theme.FrameOf(RoleOf(slide));
+        _bottomLimit = slide.Kind.Name == "cover" ? _frame.Bottom + 32 : _frame.Bottom;
         _overflow = null;
         _maxRight = 0;
         _brokenReported.Clear();
         _brokenAgain.Clear();
         _paletteReported.Clear();
         _glyphsReported.Clear();
-        (AreaLeft, AreaWidth, AreaTop, AreaBottom, _inPanel) = (Margin, ContentWidth, Margin, SafeBottom, false);
+        (AreaLeft, AreaWidth, AreaTop, AreaBottom, _inPanel) = (_frame.Left, _frame.Width, _frame.Top, _frame.Bottom, false);
         Backdrop();
 
         _bodyStart = -1;
@@ -305,7 +317,7 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
             _use = (_naturalHeight ?? drawn.Max(b => b.Y + b.H) - drawn.Min(b => b.Y), AreaBottom - _bodyTop);
         if (Centered.Contains(slide.Kind.Name)) CenterBody();
 
-        Frame();
+        Furniture();
         // On a photo the caption is the credit, set where a source goes.
         var source = slide.Field("source") ?? (slide.Kind.Name == "photo" ? slide.Field("caption") : null);
         if (slide.Kind.Name != "cover" && source is not null) Source(source);
@@ -370,21 +382,23 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
             .Select(p => float.TryParse(p, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var w) && w > 0 ? w : 1)
             .ToList() ?? [];
         if (weights.Count != panels.Count) weights = panels.Select(_ => 1f).ToList();
-        var room = ContentWidth - gap * (panels.Count - 1);
+        var room = AreaWidth - gap * (panels.Count - 1);
         var total = weights.Sum();
 
         var split = _slide;
-        var x = Margin;
+        var saved = (AreaLeft, AreaWidth, AreaTop, AreaBottom);
+        var x = AreaLeft;
         for (var i = 0; i < panels.Count; i++)
         {
             var w = room * weights[i] / total;
-            (AreaLeft, AreaWidth, AreaTop, AreaBottom, _inPanel) = (x, w, top, SafeBottom, true);
+            (AreaLeft, AreaWidth, AreaTop, AreaBottom, _inPanel) = (x, w, top, saved.AreaBottom, true);
             _slide = panels[i];
             using (Part(panels[i].Node.Span)) LayoutKind(panels[i].Kind.Name);
             x += w + gap;
         }
         _slide = split;
-        (AreaLeft, AreaWidth, AreaTop, AreaBottom, _inPanel) = (Margin, ContentWidth, Margin, SafeBottom, false);
+        (AreaLeft, AreaWidth, AreaTop, AreaBottom) = saved;
+        _inPanel = false;
     }
 
     /// <summary>Paragraphs and bullets. In a panel without a heading they stand in the middle of its height, beside the diagram they explain.</summary>
@@ -472,13 +486,15 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
         {
             textW = MathF.Round(AreaWidth * 0.48f);
             var artLeft = AreaLeft + textW + 64;
-            DrawingIn(art, artLeft, Margin * 0.75f, AreaRight + Margin * 0.5f - artLeft, H - Margin * 1.5f);
+            DrawingIn(art, artLeft, AreaTop - 32, AreaRight + 64 - artLeft, AreaBottom + 64 - (AreaTop - 32));
         }
         var title = Typeset(titleValue, Display, textW, Wrap.Balance);
         var sub = Typeset(_slide.Field("sub"), Sub, textW, Wrap.Balance);
         var gap = sub.Count > 0 ? 36 : 0;
         var height = Sum(title) + gap + Sum(sub);
-        var top = MathF.Max(AreaTop + 60, (H - height) / 2 - 40);
+        // In the middle of the frame (of the slide, with the default frame), a little above it.
+        var middle = (AreaTop + AreaBottom) / 2 + 16;
+        var top = MathF.Max(AreaTop + 60, middle - height / 2 - 40);
 
         _out.Elements.Add(new RectElement(AreaLeft, top - 56, 96, 10, _p.Accent));
         var y = Draw(title, AreaLeft, top, _p.Fg, titleValue.Span);
@@ -489,7 +505,7 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
         {
             var span = (_slide.Field("by") ?? _slide.Field("date"))!.Span;
             var block = TextLayout.Typeset(new Para([new Inline(by, InlineStyle.None)], span), Body, AreaWidth, Wrap.Pretty, fonts);
-            var byTop = H - AreaLeft - block.Height;
+            var byTop = AreaBottom + 32 - block.Height;
             if (y > byTop - 32) Overflow(y - (byTop - 32), titleValue.Span);
             Draw(block, AreaLeft, byTop, _p.Muted, span);
         }
@@ -504,7 +520,7 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
         var story = section.Story is { } s ? Typeset(s, Sub, AreaWidth * 0.8f, Wrap.Balance) : [];
 
         var height = number.Height + 16 + title.Height + (story.Count > 0 ? 40 + Sum(story) : 0);
-        var top = MathF.Max(AreaTop, (H - height) / 2 - 20);
+        var top = MathF.Max(AreaTop, (AreaTop + AreaBottom) / 2 + 16 - height / 2 - 20);
         var y = Draw(number, AreaLeft, top, _p.Accent, section.Span);
         y = Draw(title, AreaLeft, y + 16, _p.Fg, section.Span);
         if (story.Count > 0) Draw(story, AreaLeft, y + 40, _p.Muted, section.Story!.Span);
@@ -1387,23 +1403,56 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
             var heading = Typeset(point, Sub with { Bold = true, Leading = 1.3f }, AreaWidth, Wrap.Balance);
             return Draw(heading, AreaLeft, AreaTop, _p.Fg, point.Span) + 28;
         }
-        var top = Kicker(Margin);
+        if (deck.Theme.Headline is { Side: true } column) return SideHeadline(point, column);
+        var top = Kicker(AreaTop);
         if (point is null) return BodyStarts(Tags(top, top));
-        var blocks = Typeset(point, Head, ContentWidth, Wrap.Balance);
+        var blocks = Typeset(point, Head, AreaWidth, Wrap.Balance);
         var lines = blocks.Sum(b => b.Lines.Count);
         if (lines > 2)
         {
             _out.Diagnostics.Add(Diagnostic.Warning("KW311", $"The headline runs to {lines} lines.", point.Span,
                 "A point is one sentence that fits two lines: cut words, or move the detail into the slide."));
         }
-        var bottom = Draw(blocks, Margin, top, _p.Fg, point.Span);
+        var bottom = Draw(blocks, AreaLeft, top, _p.Fg, point.Span);
         // `sub`: one line of lead under the headline, quieter, before the tags and the body.
         if (_slide.Field("sub") is { } sub)
         {
-            var lead = Typeset(sub, BaseSub with { Size = 32, Leading = 1.4f }, ContentWidth, Wrap.Balance);
-            bottom = Draw(lead, Margin, bottom + 8, _p.Muted, sub.Span);
+            var lead = Typeset(sub, BaseSub with { Size = 32, Leading = 1.4f }, AreaWidth, Wrap.Balance);
+            bottom = Draw(lead, AreaLeft, bottom + 8, _p.Muted, sub.Span);
         }
         return BodyStarts(Tags(bottom + 24, bottom + 56));
+    }
+
+    /// <summary>
+    /// A theme's `side` headline: the kicker, headline, lead and tags stacked in a column at the frame's left,
+    /// in the ink of the ground under them (a band of the emphasis takes the words that read on it), and the
+    /// content to the right of the column, from the frame's top. A headline may run to four lines there.
+    /// </summary>
+    private float SideHeadline(TextValue? point, Headline column)
+    {
+        const float gap = 64;
+        var (x, room) = (AreaLeft, column.Width - gap);
+        var ground = column.Ground is { } role ? _p.Named(role) ?? _p.Bg : _p.Bg;
+        var onColor = ground != _p.Bg && ground != _p.Surface;
+        var ink = onColor ? InkOn(ground) : _p.Fg;
+        var quiet = onColor ? ink.Mix(ground, 0.2f) : _p.Muted;
+        var accent = Rgb.Contrast(_p.Accent, ground) >= 3 ? _p.Accent : ink;
+        var y = Kicker(AreaTop, x, room, accent, quiet.Mix(ground, 0.4f));
+        if (point is not null)
+        {
+            var blocks = Typeset(point, Head, room, Wrap.Balance);
+            var lines = blocks.Sum(b => b.Lines.Count);
+            if (lines > 4)
+                _out.Diagnostics.Add(Diagnostic.Warning("KW311", $"The headline runs to {lines} lines in its column.", point.Span,
+                    "A point is one sentence: in a headline column it fits four lines; cut words, or move the detail into the slide."));
+            y = Draw(blocks, x, y, ink, point.Span);
+            if (_slide.Field("sub") is { } sub)
+                y = Draw(Typeset(sub, BaseSub with { Size = 32, Leading = 1.4f }, room, Wrap.Balance), x, y + 16, quiet, sub.Span);
+        }
+        Tags(y + 24, y, x, room);
+        // The content takes the rest of the frame, beside the column, from its top.
+        (AreaLeft, AreaWidth) = (AreaLeft + column.Width, AreaWidth - column.Width);
+        return BodyStarts(AreaTop);
     }
 
     /// <summary>Where the body starts, under the headline: what <see cref="CenterBody"/> may move.</summary>
@@ -1470,25 +1519,26 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
     /// <c>kicker</c>: a small line over the headline, its parts set apart by thin rules (an item's place in a
     /// series, its dates, its size...). Returns where the headline starts.
     /// </summary>
-    private float Kicker(float y)
+    private float Kicker(float y) => Kicker(y, AreaLeft, AreaWidth, _p.Accent, _p.Muted.Mix(_p.Bg, 0.4f));
+
+    private float Kicker(float y, float x, float room, Rgb ink, Rgb rule)
     {
         if (_slide.Field("kicker") is not { } kicker) return y;
         var style = Small with { Bold = true };
         var parts = Parts(kicker).Select(p => TextLayout.Typeset(p, style, float.MaxValue, Wrap.None, fonts)).ToList();
         const float gap = 22;
         var width = parts.Sum(p => p.Width) + Math.Max(0, parts.Count - 1) * 2 * gap;
-        if (width > ContentWidth)
-            _out.Diagnostics.Add(Diagnostic.Warning("KW302", $"The kicker is {width - ContentWidth:0} px wider than the slide.", kicker.Span,
+        if (width > room)
+            _out.Diagnostics.Add(Diagnostic.Warning("KW302", $"The kicker is {width - room:0} px wider than its room.", kicker.Span,
                 "A kicker is one short line: drop a part, or move it into the slide or `note`."));
-        var x = Margin;
         for (var i = 0; i < parts.Count; i++)
         {
             if (i > 0)
             {
-                _out.Elements.Add(new LineElement(x + gap, y + style.LineHeight * 0.2f, x + gap, y + style.LineHeight * 0.8f, _p.Muted.Mix(_p.Bg, 0.4f), 2));
+                _out.Elements.Add(new LineElement(x + gap, y + style.LineHeight * 0.2f, x + gap, y + style.LineHeight * 0.8f, rule, 2));
                 x += 2 * gap;
             }
-            Draw(parts[i], x, y, _p.Accent, kicker.Span);
+            Draw(parts[i], x, y, ink, kicker.Span);
             x += parts[i].Width;
         }
         return y + style.LineHeight + 16;
@@ -1499,21 +1549,23 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
     /// the accent (the one that matters), the rest are quiet. They wrap to a second row if they must.
     /// Returns where the body starts (<paramref name="without"/> when there are no tags).
     /// </summary>
-    private float Tags(float y, float without)
+    private float Tags(float y, float without) => Tags(y, without, AreaLeft, AreaWidth);
+
+    private float Tags(float y, float without, float left, float room)
     {
         if (_slide.Field("tags") is not { } tags) return without;
         var style = Small with { Bold = true, Leading = 1.3f };
         const float padX = 18, padY = 6, gap = 12;
         var h = style.LineHeight + 2 * padY;
-        var x = Margin;
+        var x = left;
         var raw = string.Join(" ", tags.Lines.Select(l => l.Plain));
         foreach (var (text, marks) in Binder.TagParts(raw, tags.Span.Start))
         {
             var emphasis = MarkList.EmphasisOf(marks);
             var strong = emphasis == Emphasis.Key;
-            var block = TextLayout.Typeset(Binder.ParsePara(text, tags.Span), style, ContentWidth - 2 * padX, Wrap.None, fonts);
+            var block = TextLayout.Typeset(Binder.ParsePara(text, tags.Span), style, room - 2 * padX, Wrap.None, fonts);
             var w = block.Width + 2 * padX;
-            if (x > Margin && x + w > Margin + ContentWidth) { x = Margin; y += h + gap; }
+            if (x > left && x + w > left + room) { x = left; y += h + gap; }
             _out.Elements.Add(new RectElement(x, y, w, h, strong ? _p.Accent : _p.Surface, h / 2));
             Draw(block, x + padX, y + padY, strong ? _p.OnAccent : emphasis == Emphasis.Muted ? _p.Muted : _p.Fg, tags.Span);
             x += w + gap;
@@ -1528,11 +1580,14 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
     /// The theme's frame: the logo (bottom left; top left on the cover), the footer line (bottom right,
     /// before the page number) and the section's name above the headline.
     /// </summary>
-    private void Frame()
+    /// <summary>What every page carries around its content: the logo, the footer, the section label.</summary>
+    private void Furniture()
     {
         var theme = deck.Theme;
         var cover = _slide.Kind.Name == "cover";
-        _sourceLeft = Margin;
+        // The frame's left, or, beside a headline column on a band of color, the left of the content.
+        var left = theme.Headline is { Side: true, Ground: not null } column && RoleOf(_slide) == "base" ? _frame.Left + column.Width : _frame.Left;
+        _sourceLeft = left;
         _sourceRight = Right - PageNumberRoom;
 
         // On the accent color and on a photo the usual logo would vanish: the inverse one, or none.
@@ -1543,11 +1598,11 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
             var h = cover ? 72f : 36f;
             var w = MathF.Min(logo.Width * h / logo.Height, cover ? 360 : 220);
             h = MathF.Min(h, logo.Height * w / logo.Width);
-            if (cover) _out.Elements.Add(new ImageElement(Margin, Margin, w, h, logo));
+            if (cover) _out.Elements.Add(new ImageElement(_frame.Left, _frame.Top, w, h, logo));
             else
             {
-                _out.Elements.Add(new ImageElement(Margin, H - 64 - h, w, h, logo));
-                _sourceLeft = Margin + w + 32;
+                _out.Elements.Add(new ImageElement(left, H - 64 - h, w, h, logo));
+                _sourceLeft = left + w + 32;
             }
         }
 
@@ -1564,8 +1619,8 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
         if (theme.SectionLabel && _slide.Section is { } section && _slide.Kind.Name != "divider")
         {
             var label = TextLayout.Typeset(Plain($"{section.Ordinal:00}　{section.Title}", section.Span),
-                Small with { Bold = true }, ContentWidth, Wrap.None, fonts);
-            Draw(label, Margin, 60, _p.Accent, null);
+                Small with { Bold = true }, _frame.Width, Wrap.None, fonts);
+            Draw(label, _frame.Left, 60, _p.Accent, null);
         }
     }
 

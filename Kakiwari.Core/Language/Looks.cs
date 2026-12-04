@@ -13,7 +13,35 @@ namespace Kakiwari.Language;
 /// palette, to that.
 /// </remarks>
 /// <param name="Ja">The description in Japanese, for the editor.</param>
-public sealed record Look(string Name, string Palette, string Description, string Ja, IReadOnlyDictionary<string, string> Backdrops);
+public sealed record Look(string Name, string Palette, string Description, string Ja, IReadOnlyDictionary<string, string> Backdrops)
+{
+    /// <summary>Where each kind of slide lays out its content (base, cover, divider, closing); a role not given has the default.</summary>
+    public IReadOnlyDictionary<string, Frame> Frames { get; init; } = new Dictionary<string, Frame>();
+    /// <summary>Where a slide's headline goes: over its content, or in a column at its left.</summary>
+    public Headline Headline { get; init; } = Headline.Top;
+}
+
+/// <summary>
+/// The rectangle a slide lays its content out in, as slide coordinates of its edges (1920 × 1080): what the
+/// backdrop leaves free. The page number and the source stay in the band under it.
+/// </summary>
+public sealed record Frame(float Left, float Top, float Right, float Bottom)
+{
+    /// <summary>The margins every slide had before themes drew large: 128 px round, the bottom band kept.</summary>
+    public static readonly Frame Default = new(128, 128, 1792, 920);
+    public float Width => Right - Left;
+}
+
+/// <summary>
+/// `top`: the headline over the content. `side`: the kicker, headline, lead and tags stacked in a column
+/// <paramref name="Width"/> wide at the frame's left (gap included), the content to its right; drawn on the
+/// <paramref name="Ground"/> role when the backdrop fills the column (a band of the emphasis), whose ink it takes.
+/// </summary>
+public sealed record Headline(string Place, float Width = 0, string? Ground = null)
+{
+    public static readonly Headline Top = new("top");
+    public bool Side => Place == "side";
+}
 
 public static class Looks
 {

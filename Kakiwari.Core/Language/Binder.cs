@@ -142,6 +142,8 @@ public sealed class Binder
         {
             Look = look.Name,
             Backdrops = look.Backdrops.ToDictionary(kv => kv.Key, kv => Looks.Listing(kv.Value)),
+            Frames = look.Frames,
+            Headline = look.Headline,
         };
         TextSpan? colorsSpan = null;
 

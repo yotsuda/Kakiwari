@@ -91,12 +91,7 @@ public sealed partial class SlideLayouter
     /// </summary>
     private void Backdrop()
     {
-        var role = _slide.Kind.Name switch
-        {
-            "photo" => null,
-            "cover" or "divider" or "closing" => _slide.Kind.Name,
-            _ => "base",
-        };
+        var role = RoleOf(_slide);
         if (role is null || !deck.Theme.Backdrops.TryGetValue(role, out var code) || ParseSvg(code, []) is not { } svg) return;
         var (vx, vy, vw, vh) = ViewBox(svg);
         var (sx, sy) = (W / vw, H / vh);
