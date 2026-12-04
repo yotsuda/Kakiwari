@@ -252,6 +252,19 @@ public class DrawingTests
     }
 
     [Fact]
+    public void A_color_has_a_dark_tint_as_it_has_light_and_pale_ones()
+    {
+        var c = Drawing("<svg viewBox=\"0 0 400 200\">\n<rect x=\"0\" y=\"0\" width=\"100\" height=\"100\" fill=\"blue-dark\"/>\n<rect x=\"150\" y=\"0\" width=\"100\" height=\"100\" fill=\"color2-dark\"/>\n<rect x=\"300\" y=\"0\" width=\"100\" height=\"100\" fill=\"blue-light\"/>\n</svg>");
+        Assert.DoesNotContain(c.Diagnostics, d => d.Code is "KW325" or "KW206");
+        var hues = c.Deck.Theme.Hues;
+        var fills = c.Slides[0].Elements.OfType<ShapeElement>().Select(s => s.Fill).ToList();
+        Assert.Equal(hues.Area("blue")!.Value.Mix(new Rgb(0, 0, 0), 0.35), fills[0]);
+        Assert.Equal(hues.Area("color2")!.Value.Mix(new Rgb(0, 0, 0), 0.35), fills[1]);
+        Assert.Equal(hues.Area("blue")!.Value.Mix(new Rgb(255, 255, 255), 0.45), fills[2]);
+        Assert.True(Hues.IsColor("emphasis-dark") && Hues.IsColor("teal-pale") && !Hues.IsColor("-dark"));
+    }
+
+    [Fact]
     public void A_click_on_the_slide_lands_on_the_source_of_what_is_there()
     {
         const string deck = "slide picture/drawing\n  point Light through the air\n  ```svg\n  <svg viewBox=\"0 0 400 200\">\n  <circle cx=\"60\" cy=\"100\" r=\"30\" fill=\"yellow\"/>\n  <rect x=\"200\" y=\"80\" width=\"120\" height=\"40\" fill=\"blue\"/>\n  </svg>\n  ```\n";

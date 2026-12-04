@@ -397,8 +397,7 @@ public sealed record Palette(Rgb Bg, Rgb Surface, Rgb Fg, Rgb Muted, Rgb Accent,
         "surface" => Surface,
         "line" => Line,
         "on-emphasis" => OnAccent,
-        _ when name.EndsWith("-light", StringComparison.Ordinal) && Hues.Area(name[..^6]) is { } c => c.Mix(new Rgb(255, 255, 255), 0.45),
-        _ when name.EndsWith("-pale", StringComparison.Ordinal) && Hues.Area(name[..^5]) is { } c => c.Mix(new Rgb(255, 255, 255), 0.75),
+        _ when Hues.SplitTint(name) is (var bare, { } tint) && Hues.Area(bare) is { } c => Hues.Tinted(c, tint),
         _ => Rgb.TryParse(name, out var rgb) ? rgb : Hues.Color(name),
     };
 
@@ -464,8 +463,27 @@ public sealed record Hues(string Name, IReadOnlyDictionary<string, Rgb> Colors, 
     public static bool IsColor(string? name) => name is { Length: > 0 }
         && (ColorNames.Contains(name) || RoleNames.Contains(name) || Rgb.TryParse(name, out _)
             || SlotOf(name) is not null
-            || (name.EndsWith("-light", StringComparison.Ordinal) && ColorNames.Contains(name[..^6]))
-            || (name.EndsWith("-pale", StringComparison.Ordinal) && ColorNames.Contains(name[..^5])));
+            || (SplitTint(name) is (var bare, not null) && (ColorNames.Contains(bare) || SlotOf(bare) is not null)));
+
+    /// <summary>The tints a color takes, by its suffix: lighter (`-light`), pale (`-pale`), darker (`-dark`).</summary>
+    public static readonly IReadOnlyList<string> Tints = ["light", "pale", "dark"];
+
+    /// <summary>`blue-light` as (`blue`, `light`); a name without a tint as itself and null.</summary>
+    public static (string Bare, string? Tint) SplitTint(string name) =>
+        Tints.FirstOrDefault(t => name.EndsWith("-" + t, StringComparison.Ordinal) && name.Length > t.Length + 1) is { } tint
+            ? (name[..^(tint.Length + 1)], tint) : (name, null);
+
+    /// <summary>
+    /// A color in a tint: toward white for `light` (45%) and `pale` (75%), toward black for `dark` (35%), on any
+    /// ground alike. The same in the PowerPoint file, as a tint or a shade of the theme's color.
+    /// </summary>
+    public static Rgb Tinted(Rgb c, string tint) => tint switch
+    {
+        "light" => c.Mix(new Rgb(255, 255, 255), 0.45),
+        "pale" => c.Mix(new Rgb(255, 255, 255), 0.75),
+        "dark" => c.Mix(new Rgb(0, 0, 0), 0.35),
+        _ => c,
+    };
 
     /// <summary>the five by role, as defined: the same for areas, lines and words, on every slide.</summary>
     public IReadOnlyDictionary<string, Rgb> Areas { get; init; } = new Dictionary<string, Rgb>();

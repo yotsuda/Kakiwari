@@ -146,7 +146,8 @@ data point, a series or a table row, and `**words**{blue}` for strong words in a
 red, blue or green; yellow and orange, and a pale palette's colors, are for areas: words in a color
 that does not stand out on their slide are KW215, an inverse page's ground too). Name one of
 the five (`blue`, or its role, `color2`), another role (`subtext`), a tint for an area
-(`blue-light`, `blue-pale`), or `#RRGGBB` for the one color that must stand apart (a wavelength, a
+(`blue-light`, `blue-pale`, and `blue-dark` for a deeper one: the deep sea, an outline, a shadow), or
+`#RRGGBB` for the one color that must stand apart (a wavelength, a
 logo). A color name is one of the five that is that color by its hue (`green` in a deck of greens is
 the greenest). A name none of the five is (`blue` in that deck) is drawn in its standard tone and
 reported (KW206): the deck steps outside its palette. To mean a color of the five whatever it is,
@@ -287,7 +288,7 @@ slide picture/drawing
   `marker-start`) is an arrowhead: no marker needs defining. A `line` or `polyline` without a
   stroke is drawn in the text color.
 - Colors as on slides: the five's names, the roles (`text`, `subtext`, `emphasis`, `color2` …
-  `color5`, `inv-emphasis`, `background`, `surface`), `-light` and `-pale` tints, `#RRGGBB`. A shape with no fill and
+  `color5`, `inv-emphasis`, `background`, `surface`), `-light`, `-pale` and `-dark` tints (`color2-dark` too), `#RRGGBB`. A shape with no fill and
   a word with no color take `text`, as text on a slide does. The five are drawn as defined everywhere, area, line or word, on
   every slide, a `tone inverse` one too. Text is set in the deck's faces; `**bold**{red}` works inside it.
 - The viewBox is fitted under the headline. Under a one-line headline the room is about

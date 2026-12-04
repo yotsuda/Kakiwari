@@ -113,7 +113,7 @@ public sealed class Binder
     /// </summary>
     public static Diagnostic? NotInPalette(string name, Hues hues, TextSpan span)
     {
-        var bare = name.EndsWith("-light", StringComparison.Ordinal) ? name[..^6] : name.EndsWith("-pale", StringComparison.Ordinal) ? name[..^5] : name;
+        var bare = Hues.SplitTint(name).Bare;
         if (!Hues.Reference.ContainsKey(bare) || hues.Nearest(bare) is not null) return null;
         var have = Hues.Reference.Keys.Where(n => hues.Nearest(n) is not null).Select(n => $"`{n}`").ToList();
         return Diagnostic.Warning("KW206", $"The deck's colors have no `{bare}`; it is drawn in the standard {bare}, outside the palette.", span,
