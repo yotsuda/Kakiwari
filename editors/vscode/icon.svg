@@ -1,14 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
-  <!-- Kakiwari: lines of text set to the measure they are given, nothing shrunk to fit. The ground is the Lily# family's. -->
+  <!-- Kakiwari (書き割り): three stage flats standing one behind another, vermilion, unbleached white and indigo, flat colors on the Lily# family's ground. -->
   <defs><linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#2d2d30"/><stop offset="100%" stop-color="#1e1e1e"/></linearGradient></defs>
   <rect width="128" height="128" rx="16" fill="url(#bg)"/>
-  <g fill="#f5a04a">
-    <!-- The measure: its two edges. -->
-    <rect x="18" y="24" width="7" height="80" rx="3.5"/>
-    <rect x="103" y="24" width="7" height="80" rx="3.5"/>
-    <!-- The text: full lines run edge to edge; the paragraph's last line ends where it ends. -->
-    <rect x="31" y="36" width="66" height="13" rx="2"/>
-    <rect x="31" y="57.5" width="66" height="13" rx="2"/>
-    <rect x="31" y="79" width="40" height="13" rx="2"/>
-  </g>
+  <defs><mask id="m0" maskUnits="userSpaceOnUse" x="0" y="0" width="128" height="128"><rect width="128" height="128" fill="#fff"/><polygon points="23,44 60,62.5 60,110.5 23,92" fill="#000" stroke="#000" stroke-width="9" stroke-linejoin="miter"/></mask><mask id="m1" maskUnits="userSpaceOnUse" x="0" y="0" width="128" height="128"><rect width="128" height="128" fill="#fff"/><polygon points="23,44 60,62.5 60,110.5 23,92" fill="#000" stroke="#000" stroke-width="9" stroke-linejoin="miter"/><polygon points="45,31 82,49.5 82,97.5 45,79" fill="#000" stroke="#000" stroke-width="9" stroke-linejoin="miter"/></mask></defs><polygon points="67,18 104,36.5 104,84.5 67,66" fill="#264478" mask="url(#m1)"/><polygon points="45,31 82,49.5 82,97.5 45,79" fill="#F1E9D6" mask="url(#m0)"/><polygon points="23,44 60,62.5 60,110.5 23,92" fill="#E2502F"/>
 </svg>
