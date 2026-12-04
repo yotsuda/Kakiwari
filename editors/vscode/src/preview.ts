@@ -10,6 +10,8 @@ export interface PreviewSlide {
     endLine: number;
     errors: number;
     warnings: number;
+    /** The slide's errors and warnings, in the order they stand, where they are: a click on a count goes to them. */
+    problems?: { severity: 'error' | 'warning'; line: number; character: number }[];
     switchable?: boolean;
     /** Marked `@skip`: kept in the deck, out of the talk; drawn faint. */
     skipped?: boolean;
@@ -155,7 +157,7 @@ function texts(): Record<string, string> {
         columns2: t('Two slides per row'),
         columns3: t('Three slides per row'),
         clean: t('No errors or warnings'),
-        nextProblem: t('click: the next slide with one'),
+        nextProblem: t('click: the next one in the editor'),
         errors: t('{0} errors', '{0}'),
         warnings: t('{0} warnings', '{0}'),
     };
@@ -216,6 +218,8 @@ ${faces}
   .slide { position: relative; cursor: pointer; scroll-margin-top: 64px; }
   .slide .label { display: flex; gap: 8px; margin-bottom: 4px; opacity: .75; }
   .slide .error { color: var(--vscode-errorForeground); }
+  .slide .label .error, .slide .label .warning { cursor: pointer; border-radius: 3px; padding: 0 3px; }
+  .slide .label .error:hover, .slide .label .warning:hover { background: var(--vscode-toolbar-hoverBackground, rgba(128,128,128,.2)); text-decoration: underline; }
   .slide .warning { color: var(--vscode-editorWarning-foreground); }
   .slide .frame { outline: 1px solid var(--vscode-panel-border); line-height: 0; box-shadow: 0 1px 4px rgba(0,0,0,.25); }
   .slide.current .frame { outline: 3px solid var(--vscode-focusBorder); }
@@ -316,16 +320,26 @@ ${faces}
     main.classList.toggle('no-overlays', !on);
   });
 
-  // The badges: each click goes on to the next slide with an error (a warning), round to the first.
+  // The counts go to the problems in the editor. In the header, each click goes on to the next error (warning) of the
+  // deck after the last one gone to, or after the cursor, round to the first; the preview shows its slide.
   let lastSlides = [];
-  for (const [id, key] of [['errors', 'errors'], ['warnings', 'warnings']]) {
+  let lastProblem = null;   // { line, character } of the last one gone to from the header
+  const byPlace = (a, b) => a.line - b.line || a.character - b.character;
+  function goToProblem(problem, slideIndex) {
+    lastProblem = { line: problem.line, character: problem.character };
+    clickedAt = Date.now();
+    vscode.postMessage({ type: 'reveal', line: problem.line, character: problem.character });
+    const el = main.children[slideIndex];
+    if (el) el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }
+  for (const [id, severity] of [['errors', 'error'], ['warnings', 'warning']]) {
     document.getElementById(id).addEventListener('click', () => {
-      const marked = lastSlides.map((s, i) => s[key] > 0 ? i : -1).filter(i => i >= 0);
-      if (marked.length === 0) return;
-      const els = Array.from(main.children);
-      const top = els.findIndex(el => el.getBoundingClientRect().bottom > 60);
-      const next = marked.find(i => i > top) ?? marked[0];
-      els[next]?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+      const all = lastSlides.flatMap((s, i) => (s.problems || []).filter(p => p.severity === severity).map(p => ({ ...p, slide: i })));
+      if (all.length === 0) return;
+      // From the last one gone to, while the cursor is still on its line; else from the cursor.
+      const from = lastProblem && lastProblem.line === cursorLine ? lastProblem : { line: cursorLine, character: Number.MAX_SAFE_INTEGER };
+      const next = all.find(p => byPlace(p, from) > 0) ?? all[0];
+      goToProblem(next, next.slide);
     });
   }
 
@@ -513,6 +527,20 @@ ${faces}
         + (s.switchable ? '<button class="switch" title="' + escape(T.switchTitle) + '">' + escape(T.switchLabel) + '</button>' : '');
       const sw = el.querySelector('.switch');
       if (sw) sw.addEventListener('click', e => { e.stopPropagation(); vscode.postMessage({ type: 'alternatives', slide: i + 1 }); });
+      // A count on the slide goes to its errors (warnings) in the editor, the next one at each click.
+      for (const severity of ['error', 'warning']) {
+        const count = el.querySelector('.label .' + severity);
+        if (!count) continue;
+        count.title = T.nextProblem;
+        count.addEventListener('click', e => {
+          e.stopPropagation();
+          const mine = (lastSlides[i]?.problems || []).filter(p => p.severity === severity);
+          if (mine.length === 0) return;
+          const from = lastProblem && lastProblem.line === cursorLine ? lastProblem : null;
+          const next = (from && mine.find(p => byPlace(p, from) > 0)) || mine[0];
+          goToProblem(next, i);
+        });
+      }
       const frame = el.querySelector('.frame');
       if (s.svg) frame.innerHTML = s.svg;
       // Overlays over the picture (they are not part of the slide): the click each part comes at, and the @todo notes.

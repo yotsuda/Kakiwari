@@ -566,6 +566,13 @@ public sealed class Server(JsonRpc rpc)
             if (i < doc.Sent.Count) doc.Sent[i] = svg; else doc.Sent.Add(svg);
 
             var span = slide.Node.Span;
+            // The slide's errors and warnings, where they are: a click on a count goes to them in the editor.
+            var problems = compilation.Diagnostics
+                .Where(d => d.Severity != Severity.Info && d.Span.Start >= span.Start && d.Span.Start < span.End)
+                .OrderBy(d => d.Span.Start)
+                .Select(d => (d.Severity, At: source.GetLinePosition(d.Span.Start)))
+                .Select(d => new { severity = d.Severity == Severity.Error ? "error" : "warning", line = d.At.Line, character = d.At.Character })
+                .ToList();
             slides.Add(new
             {
                 index = i,
@@ -576,8 +583,9 @@ public sealed class Server(JsonRpc rpc)
                 svg = changed ? svg : null,
                 startLine = source.GetLinePosition(span.Start).Line,
                 endLine = source.GetLinePosition(span.End).Line,
-                errors = layout.Diagnostics.Count(d => d.Severity == Severity.Error),
-                warnings = layout.Diagnostics.Count(d => d.Severity == Severity.Warning),
+                errors = problems.Count(d => d.severity == "error"),
+                warnings = problems.Count(d => d.severity == "warning"),
+                problems,
                 // Overlays, in fractions of the slide: the click each part of a built slide comes at, and the @todo notes.
                 parts = layout.Parts.Select(p => new { step = p.Step, x = p.X / SlideLayout.Width, y = p.Y / SlideLayout.Height, w = p.W / SlideLayout.Width, h = p.H / SlideLayout.Height }),
                 todos = Todos(compilation, slide, layout),

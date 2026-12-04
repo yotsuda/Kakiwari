@@ -16,7 +16,7 @@
   "Two slides per row": "横に 2 枚ずつ並べる",
   "Three slides per row": "横に 3 枚ずつ並べる",
   "No errors or warnings": "エラーも警告もありません",
-  "click: the next slide with one": "押すと、それがある次の枚へ",
+  "click: the next one in the editor": "押すと、エディタで次のものへ",
   "{0} errors": "エラー {0} 件",
   "{0} warnings": "警告 {0} 件",
   "Kakiwari: the language server (kakiwari-lsp) was not found. Build Kakiwari.Lsp, or set kakiwari.server.path.": "Kakiwari: 言語サーバー（kakiwari-lsp）が見つかりません。Kakiwari.Lsp をビルドするか、kakiwari.server.path を設定してください。",
