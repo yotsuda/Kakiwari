@@ -20,6 +20,27 @@ public class DiagramTests
     }
 
     [Fact]
+    public void A_venn_s_shared_part_is_as_small_as_its_words()
+    {
+        float Spread(string center)
+        {
+            var c = Compile($"slide relation/venn\n  point p\n  center {center}\n  - A\n  - B\n  - C\n");
+            var circles = c.Slides[0].Elements.OfType<EllipseElement>().ToList();
+            var (gx, gy) = (circles.Average(e => e.Cx), circles.Average(e => e.Cy));
+            // The words stand inside every circle.
+            var words = c.Slides[0].Elements.OfType<TextElement>().Where(t => center.StartsWith(t.Text, StringComparison.Ordinal)).ToList();
+            foreach (var t in words)
+                foreach (var e in circles)
+                    Assert.True(MathF.Pow(t.X - e.Cx, 2) + MathF.Pow(t.Baseline - e.Cy, 2) < e.R * e.R, $"{center}: '{t.Text}' outside a circle");
+            return MathF.Sqrt(MathF.Pow(circles[1].Cx - gx, 2) + MathF.Pow(circles[1].Cy - gy, 2)) / circles[1].R;
+        }
+        // A short word lets the circles barely overlap; a long one draws them together.
+        var (shortWord, longWords) = (Spread("Ours"), Spread("What all three of them share"));
+        Assert.True(shortWord > 0.72f, $"{shortWord}");   // the usual spread, when nothing is shared, is 0.70 by this measure
+        Assert.True(longWords < shortWord, $"{longWords} vs {shortWord}");
+    }
+
+    [Fact]
     public void A_venn_sets_its_names_smaller_together_before_breaking_one_inside_a_word()
     {
         // The lecture's three sets: バリアンス at the largest size would break as バリア|ンス.

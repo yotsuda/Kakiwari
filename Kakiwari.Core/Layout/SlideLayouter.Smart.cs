@@ -56,8 +56,8 @@ public sealed partial class SlideLayouter
     /// <summary>
     /// Two or three translucent circles that overlap. Each set's label sits in the part of its circle that
     /// is its own; the <c>center</c> field, what they share, sits where all of them meet. The circles are
-    /// drawn as far apart as the shared words allow: if they do not fit the overlap, the circles move
-    /// closer (a larger overlap) step by step, down to a limit that still leaves each set its own part.
+    /// drawn as far apart as the shared words allow, so the overlap is as small as its words: from barely
+    /// overlapping, the circles move closer step by step until the words fit, down to a limit (0.36 r apart).
     /// </summary>
     private void Venn()
     {
@@ -82,8 +82,11 @@ public sealed partial class SlideLayouter
         // The shared words are the point of the diagram: their size comes first. At each size the circles
         // move closer until the words fit; only when the closest circles cannot hold them is the size lowered.
         // The smallest size is the last resort, and is pointed out.
-        var spreads = new[] { 0.62f, 0.56f, 0.5f, 0.45f, 0.4f, 0.36f };
-        var (radius, centers) = Geometry(spreads[0]);
+        // From circles barely meeting to circles well inside one another: the first spread whose overlap holds the
+        // words is the one drawn, so the shared part is as small as its words, no larger. Without them, the usual spread.
+        const float usual = 0.62f;
+        var spreads = Enumerable.Range(0, 30).Select(i => 0.94f - 0.02f * i).ToArray();
+        var (radius, centers) = Geometry(usual);
         (List<TextBlock> Blocks, float Y)? shared = null;
         var lastResort = false;
         if (center is not null)
@@ -98,7 +101,7 @@ public sealed partial class SlideLayouter
                 }
                 if (shared is not null) { lastResort = style.Size == Small.Size; break; }
             }
-            if (shared is null) (radius, centers) = Geometry(spreads[0]);
+            if (shared is null) (radius, centers) = Geometry(usual);
         }
         var gx = centers.Average(c => c.X);
         var gy = centers.Average(c => c.Y);
@@ -195,27 +198,38 @@ public sealed partial class SlideLayouter
         var bottom = centers.Min(c => c.Y + MathF.Sqrt(MathF.Max(0, r * r - (gx - c.X) * (gx - c.X))));
         var middle = (top + bottom) / 2;
 
+        // The words' own height, without the leading above and below them: the overlap is measured against the
+        // letters, so it can be as small as they are.
+        var lead = (style.LineHeight - style.Size) / 2;
+        bool Fits(List<LaidLine> lines, float y0)
         {
-            var width = Across(middle).Right - Across(middle).Left;
-            for (var attempt = 0; attempt < 6 && width > style.Size; attempt++, width *= 0.8f)
+            for (var i = 0; i < lines.Count; i++)
             {
-                var blocks = center.Lines.Select(p => TextLayout.Typeset(p, style, width, Wrap.Balance, fonts)).ToList();
-                if (blocks.Any(b => b.Broken)) continue;
-                var height = blocks.Sum(b => b.Height);
-                var y0 = middle - height / 2;
-                if (y0 < top || y0 + height > bottom) continue;
-                var lines = blocks.SelectMany(b => b.Lines).ToList();
-                var fits = true;
-                for (var i = 0; i < lines.Count && fits; i++)
-                {
-                    var (a1, b1) = Across(y0 + i * style.LineHeight);
-                    var (a2, b2) = Across(y0 + (i + 1) * style.LineHeight);
-                    // The line stands centered on gx: it needs half its width on either side of gx.
-                    var half = lines[i].Width / 2;
-                    fits = gx - half >= MathF.Max(a1, a2) && gx + half <= MathF.Min(b1, b2);
-                }
-                if (fits) return (blocks, y0);
+                var (a1, b1) = Across(y0 + i * style.LineHeight + lead);
+                var (a2, b2) = Across(y0 + (i + 1) * style.LineHeight - lead);
+                // The line stands centered on gx: it needs half its width on either side of gx.
+                var half = lines[i].Width / 2;
+                if (gx - half < MathF.Max(a1, a2) || gx + half > MathF.Min(b1, b2)) return false;
             }
+            return true;
+        }
+
+        // Three circles meet in a curved triangle, widest away from its middle: the words may stand at any height
+        // in it, as near its middle as they fit.
+        var widest = 0f;
+        for (var y = top; y <= bottom; y += 2) widest = MathF.Max(widest, Across(y).Right - Across(y).Left);
+        var width = widest;
+        for (var attempt = 0; attempt < 6 && width > style.Size; attempt++, width *= 0.8f)
+        {
+            var blocks = center.Lines.Select(p => TextLayout.Typeset(p, style, width, Wrap.Balance, fonts)).ToList();
+            if (blocks.Any(b => b.Broken)) continue;
+            var height = blocks.Sum(b => b.Height);
+            if (height - 2 * lead > bottom - top) continue;
+            var lines = blocks.SelectMany(b => b.Lines).ToList();
+            var mid = middle - height / 2;
+            for (var off = 0f; off <= (bottom - top) / 2; off += 2)
+                foreach (var y0 in new[] { mid - off, mid + off })
+                    if (y0 + lead >= top + inset && y0 + height - lead <= bottom - inset && Fits(lines, y0)) return (blocks, y0);
         }
         return null;
     }
