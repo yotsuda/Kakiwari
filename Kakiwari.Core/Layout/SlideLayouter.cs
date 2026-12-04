@@ -107,7 +107,7 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
     /// and the look: what the compilation caches under the slide's green node.
     /// </summary>
     /// <summary>The kinds set larger when they would use little of the space: text and parallel items, not drawn diagrams.</summary>
-    private static readonly HashSet<string> Growable = ["steps", "cards", "stats", "compare", "timeline", "chevron", "plain", "cycle"];
+    private static readonly HashSet<string> Growable = ["steps", "cards", "stats", "compare", "timeline", "chevron", "plain", "cycle", "sequence"];
 
     /// <summary>How much of the body the last pass used, and how much there was.</summary>
     private (float Used, float Room)? _use;

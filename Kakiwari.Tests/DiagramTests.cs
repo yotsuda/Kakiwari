@@ -175,6 +175,34 @@ public class DiagramTests
     }
 
     [Fact]
+    public void A_handshake_of_seven_messages_fits_and_a_loop_on_the_last_lifeline_keeps_its_label_inside()
+    {
+        const string sequence = """
+            slide process/sequence
+              kicker Mechanism
+              point The gateway closed every handshake because our chain was incomplete
+              - Checkout service #checkout
+              - Sidecar proxy #proxy
+              - Card gateway #gateway
+              edge checkout -> proxy POST /charge
+              edge proxy -> gateway ClientHello
+              edge gateway -> proxy ServerHello, asks for a client certificate
+              edge proxy -> gateway Leaf certificate only, no intermediate
+              edge gateway -> gateway Cannot build a path to a trusted root
+              edge gateway -> proxy alert: unknown_ca, connection closed
+              edge proxy -> checkout 502 Bad Gateway
+            """;
+        var c = Compile(sequence);
+        Assert.DoesNotContain(c.Diagnostics, d => d.Severity == Severity.Error);
+        var texts = c.Slides[0].Elements.OfType<TextElement>().ToList();
+        var lifeline = texts.First(t => t.Text == "Card gateway");
+        var loop = texts.First(t => t.Text.StartsWith("Cannot build", StringComparison.Ordinal));
+        // The last participant has no room to its right: the loop's label stands left of its lifeline.
+        Assert.True(loop.X < lifeline.X + 40);
+        Assert.All(texts, t => Assert.True(t.X < SlideLayouter.Right, $"\"{t.Text}\" starts past the body"));
+    }
+
+    [Fact]
     public void Flow_edges_must_name_nodes_that_exist()
     {
         var c = Compile("slide process/flow\n  point p\n  - API #api\n  - DB #db\n  edge api -> dbb\n  edge api db");
