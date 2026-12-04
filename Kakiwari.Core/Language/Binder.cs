@@ -11,11 +11,12 @@ public sealed class Binder
     private readonly Deck _deck = new();
     private readonly string? _baseDirectory;
 
-    // The theme is composed once the whole file is read: the template, then the brief's palette, then the deck's theme blocks.
-    private (string Path, TextSpan Span)? _template;
-    /// <summary>The brief's preset theme (`theme horizon`): what the template and the colors go over.</summary>
-    private Look? _look;
-    private Motion? _motion;
+    /// <summary>
+    /// The brief's `theme` (`theme horizon`, `theme acme.kwt`) with its lines: the deck's look, composed once the whole file
+    /// is read: its base (a preset, or a theme file and that file's own base), then its lines over it.
+    /// </summary>
+    private SyntaxNode? _themeField;
+    private bool _themeFile;
 
     private static Diagnostic NoMotion(string name, TextSpan span)
     {
@@ -23,16 +24,14 @@ public sealed class Binder
         return Diagnostic.Error("KW206", $"There is no motion `{name}`.", span,
             (suggestion is not null ? $"Did you mean `{suggestion}`? " : "") + "Motions: " + string.Join(", ", Motion.All.Select(m => $"`{m.Name}` ({m.Doc})")));
     }
-    private readonly List<SyntaxNode> _themes = [];
-    /// <summary>The brief's own <c>colors</c> line: over the template's, under the deck's theme blocks.</summary>
-    private SyntaxNode? _deckColors;
 
     private Binder(string? baseDirectory) => _baseDirectory = baseDirectory;
 
-    /// <param name="baseDirectory">Where relative paths (a template, a logo, an image) start; the deck's folder.</param>
-    public static (Deck Deck, IReadOnlyList<Diagnostic> Diagnostics) Bind(SyntaxTree tree, string? baseDirectory = null)
+    /// <param name="baseDirectory">Where relative paths (a theme file, a logo, an image) start; the deck's folder.</param>
+    /// <param name="themeFile">A theme file (`.kwt`): its one `theme` at the left edge is its look, composed as a deck's is.</param>
+    public static (Deck Deck, IReadOnlyList<Diagnostic> Diagnostics) Bind(SyntaxTree tree, string? baseDirectory = null, bool themeFile = false)
     {
-        var binder = new Binder(baseDirectory);
+        var binder = new Binder(baseDirectory) { _themeFile = themeFile };
         binder.BindDocument(tree.Root);
         // No `lang`: the deck's own words say which it is.
         if (!binder._deck.Brief.ContainsKey("lang"))
@@ -87,8 +86,16 @@ public sealed class Binder
                     BindSlide(line, keyword, value, section);
                     break;
 
+                case "theme" when _themeFile:
+                    // A theme file's own look, one of it.
+                    if (_themeField is null) _themeField = line;
+                    else _diagnostics.Add(Diagnostic.Error("KW207", "A second `theme`.", keyword.Span, "A theme file is one `theme <base>`, its lines under it."));
+                    break;
+
                 case "theme":
-                    _themes.Add(line);
+                    // A theme block is a theme file's (.kwt); a deck's look is its brief's `theme`.
+                    _diagnostics.Add(Diagnostic.Error("KW201", "A `theme` block stands in a theme file (`.kwt`), not in a deck.", keyword.Span,
+                        "In a deck the look is the brief's `theme`: `theme horizon` (a preset) or `theme acme.kwt` (a theme file) under `deck`, its lines (`colors`, `fonts`, `frame` …) under it."));
                     break;
 
                 default:
@@ -163,48 +170,16 @@ public sealed class Binder
 
     private void ComposeTheme()
     {
-        var look = _look ?? Looks.Get("plain")!;
-        var theme = Theme.Get(look.Palette) with
-        {
-            Look = look.Name,
-            Backdrops = look.Backdrops.ToDictionary(kv => kv.Key, kv => Looks.Listing(kv.Value)),
-            Frames = look.Frames,
-            Headline = look.Headline,
-        };
         TextSpan? colorsSpan = null;
-
-        if (_template is var (templatePath, templateSpan))
+        var theme = FromLook(Looks.Get("plain")!);
+        if (_themeField is { } field)
         {
-            var full = Path.GetFullPath(Path.Combine(_baseDirectory ?? ".", templatePath));
-            if (!File.Exists(full))
-            {
-                _diagnostics.Add(Diagnostic.Error("KW209", $"No theme file at `{templatePath}`.", templateSpan, "The path is relative to the deck file."));
-            }
-            else
-            {
-                var tree = SyntaxTree.Parse(File.ReadAllText(full));
-                var name = Path.GetFileName(full);
-                // A finding inside the template is reported on the deck's `template` line, naming where in the template it is.
-                void Report(Diagnostic d)
-                {
-                    var line = tree.Text.GetLinePosition(d.Span.Start).Line + 1;
-                    _diagnostics.Add(d with { Message = $"{name}:{line}: {d.Message}", Span = templateSpan });
-                }
-                foreach (var d in tree.Diagnostics) Report(d);
-                var themes = tree.Root.ChildNodes().Where(n => n.TokenOf(SyntaxKind.KeywordToken)?.Text == "theme").ToList();
-                if (themes.Count == 0)
-                    _diagnostics.Add(Diagnostic.Error("KW209", $"`{templatePath}` has no `theme` block.", templateSpan));
-                foreach (var node in themes)
-                    theme = ApplyTheme(node, Path.GetDirectoryName(full), theme, Report, templateSpan, ref colorsSpan);
-            }
+            var value = field.TokenOf(SyntaxKind.ValueToken);
+            var at = value?.Span ?? field.TokenOf(SyntaxKind.KeywordToken)!.Span;
+            theme = Based(value?.Text.Trim() ?? "", _baseDirectory, at, _diagnostics.Add, [], ref colorsSpan);
+            theme = ApplyTheme(field, _baseDirectory, theme, _diagnostics.Add, null, ref colorsSpan);
+            _deck.ColorsWritten = field.ChildNodes().Any(n => FieldName(n) is ("colors", _));
         }
-
-        // The brief's colors over the template's; the deck's own theme blocks over both.
-        if (_deckColors is { } deckColors) theme = ApplyColors(deckColors, theme, _diagnostics.Add, null, ref colorsSpan);
-        foreach (var node in _themes)
-            theme = ApplyTheme(node, _baseDirectory, theme, _diagnostics.Add, null, ref colorsSpan);
-
-        if (_motion is { } chosen) theme = theme with { Motion = chosen };
 
         if (colorsSpan is { } span)
         {
@@ -223,6 +198,64 @@ public sealed class Binder
         }
 
         _deck.Theme = theme;
+    }
+
+    /// <summary>A preset theme as a deck takes it: its palette, backdrops, frames and headline.</summary>
+    private static Theme FromLook(Look look) => Theme.Get(look.Palette) with
+    {
+        Look = look.Name,
+        Backdrops = look.Backdrops.ToDictionary(kv => kv.Key, kv => Looks.Listing(kv.Value)),
+        Frames = look.Frames,
+        Headline = look.Headline,
+    };
+
+    /// <summary>
+    /// The theme a `theme` is based on: a preset by its name, or a theme file (`.kwt`, relative to <paramref name="directory"/>):
+    /// the file's own `theme`, its base first and its lines over it. What is wrong in a file is reported at
+    /// <paramref name="at"/> (the deck's `theme` line), naming the file and its line. A file that is its own base is an error.
+    /// </summary>
+    private Theme Based(string name, string? directory, TextSpan at, Action<Diagnostic> report, HashSet<string> seen, ref TextSpan? colorsSpan)
+    {
+        var plain = FromLook(Looks.Get("plain")!);
+        if (name.EndsWith(".kwt", StringComparison.OrdinalIgnoreCase))
+        {
+            var full = Path.GetFullPath(Path.Combine(directory ?? ".", name));
+            if (!seen.Add(full))
+            {
+                report(Diagnostic.Error("KW209", $"`{name}` is based on itself.", at, "A theme file's `theme` names a preset or another theme file, never one it is the base of."));
+                return plain;
+            }
+            if (!File.Exists(full))
+            {
+                report(Diagnostic.Error("KW209", $"No theme file at `{name}`.", at, "The path is relative to the file that names it."));
+                return plain;
+            }
+            var tree = SyntaxTree.Parse(File.ReadAllText(full));
+            var file = Path.GetFileName(full);
+            // A finding inside the file is reported where the deck names its theme, saying where in the file it is.
+            void Report(Diagnostic d)
+            {
+                var line = tree.Text.GetLinePosition(d.Span.Start).Line + 1;
+                report(d.Span == at ? d : d with { Message = $"{file}:{line}: {d.Message}", Span = at });
+            }
+            foreach (var d in tree.Diagnostics) Report(d);
+            var themes = tree.Root.ChildNodes().Where(n => n.TokenOf(SyntaxKind.KeywordToken)?.Text == "theme").ToList();
+            if (themes.Count != 1)
+            {
+                report(Diagnostic.Error("KW209", themes.Count == 0 ? $"`{name}` has no `theme`." : $"`{name}` has {themes.Count} `theme`s.", at,
+                    "A theme file is one `theme <base>` at the left edge, its lines (`colors`, `fonts`, `logo` …) under it."));
+                if (themes.Count == 0) return plain;
+            }
+            var node = themes[0];
+            var dir = Path.GetDirectoryName(full);
+            var theme = Based(node.TokenOf(SyntaxKind.ValueToken)?.Text.Trim() ?? "plain", dir, at, Report, seen, ref colorsSpan);
+            return ApplyTheme(node, dir, theme, Report, at, ref colorsSpan);
+        }
+        if (Looks.Get(name) is { } look) return FromLook(look);
+        var s = Spec.Suggest(name, Looks.Names);
+        report(Diagnostic.Error("KW206", name.Length == 0 ? "A `theme` names its base." : $"There is no theme `{name}`.", at,
+            (s is not null ? $"Did you mean `{s}`? " : "") + "A preset (" + string.Join(", ", Looks.Names.Select(n => $"`{n}`")) + ") or a theme file (`acme.kwt`)."));
+        return plain;
     }
 
     private Theme ApplyTheme(SyntaxNode node, string? directory, Theme theme, Action<Diagnostic> report, TextSpan? external, ref TextSpan? colorsSpan)
@@ -393,33 +426,22 @@ public sealed class Binder
         {
             if (FieldName(child) is not ({ } name, { } nameToken) || Spec.DeckFields.All(f => f.Name != name))
             {
-                ReportUnknown(child, Spec.DeckFields.Select(f => f.Name), "in the brief");
+                // A line of the look (`colors`, `motion` …) belongs under the brief's `theme`.
+                if (FieldName(child) is ({ } look, { } lookToken) && Spec.ThemeFields.Any(f => f.Name == look))
+                    _diagnostics.Add(Diagnostic.Error("KW201", $"`{look}` is part of the look: it goes under the brief's `theme`.", lookToken.Span,
+                        $"Under `deck`: `theme horizon` (or `theme plain`), and `{look}` indented under it."));
+                else ReportUnknown(child, Spec.DeckFields.Select(f => f.Name), "in the brief");
                 continue;
             }
 
-            var text = ReadValue(child);
+            // The theme's lines are its own (read when the theme is composed), not its value's.
+            var text = name == "theme" ? new TextValue([ParsePara(child.TokenOf(SyntaxKind.ValueToken)?.Text ?? "", child.TokenOf(SyntaxKind.ValueToken)?.Span ?? nameToken.Span)], child.TokenOf(SyntaxKind.ValueToken)?.Span ?? nameToken.Span) : ReadValue(child);
             _deck.Brief[name] = text;
             var plain = text.Plain.Trim();
             switch (name)
             {
-                case "template":
-                    _template = (plain, text.Span);
-                    break;
                 case "theme":
-                    if (Looks.Get(plain) is { } look) _look = look;
-                    else
-                    {
-                        var s = Spec.Suggest(plain, Looks.Names);
-                        _diagnostics.Add(Diagnostic.Error("KW206", $"There is no theme `{plain}`.", text.Span,
-                            (s is not null ? $"Did you mean `{s}`? " : "") + "Themes: " + string.Join(", ", Looks.Names.Select(n => $"`{n}`")) + "."));
-                    }
-                    break;
-                case "motion":
-                    if (Motion.Get(plain) is { } motion) _motion = motion;
-                    else _diagnostics.Add(NoMotion(plain, text.Span));
-                    break;
-                case "colors":
-                    _deckColors = child;
+                    _themeField = child;
                     break;
                 case "time":
                     var digits = plain.TrimEnd('m', 'M', ' ');

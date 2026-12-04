@@ -1,5 +1,5 @@
-// ACME（架空の会社）のテーマ。デッキは `template acme.kwt` で読み込む。
-theme ACME
+// ACME（架空の会社）のテーマ。デッキは `theme acme.kwt` で土台にする。土台そのものは plain（飾りなし）。
+theme plain
   colors
     background #F7F6F2
     surface #E8ECF2

@@ -45,7 +45,7 @@ public class LspTests
     public void A_color_outside_the_palette_is_settled_by_its_quick_fixes()
     {
         // A palette with an orange and no red: `red` on strong words and in a mark; each fix takes the report away.
-        var deck = "deck d\n  colors\n    background #FFFFFF\n    text #222222\n    emphasis #1F5FBF\n    color2 #E07B20\n    color3 #2E9E57\n    color4 #7A4FC4\n    color5 #2AA7B8\n\n"
+        var deck = "deck d\n  theme plain\n    colors\n      background #FFFFFF\n      text #222222\n      emphasis #1F5FBF\n      color2 #E07B20\n      color3 #2E9E57\n      color4 #7A4FC4\n      color5 #2AA7B8\n\n"
             + "slide list/cards\n  point 昼は**青く**{blue}、夕方は**赤い**{red}\n  - 赤い光 @color(red-light)\n  - 青い光\n";
         var c = Compilation.Create(deck);
         Assert.Equal(2, c.Diagnostics.Count(d => d.Code == "KW206"));
@@ -312,16 +312,31 @@ public class LspTests
         const string ColorsUri = "file:///c:/decks/colors.kwr";
         await rpc.NotifyWithParameterObjectAsync("textDocument/didOpen", new
         {
-            textDocument = new { uri = ColorsUri, languageId = "kakiwari", version = 1, text = "deck d\n  colors\n    text #1976F1 \n    emphasis #E0402A @\n\nslide text/statement\n  point p\n" },
+            textDocument = new { uri = ColorsUri, languageId = "kakiwari", version = 1, text = "deck d\n  theme plain\n    colors\n      text #1976F1 \n      emphasis #E0402A @\n\nslide text/statement\n  point p\n" },
         });
         Take(client.Diagnostics);
         Take(client.Previews);
-        foreach (var (line, character) in new[] { (2, 17), (3, 22) })
+        foreach (var (line, character) in new[] { (3, 19), (4, 24) })
         {
             var fixedMark = await rpc.InvokeWithParameterObjectAsync<JsonElement>("textDocument/completion",
                 new { textDocument = new { uri = ColorsUri }, position = new { line, character } });
             Assert.Equal(["@fixed"], fixedMark.EnumerateArray().Select(i => i.GetProperty("label").GetString()!).ToList());
         }
+
+        // Under the brief's `theme`: the theme's fields; under its `colors`, the roles.
+        const string LookUri = "file:///c:/decks/look.kwr";
+        await rpc.NotifyWithParameterObjectAsync("textDocument/didOpen", new
+        {
+            textDocument = new { uri = LookUri, languageId = "kakiwari", version = 1, text = "deck d\n  theme plain\n    \n    colors\n      \n\nslide text/statement\n  point p\n" },
+        });
+        Take(client.Diagnostics);
+        Take(client.Previews);
+        var lookFields = await rpc.InvokeWithParameterObjectAsync<JsonElement>("textDocument/completion", new { textDocument = new { uri = LookUri }, position = new { line = 2, character = 4 } });
+        Assert.Contains("fonts", lookFields.EnumerateArray().Select(i => i.GetProperty("label").GetString()));
+        Assert.DoesNotContain("audience", lookFields.EnumerateArray().Select(i => i.GetProperty("label").GetString()));
+        var roles = await rpc.InvokeWithParameterObjectAsync<JsonElement>("textDocument/completion", new { textDocument = new { uri = LookUri }, position = new { line = 4, character = 6 } });
+        Assert.Contains("emphasis", roles.EnumerateArray().Select(i => i.GetProperty("label").GetString()));
+
 
 
 
@@ -388,13 +403,13 @@ public class LspTests
         var listed = presets.EnumerateArray().Select(p => p.GetProperty("name").GetString()!).ToList();
         Assert.Equal(listed.Order(StringComparer.Ordinal), listed);                       // in alphabetical order
         Assert.All(presets.EnumerateArray(), p => Assert.NotEqual("", p.GetProperty("description").GetString()));
-        await Open("deck d\n  colors\n    emphasis #1B3A6B @fixed\n\nslide text/statement\n  point p\n");
-        var preset = await rpc.InvokeWithParameterObjectAsync<JsonElement>("kakiwari/preset", new { uri = cyclingUri, line = 1, name = "ink" });
-        Assert.Equal(2, preset.GetProperty("start").GetInt32());
+        await Open("deck d\n  theme plain\n    colors\n      emphasis #1B3A6B @fixed\n\nslide text/statement\n  point p\n");
+        var preset = await rpc.InvokeWithParameterObjectAsync<JsonElement>("kakiwari/preset", new { uri = cyclingUri, line = 2, name = "ink" });
+        Assert.Equal(3, preset.GetProperty("start").GetInt32());
         Assert.Contains("background #15181D", preset.GetProperty("text").GetString());
         Assert.Contains("emphasis #1B3A6B @fixed", preset.GetProperty("text").GetString());   // the fixed line kept
-        await Open("deck d\n  colors\n    background #FAFAF8\n    text #1C1C1C\n    emphasis #1B3A6B\n    color2 #F58C2B\n\nslide text/statement\n  point p\n");
-        var adjusted = await rpc.InvokeWithParameterObjectAsync<JsonElement>("kakiwari/adjustColors", new { uri = cyclingUri, line = 4 });
+        await Open("deck d\n  theme plain\n    colors\n      background #FAFAF8\n      text #1C1C1C\n      emphasis #1B3A6B\n      color2 #F58C2B\n\nslide text/statement\n  point p\n");
+        var adjusted = await rpc.InvokeWithParameterObjectAsync<JsonElement>("kakiwari/adjustColors", new { uri = cyclingUri, line = 5 });
         Assert.DoesNotContain("#F58C2B", adjusted.GetProperty("text").GetString());   // color2 made again around the navy
         var squares = await rpc.InvokeWithParameterObjectAsync<JsonElement>("textDocument/documentColor", new { textDocument = new { uri = cyclingUri } });
         Assert.Equal(4, squares.GetArrayLength());

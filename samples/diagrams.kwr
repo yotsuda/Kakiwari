@@ -3,15 +3,16 @@ deck 図の型
   audience Kakiwari で資料を作る人
   goal 図の型を使い分けられるようになる
   time 5m
-  colors
-    background #EEF1EC
-    text #16231C
-    emphasis #2A7A5E
-    inv-emphasis #599882
-    color2 #3B78A8
-    color3 #E08A35
-    color4 #C9503F
-    color5 #EBC43F
+  theme plain
+    colors
+      background #EEF1EC
+      text #16231C
+      emphasis #2A7A5E
+      inv-emphasis #599882
+      color2 #3B78A8
+      color3 #E08A35
+      color4 #C9503F
+      color5 #EBC43F
 
 slide process/timeline
   point アイデアから公開まで、1 年で進める

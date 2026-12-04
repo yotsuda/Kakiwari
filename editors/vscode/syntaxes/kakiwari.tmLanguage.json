@@ -6,6 +6,9 @@
     { "include": "#comment" },
     { "include": "#fence" },
     { "include": "#block" },
+    { "include": "#theme" },
+    { "include": "#look" },
+    { "include": "#textRole" },
     { "include": "#point" },
     { "include": "#item" },
     { "include": "#field" },
@@ -24,6 +27,33 @@
         "1": { "name": "keyword.control.kakiwari" },
         "2": { "name": "entity.name.type.kakiwari" },
         "3": { "name": "entity.name.section.kakiwari", "patterns": [{ "include": "#mark" }] }
+      }
+    },
+    "theme": {
+      "comment": "The brief's `theme <base>` (a preset or a theme file): the deck's look, colored as the block a theme file is.",
+      "match": "^(\\s+)(theme)\\b(?:\\s+(\\S+))?",
+      "captures": {
+        "2": { "name": "keyword.control.kakiwari" },
+        "3": { "name": "entity.name.type.kakiwari" }
+      }
+    },
+    "look": {
+      "comment": "A theme's lines at any depth: its fields, the roles under `colors` and `fonts`, and their colors.",
+      "begin": "^(\\s+)(colors|fonts|logo|logo-inverse|footer|frame|headline|backdrop|section-label|motion|background|surface|subtext|line|emphasis|inv-emphasis|on-emphasis|color[2-5]|head|body|mono)(?=\\s|$)",
+      "end": "$",
+      "beginCaptures": { "2": { "name": "variable.other.field.kakiwari" } },
+      "patterns": [
+        { "match": "#[0-9A-Fa-f]{6}\\b", "name": "constant.other.color.kakiwari" },
+        { "include": "#mark" }
+      ]
+    },
+    "textRole": {
+      "comment": "The `text` role under `colors`: only with a color after it (an English line may start with the word).",
+      "match": "^(\\s+)(text)\\s+(#[0-9A-Fa-f]{6}|[a-z]+)(?:\\s+(@fixed))?\\s*$",
+      "captures": {
+        "2": { "name": "variable.other.field.kakiwari" },
+        "3": { "name": "constant.other.color.kakiwari" },
+        "4": { "name": "keyword.other.mark.kakiwari" }
       }
     },
     "point": {

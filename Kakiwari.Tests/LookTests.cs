@@ -28,7 +28,7 @@ public class LookTests
     /// <summary>A deck with the look and the palette written out as the editor would.</summary>
     private static Compilation Deck(string look, string palette)
     {
-        var head = $"deck d\n  theme {look}\n  colors\n";
+        var head = $"deck d\n  theme {look}\n    colors\n";
         var edit = ColorsEditor.Preset(head, 2, palette)!.Value;
         return Compilation.Create(head + edit.Text + Body);
     }
@@ -84,7 +84,7 @@ public class LookTests
         // No footer and no page number on a cover: a sub low on it is not an overflow; with a byline under it, it is kept clear of it.
         const string art = "  ```svg\n  <svg viewBox=\"0 0 600 640\"><rect width=\"600\" height=\"640\" fill=\"color2\"/></svg>\n  ```\n";
         // The frame `stage` gave its cover before: the title low, the sub in the bottom margin.
-        var low = "deck d\n\ntheme\n  frame cover 128 470 1792 920\n\nslide deck/cover\n  point 空はなぜ青く、夕焼けはなぜ赤いのか\n  sub 太陽の光と空気の粒の話\n" + art;
+        var low = "deck d\n  theme plain\n    frame cover 128 470 1792 920\n\nslide deck/cover\n  point 空はなぜ青く、夕焼けはなぜ赤いのか\n  sub 太陽の光と空気の粒の話\n" + art;
         var c = Compilation.Create(low);
         var sub = c.Slides[0].Elements.OfType<TextBox>().ElementAt(1);
         Assert.True(sub.Y + sub.LineHeight > SlideLayouter.SafeBottom + 32, $"the sub should sit low for this test: {sub.Y}");
@@ -110,7 +110,7 @@ public class LookTests
     [Fact]
     public void A_theme_block_draws_its_own_backdrop_or_none()
     {
-        var own = Compilation.Create("deck d\n  theme horizon\n\ntheme\n  backdrop base\n    ```svg\n    <svg viewBox=\"0 0 1920 1080\"><rect x=\"0\" y=\"0\" width=\"40\" height=\"1080\" fill=\"color3\"/></svg>\n    ```\n  backdrop cover\n" + Body);
+        var own = Compilation.Create("deck d\n  theme horizon\n    backdrop base\n      ```svg\n      <svg viewBox=\"0 0 1920 1080\"><rect x=\"0\" y=\"0\" width=\"40\" height=\"1080\" fill=\"color3\"/></svg>\n      ```\n    backdrop cover\n" + Body);
         Assert.Empty(own.Diagnostics.Where(d => d.Severity == Severity.Error));
         Assert.Equal(0, own.Slides[0].Backdrop);                       // `backdrop cover` with nothing under it: none
         var cards = own.Slides[2];
@@ -178,20 +178,20 @@ public class LookTests
     [Fact]
     public void A_theme_block_frames_its_slides_and_places_its_headline()
     {
-        var c = Compilation.Create("deck d\n\ntheme\n  frame base 400 128 1792 920\n  headline side 480\n  backdrop base\n    ```svg\n    <svg viewBox=\"0 0 1920 1080\"><rect x=\"0\" y=\"0\" width=\"320\" height=\"1080\" fill=\"color2\"/></svg>\n    ```\n\nslide list/cards\n  point Three things\n  - One\n  - Two\n");
+        var c = Compilation.Create("deck d\n  theme plain\n    frame base 400 128 1792 920\n    headline side 480\n    backdrop base\n      ```svg\n      <svg viewBox=\"0 0 1920 1080\"><rect x=\"0\" y=\"0\" width=\"320\" height=\"1080\" fill=\"color2\"/></svg>\n      ```\n\nslide list/cards\n  point Three things\n  - One\n  - Two\n");
         Assert.DoesNotContain(c.Diagnostics, d => d.Severity == Severity.Error);
         var texts = c.Slides[0].Elements.OfType<TextElement>().ToList();
         Assert.Equal(400, texts.First(t => t.Text.StartsWith("Three")).Box.X, 1);
         Assert.True(texts.First(t => t.Text == "One").Box.X >= 880);
-        Assert.Contains(Compilation.Create("deck d\n\ntheme\n  frame base 900 128 400 920\n\nslide text/statement\n  point p\n").Diagnostics, d => d.Code == "KW206");
-        Assert.Contains(Compilation.Create("deck d\n\ntheme\n  headline left\n\nslide text/statement\n  point p\n").Diagnostics, d => d.Code == "KW206");
+        Assert.Contains(Compilation.Create("deck d\n  theme plain\n    frame base 900 128 400 920\n\nslide text/statement\n  point p\n").Diagnostics, d => d.Code == "KW206");
+        Assert.Contains(Compilation.Create("deck d\n  theme plain\n    headline left\n\nslide text/statement\n  point p\n").Diagnostics, d => d.Code == "KW206");
     }
 
     [Fact]
     public void A_mistake_in_a_backdrop_of_ones_own_is_reported_once()
     {
         // A color no one knows, in a backdrop drawn under every content slide: one finding, at its line.
-        const string deck = "deck d\n\ntheme\n  backdrop base\n    ```svg\n    <svg viewBox=\"0 0 1920 1080\"><rect x=\"0\" y=\"0\" width=\"40\" height=\"1080\" fill=\"skyblu\"/><circle cx=\"1920\" cy=\"0\" r=\"300\" fill=\"color2\"/></svg>\n    ```\n\nslide text/statement\n  point one\n\nslide text/statement\n  point two\n";
+        const string deck = "deck d\n  theme plain\n    backdrop base\n      ```svg\n      <svg viewBox=\"0 0 1920 1080\"><rect x=\"0\" y=\"0\" width=\"40\" height=\"1080\" fill=\"skyblu\"/><circle cx=\"1920\" cy=\"0\" r=\"300\" fill=\"color2\"/></svg>\n      ```\n\nslide text/statement\n  point one\n\nslide text/statement\n  point two\n";
         var c = Compilation.Create(deck);
         var unknown = Assert.Single(c.Diagnostics, d => d.Code == "KW325");
         Assert.Contains("skyblu", deck.Substring(unknown.Span.Start, unknown.Span.Length));
@@ -205,7 +205,7 @@ public class LookTests
     [Fact]
     public void An_empty_colors_block_is_the_theme_s_palette_to_the_editor()
     {
-        const string deck = "deck d\n  theme horizon\n  colors\n\nslide text/statement\n  point p\n";
+        const string deck = "deck d\n  theme horizon\n    colors\n\nslide text/statement\n  point p\n";
         Assert.Equal(("ocean", true), ColorsEditor.PresetOf(deck, 2, "ocean"));
         Assert.Equal("paper", ColorsEditor.StepPreset(deck, 2, 1, "ocean").Name);   // the next after ocean, alphabetically
     }

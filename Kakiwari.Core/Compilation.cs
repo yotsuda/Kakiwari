@@ -54,7 +54,7 @@ public sealed class Compilation
     {
         var directory = path is null ? null : Path.GetDirectoryName(Path.GetFullPath(path));
         var tree = SyntaxTree.Parse(text, previous?.Tree);
-        var (deck, bindDiagnostics) = Binder.Bind(tree, directory);
+        var (deck, bindDiagnostics) = Binder.Bind(tree, directory, themeFile: path?.EndsWith(".kwt", StringComparison.OrdinalIgnoreCase) == true);
         fonts ??= FontSet.For(deck.Theme);
         var layouter = new SlideLayouter(deck, fonts, directory);
         var cache = previous?._cache ?? new ConditionalWeakTable<GreenNode, Cached>();

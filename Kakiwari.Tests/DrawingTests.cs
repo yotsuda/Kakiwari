@@ -205,7 +205,7 @@ public class DrawingTests
         Assert.Contains(c.Slides[0].Elements.OfType<TextElement>(), e => e.Text.Contains("claim") && e.Fill == t.InvAccent);
         Assert.True(Rgb.Contrast(t.InvAccent, t.Fg) >= 3);
         // In a dark deck the inverse page is a light one.
-        var dark = Compilation.Create("deck d\n  colors\n    background #15181D\n    text #ECE9E2\n\nslide text/statement\n  tone inverse\n  point A claim\n");
+        var dark = Compilation.Create("deck d\n  theme plain\n    colors\n      background #15181D\n      text #ECE9E2\n\nslide text/statement\n  tone inverse\n  point A claim\n");
         Assert.True(dark.Slides[0].Background.Luminance > 0.5);
         Assert.DoesNotContain(dark.Diagnostics, d => d.Code == "KW205");
     }
@@ -289,7 +289,7 @@ public class DrawingTests
     {
         // Outside the palette (KW206) and sinking into its slide (KW215): over the `{…}`, not the whole headline it is in,
         // which runs over two lines here.
-        var deck = "deck d\n  colors\n    background #1A1416\n    text #ECE9E2\n    emphasis #C06485\n\n"
+        var deck = "deck d\n  theme plain\n    colors\n      background #1A1416\n      text #ECE9E2\n      emphasis #C06485\n\n"
             + "slide text/statement\n  point 同じ太陽の光なのに、\n    昼の空は**青く**{blue}、夕焼けは**赤い**{red}\n\n"
             + "slide text/statement\n  tone inverse\n  point **青い光**{#7CC0FF}をよく散らす\n";
         var c = Compilation.Create(deck);

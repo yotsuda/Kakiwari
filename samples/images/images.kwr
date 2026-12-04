@@ -3,15 +3,16 @@ deck 画像の見せ方
   audience Kakiwari で資料を作る人
   goal 画像の型を使い分けられるようになる
   time 5m
-  colors
-    background #15181D
-    text #ECE9E2
-    emphasis #F0A43A
-    inv-emphasis #986825
-    color2 #5B9BE6
-    color3 #5CC08A
-    color4 #EF6B5B
-    color5 #F2D04A
+  theme plain
+    colors
+      background #15181D
+      text #ECE9E2
+      emphasis #F0A43A
+      inv-emphasis #986825
+      color2 #5B9BE6
+      color3 #5CC08A
+      color4 #EF6B5B
+      color5 #F2D04A
 
 slide picture/photo
   point 写真の上でも、文字は必ず読める

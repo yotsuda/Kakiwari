@@ -45,7 +45,7 @@ public class PaletteTests
     public void Colors_written_from_a_preset_are_that_preset_and_a_color_outside_the_five_is_reported()
     {
         // A preset written out is the preset: its grounds, its text, its emphasis.
-        static string Block(string preset) => "deck d\n  colors\n" + string.Concat(Hues.Preset(preset)!.Select(l => $"    {l.Role} {l.Color.Hex}\n"));
+        static string Block(string preset) => "deck d\n  theme plain\n    colors\n" + string.Concat(Hues.Preset(preset)!.Select(l => $"      {l.Role} {l.Color.Hex}\n"));
         var field = Compilation.Create(Block("field") + "\nslide text/statement\n  point p\n");
         Assert.Equal(Theme.Get("field").Bg, field.Deck.Theme.Bg);
         Assert.Equal(Theme.Get("field").Fg, field.Deck.Theme.Fg);
@@ -64,7 +64,7 @@ public class PaletteTests
         // A preset is written with the inverse page's emphasis right under the emphasis.
         Assert.Equal(["background", "text", "emphasis", "inv-emphasis", "color2", "color3", "color4", "color5"], Hues.Preset("classic")!.Select(l => l.Role).ToList());
         // `@fixed` is the editor's: the deck reads the color as written.
-        Assert.DoesNotContain(Compilation.Create("deck d\n  colors\n    emphasis #1B3A6B @fixed\n\nslide text/statement\n  point p\n").Diagnostics, d => d.Severity == Severity.Error);
+        Assert.DoesNotContain(Compilation.Create("deck d\n  theme plain\n    colors\n      emphasis #1B3A6B @fixed\n\nslide text/statement\n  point p\n").Diagnostics, d => d.Severity == Severity.Error);
     }
 
     [Fact]

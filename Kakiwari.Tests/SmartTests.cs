@@ -163,11 +163,11 @@ public class SmartTests
     public void The_motion_theme_is_chosen_once_for_the_deck()
     {
         Assert.Same(Motion.Calm, Compile("slide text/statement\n  point p\n").Deck.Theme.Motion);   // the default
-        Assert.Same(Motion.Lively, Compile("deck d\n  motion lively\n\nslide text/statement\n  point p\n").Deck.Theme.Motion);
-        Assert.Same(Motion.None, Compile("theme\n  motion none\n\nslide text/statement\n  point p\n").Deck.Theme.Motion);
-        // The deck's own wins over a theme block.
-        Assert.Same(Motion.Lively, Compile("deck d\n  motion lively\n\ntheme\n  motion none\n\nslide text/statement\n  point p\n").Deck.Theme.Motion);
-        var wrong = Compile("deck d\n  motion livly\n\nslide text/statement\n  point p\n").Diagnostics.Single(d => d.Code == "KW206");
+        Assert.Same(Motion.Lively, Compile("deck d\n  theme plain\n    motion lively\n\nslide text/statement\n  point p\n").Deck.Theme.Motion);
+        Assert.Same(Motion.None, Compile("deck d\n  theme plain\n    motion none\n\nslide text/statement\n  point p\n").Deck.Theme.Motion);
+        // A line of the look beside the theme, not under it: said, with where it goes.
+        Assert.Contains(Compile("deck d\n  theme plain\n  motion none\n\nslide text/statement\n  point p\n").Diagnostics, d => d.Code == "KW201");
+        var wrong = Compile("deck d\n  theme plain\n    motion livly\n\nslide text/statement\n  point p\n").Diagnostics.Single(d => d.Code == "KW206");
         Assert.Contains("lively", wrong.Hint);
     }
 

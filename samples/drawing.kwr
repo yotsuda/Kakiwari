@@ -1,15 +1,16 @@
 deck 空はなぜ青いのか
   audience 高校 2 年生
   goal 空の色を、光と空気の粒で説明できる
-  colors
-    background #FFFFFF
-    text #111418
-    emphasis #2270F0
-    inv-emphasis #2F79F1
-    color2 #FF7A1A
-    color3 #19A84B
-    color4 #FF3B2F
-    color5 #FFD21F
+  theme plain
+    colors
+      background #FFFFFF
+      text #111418
+      emphasis #2270F0
+      inv-emphasis #2F79F1
+      color2 #FF7A1A
+      color3 #19A84B
+      color4 #FF3B2F
+      color5 #FFD21F
 
 slide deck/cover
   point 空はなぜ青く、夕焼けはなぜ赤いのか

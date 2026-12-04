@@ -236,12 +236,12 @@ public sealed class Server(JsonRpc rpc)
     [JsonRpcMethod("kakiwari/presets")]
     public object Presets(JsonElement _) => Hues.Names.Select(n => new { name = n, description = _words[Hues.Describe(n)] }).ToArray();
 
-    /// <summary>A preset's `colors` block as a new deck takes it (indented under `deck`): its lines, `colors` first.</summary>
+    /// <summary>A preset's `colors` block as a new deck takes it (under the brief's `theme`): its lines, `colors` first.</summary>
     [JsonRpcMethod("kakiwari/presetLines")]
     public object PresetLines(JsonElement p)
     {
         var name = p.TryGetProperty("name", out var n) ? n.GetString() ?? "paper" : "paper";
-        return ColorsEditor.Preset("deck d\n  colors\n", 1, name) is var (_, _, text) ? new { text = "  colors\n" + text } : new { text = "" };
+        return ColorsEditor.Preset("deck d\n  theme plain\n    colors\n", 2, name) is var (_, _, text) ? new { text = "    colors\n" + text } : new { text = "" };
     }
 
     /// <summary>A preset written into the `colors` block on <c>line</c>: the lines to replace and the new text.</summary>
@@ -643,14 +643,26 @@ public sealed class Server(JsonRpc rpc)
                 kindWord = new TextSpan(position - words[1].Length, words[1].Length);
             }
         }
-        else if (Header(text, lp.Line) is ("theme", _, 2) && typingFirstWord)
+        else if (indent > 0 && Ancestors(text, lp.Line) is [var parent, ..var above] && (parent == "theme" || above.Contains("theme")))
         {
-            items = ParentWord(text, lp.Line) switch
-            {
-                "colors" => Theme.ColorNames.Select(c => (c, "A color, `#RRGGBB`.")),
-                "fonts" => Spec.FontRoles.Select(r => (r, "A typeface: an installed family name.")),
-                _ => [],
-            };
+            // A theme's lines, the same under the brief's `theme` and a theme file's: its fields, their values, and under
+            // `colors` and `fonts` their roles.
+            if (parent == "theme" && typingFirstWord) items = Spec.ThemeFields.Select(f => (f.Name, f.Doc));
+            else if (parent == "theme" && words.Length == 2)
+                items = words[0] switch
+                {
+                    "motion" => Motion.All.Select(m => (m.Name, m.Doc)),
+                    "section-label" => new[] { ("on", "Show the section above each headline."), ("off", "Do not.") },
+                    "headline" => new[] { ("top", "Over the content (the default)."), ("side", "In a column at the frame's left: `headline side 520`.") },
+                    _ => [],
+                };
+            else if (typingFirstWord && above.FirstOrDefault() == "theme")
+                items = parent switch
+                {
+                    "colors" => Theme.ColorNames.Select(c => (c, "A color, `#RRGGBB`.")),
+                    "fonts" => Spec.FontRoles.Select(r => (r, "A typeface: an installed family name.")),
+                    _ => [],
+                };
         }
         else if (Header(text, lp.Line) is var (headerWord, headerValue, headerIndentDepth) && headerIndentDepth == 1)
         {
@@ -763,7 +775,7 @@ public sealed class Server(JsonRpc rpc)
             if (c.Deck.Brief.TryGetValue("theme", out var themeValue) && Looks.Get(themeValue.Plain.Trim()) is { } look)
             {
                 var line = text.GetLinePosition(themeValue.Span.Start).Line;
-                var colorsWin = c.Deck.Brief.ContainsKey("colors") ? _words[" (its colors: the deck's `colors`)"] : "";
+                var colorsWin = c.Deck.ColorsWritten ? _words[" (its colors: the deck's `colors`)"] : "";
                 lenses.Add(new
                 {
                     range = Range(text, new TextSpan(text.LineStart(line), 0)),
@@ -867,6 +879,22 @@ public sealed class Server(JsonRpc rpc)
         var depth = 0;
         for (var n = node.Parent; n is not null && n.Kind != SyntaxKind.Document; n = n.Parent) depth++;
         return depth;
+    }
+
+    /// <summary>The first words of the lines a line stands under, the nearest first (`colors`, `theme`, `deck`).</summary>
+    private static List<string> Ancestors(SourceText text, int line)
+    {
+        var found = new List<string>();
+        var current = LineText(text, line);
+        var nearest = current.Length - current.TrimStart().Length;
+        for (var l = line - 1; l >= 0 && nearest > 0; l--)
+        {
+            var t = LineText(text, l);
+            if (t.Trim().Length == 0 || t.TrimStart().StartsWith("//", StringComparison.Ordinal)) continue;
+            var i = t.Length - t.TrimStart().Length;
+            if (i < nearest) { found.Add(t.Trim().Split(' ')[0]); nearest = i; }
+        }
+        return found;
     }
 
     /// <summary>The block header (a line at the left edge) above <paramref name="line"/>, and how deep the line is under it.</summary>

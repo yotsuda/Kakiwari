@@ -3,7 +3,7 @@ deck 第 3 四半期の振り返り
   audience 経営会議
   goal 第 4 四半期の重点を承認してもらう
   time 15m
-  template acme.kwt
+  theme acme.kwt
 
 slide deck/cover
   point 第 3 四半期の振り返り

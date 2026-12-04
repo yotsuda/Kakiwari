@@ -28,8 +28,11 @@ exported files go beside the deck.
 
 ### Themes: the backgrounds the slides are drawn on
 
-`theme` in the brief picks a preset theme: the backdrops its slides are drawn on (content slides,
-the cover, a section's divider, the closing slide) and the palette that comes with it. Choose one
+`theme` in the brief is the deck's look: `theme <base>`, the base a preset theme (the backdrops its
+slides are drawn on, content slides, the cover, a section's divider, the closing slide, and the palette
+that comes with it) or a theme file (`theme acme.kwt`). Everything about the look is written under
+it, one level in: `colors`, `fonts`, `logo`, `footer`, `frame`, `headline`, `backdrop`,
+`section-label`, `motion`; nothing of the look stands beside it in the brief. Choose one
 for the audience and the occasion, as a person picks a PowerPoint theme before the first slide:
 a class or an explainer `horizon` or `notebook`, a report or a proposal `studio` or `band`, a talk or
 an event `ribbon`, `stage` or `bold`;
@@ -60,7 +63,7 @@ the top across the slide, the theme's design made thin (`wide`), so a theme neve
 overflow that `plain` holds. A dense deck (four cards in a row, wide tables, long headlines) still
 reads most evenly in `plain`, `studio`, `frame` or `stage`.
 Kakiwari lays every slide out in its theme's frame and measures it there, so nothing is left to
-fit by hand. A `theme` block can draw its own with `backdrop`
+fit by hand. Under the brief's `theme`, `backdrop` draws one's own
 (`base`, `cover`, `divider`, `closing`, and `wide` for the slides laid out wide under a headline
 column) and a ```svg fence (viewBox 0 0 1920 1080, colors as
 roles), or none with `backdrop cover` and nothing under it; `frame base 640 128 1792 920` gives a
@@ -71,7 +74,7 @@ layout of the theme, and the deck's colors are the theme's colors: changing them
 
 ### Colors: roles that color everything on their own
 
-A deck's colors are a `colors` block in the brief (or in a theme), one role a line. Every role
+A deck's colors are a `colors` block under the brief's `theme`, one role a line. Every role
 colors its things by itself: you do not color anything, the roles do.
 
 To choose them, ask `kakiwari_palette`. With nothing given it lists the presets (their ground,
@@ -115,8 +118,9 @@ lines to go with it; `@fixed` at the end of a line keeps that line as it is when
 
 ```kakiwari
 deck Quarterly review
-  colors
-    emphasis #1B3A6B
+  theme studio
+    colors
+      emphasis #1B3A6B
 ```
 
 For a whole look, write a preset out (the editor's CodeLens over `colors` does the same, and
@@ -140,15 +144,16 @@ subtext, the line and the text on the emphasis are made from them.
 | `ink` (dark) | #15181D | #ECE9E2 | #F0A43A (orange) | #986825 | #5B9BE6 (blue), #5CC08A (green), #EF6B5B (red), #F2D04A (yellow) |
 ```kakiwari
 deck Night sky
-  colors
-    background #15181D
-    text #ECE9E2
-    emphasis #F0A43A
-    inv-emphasis #986825
-    color2 #5B9BE6
-    color3 #5CC08A
-    color4 #EF6B5B
-    color5 #F2D04A
+  theme plain
+    colors
+      background #15181D
+      text #ECE9E2
+      emphasis #F0A43A
+      inv-emphasis #986825
+      color2 #5B9BE6
+      color3 #5CC08A
+      color4 #EF6B5B
+      color5 #F2D04A
 ```
 
 `@key` puts the key in the emphasis and quiets the rest. Five colors keep a deck of a piece:
@@ -168,13 +173,14 @@ reported (KW206): the deck steps outside its palette. To mean a color of the fiv
 write its role (`color3`); for a color outside the palette on purpose, write `#RRGGBB`, which is
 not reported.
 
-If the deck has to wear an organization's look, it comes from a theme, never from the slides.
-`template acme.kwt` in the brief loads a theme file; a `theme` block in the deck does the same
-inline. They apply in this order: the template, the brief's `colors`, the deck's own `theme`
-blocks.
+If the deck has to wear an organization's look, it comes from a theme file, never from the slides.
+A theme file (`acme.kwt`) is one `theme <base>` at the left edge, its lines under it, just as the
+brief's `theme` has them; the deck takes it as its base, `theme acme.kwt`, and what it writes under
+its own `theme` goes over the file's. A theme file may itself have a theme file as its base.
 
 ```kakiwari
-theme ACME
+// acme.kwt
+theme plain
   colors
     emphasis #1B3A6B
   fonts
@@ -183,6 +189,12 @@ theme ACME
   logo-inverse logo-inverse.png
   footer ACME Inc.  Confidential
   section-label on
+```
+
+```kakiwari
+deck Quarterly review
+  theme acme.kwt
+    footer ACME Inc.  Internal
 ```
 
 Every color pair is checked for contrast (KW205); a font that is not installed is reported
@@ -406,7 +418,7 @@ letter or digit it is text, as an address is (`word@todo`, reported: KW217). A l
   rise into place. The part marked `@key` comes in more slowly, so the point lands.
   The story lists what each step shows, by the number `@step(n)` gives it (`steps (reveal): 0 headline · 1 Q1 · 2 Q2 (key)`):
   0 is what is there from the start, and a note line marked `@step(2)` is said when the step listed as 2 comes in. And
-  `kakiwari_renderSlides` with `steps` draws every click, to check the order you will tell it in. How it all feels is the deck's motion theme, `motion` in the brief:
+  `kakiwari_renderSlides` with `steps` draws every click, to check the order you will tell it in. How it all feels is the deck's motion theme, `motion` under the brief's `theme`:
   `calm` (the default), `lively` (parts follow one another and settle with a small bounce) or `none`.
   Choose it once; every page then moves alike. In PowerPoint the steps become "on click" animations.
   Build only where the order of telling matters: a conclusion held back, a sequence walked through.

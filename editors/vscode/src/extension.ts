@@ -253,8 +253,8 @@ async function newDeck(): Promise<void> {
         const editor = await vscode.window.showTextDocument(document);
         const escape = (text: string) => text.replace(/[$}\\]/g, m => '\\' + m);
         const say = (english: string) => escape(vscode.l10n.t(english));
-        // The theme a choice among the presets (plain first), and the colors its palette's, written out: both always
-        // there, so the look is in the deck from the start (CodeLens and Ctrl+Shift+Up/Down change them).
+        // The theme a choice among the presets (plain first), and under it the colors its palette's, written out: both
+        // always there, so the look is in the deck from the start (CodeLens and Ctrl+Shift+Up/Down change them).
         const names = client ? (await themeList()).map(t => t.name) : ['plain'];
         const themes = ['plain', ...names.filter(n => n !== 'plain')].join(',');
         const colors = client
@@ -266,7 +266,7 @@ async function newDeck(): Promise<void> {
             + `  goal \${3:${say('what they should do after it')}}\n`
             + `  time \${4:10m}\n`
             + `  theme \${5|${themes}|}\n`
-            + escape(colors) + '\n'
+            + escape(colors) + '\n'   // under the theme: the theme's colors
             + `slide deck/cover\n  point \${1}\n  sub \${6:${say('a line under the title')}}\n$0`));
         return;
     }

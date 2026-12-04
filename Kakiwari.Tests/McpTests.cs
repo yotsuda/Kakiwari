@@ -25,22 +25,26 @@ public class McpTests : IDisposable
         {
             // A deck on horizon with colors of its own, one of them fixed: recolored as sakura.
             var deck = Path.Combine(dir, "deck.kwr");
-            File.WriteAllText(deck, "deck d\n  theme horizon\n  colors\n    background #F1F5F8\n    text #102230\n    color2 #00A86B @fixed\n  time 5m\n\nslide text/statement\n  point p\n");
+            File.WriteAllText(deck, "deck d\n  theme horizon\n    colors\n      background #F1F5F8\n      text #102230\n      color2 #00A86B @fixed\n  time 5m\n\nslide text/statement\n  point p\n");
             DeckTools.Palette(from: "sakura", path: deck, sheet: false).ToList();
             var after = File.ReadAllText(deck);
             Assert.Contains("  theme horizon\n", after);
-            Assert.Contains("    background #FBF6F7\n", after);   // sakura's
-            Assert.Contains("    color2 #00A86B @fixed\n", after);
+            Assert.Contains("\n      background #FBF6F7\n", after);   // sakura's
+            Assert.Contains("\n      color2 #00A86B @fixed\n", after);
             Assert.Contains("  time 5m\n", after);
-            Assert.Single(System.Text.RegularExpressions.Regex.Matches(after, "^  colors$", System.Text.RegularExpressions.RegexOptions.Multiline));
+            Assert.Single(System.Text.RegularExpressions.Regex.Matches(after, "^    colors$", System.Text.RegularExpressions.RegexOptions.Multiline));
 
-            // A deck with no colors: they go at the end of the brief.
+            // A deck whose theme has no colors: they go under it; one with no theme: a `theme plain` with them at the end of the brief.
             var bare = Path.Combine(dir, "bare.kwr");
             File.WriteAllText(bare, "deck d\n  theme arc\n\nslide text/statement\n  point p\n");
             DeckTools.Palette(from: "night", path: bare, sheet: false).ToList();
             var colored = File.ReadAllText(bare);
-            Assert.StartsWith("deck d\n  theme arc\n  colors\n    background #0F1726\n", colored);
+            Assert.StartsWith("deck d\n  theme arc\n    colors\n      background #0F1726\n", colored);
             Assert.Contains("\n\nslide text/statement", colored);
+            var none = Path.Combine(dir, "none.kwr");
+            File.WriteAllText(none, "deck d\n  time 5m\n\nslide text/statement\n  point p\n");
+            DeckTools.Palette(from: "ink", path: none, sheet: false).ToList();
+            Assert.StartsWith("deck d\n  time 5m\n  theme plain\n    colors\n      background #15181D\n", File.ReadAllText(none));
         }
         finally
         {
@@ -63,7 +67,7 @@ public class McpTests : IDisposable
         Assert.Contains("## Next", built);
         // The block goes into a deck as it is, and the colors made stand on the ground.
         var block = System.Text.RegularExpressions.Regex.Match(built, "```kakiwari\n(.*?)```", System.Text.RegularExpressions.RegexOptions.Singleline).Groups[1].Value;
-        var c = Compilation.Create("deck d\n" + block + "\nslide text/statement\n  point p\n");
+        var c = Compilation.Create("deck d\n  theme plain\n" + block + "\nslide text/statement\n  point p\n");
         Assert.DoesNotContain(c.Diagnostics, d => d.Severity == Severity.Error);
         foreach (var slot in new[] { "color2", "color3", "color4", "color5" })
             Assert.True(Kakiwari.Language.Rgb.Contrast(c.Deck.Theme.Hues.Area(slot)!.Value, c.Deck.Theme.Bg) >= 2.95, $"{slot} made too faint");

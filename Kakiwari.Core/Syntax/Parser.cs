@@ -104,10 +104,11 @@ internal sealed class Parser
             GiveBlankLinesToPrevious();
             while (stack.Count > 0 && stack[^1].Indent >= indent) stack.RemoveAt(stack.Count - 1);
             var parent = stack.Count > 0 ? stack[^1] : null;
-            // The lines under a `panel` (a part of a `split` slide) are read as the lines under a slide are:
-            // their depth starts again at 1, so a panel holds fields, items, bullets, rows and code.
+            // The lines under a `panel` (a part of a `split` slide) are read as the lines under a slide are, and the lines
+            // under the brief's `theme` as the lines under a theme file's: their depth starts again at 1, so a panel holds
+            // fields, items, bullets, rows and code, and a theme its fields (`colors` and its roles under it).
             var depth = parent is null ? 0
-                : parent.Kind == SyntaxKind.KeywordLine && parent.Depth == 1 && parent.Keyword == "panel" ? 1
+                : parent.Kind == SyntaxKind.KeywordLine && parent.Depth == 1 && parent.Keyword is "panel" or "theme" ? 1
                 : parent.Depth + 1;
 
             if (indent > 0) _pending.Add(new GreenTrivia(SyntaxKind.WhitespaceTrivia, line[..indent]));

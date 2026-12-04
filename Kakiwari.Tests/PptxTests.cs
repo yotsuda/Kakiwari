@@ -162,7 +162,7 @@ public class PptxTests
         static string Reveal(string motion)
         {
             var stream = new MemoryStream();
-            PptxWriter.Write(Compilation.Create($"deck d\n  motion {motion}\n\nslide chart/column @build\n  point p\n  - a 1\n  - b 2 @key\n\nslide list/cards @build\n  point q\n  - A\n  - B\n"), stream);
+            PptxWriter.Write(Compilation.Create($"deck d\n  theme plain\n    motion {motion}\n\nslide chart/column @build\n  point p\n  - a 1\n  - b 2 @key\n\nslide list/cards @build\n  point q\n  - A\n  - B\n"), stream);
             stream.Position = 0;
             using var document = PresentationDocument.Open(stream, false);
             var errors = new OpenXmlValidator(DocumentFormat.OpenXml.FileFormatVersions.Office2019).Validate(document).Select(e => e.Description).ToList();

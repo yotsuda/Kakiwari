@@ -177,6 +177,8 @@ public sealed class Deck
     /// (outside the palette, sinking into its slide) is said there, not over the whole text it is in.
     /// </summary>
     public List<(string Name, TextSpan Span)> InlineColors { get; } = [];
+    /// <summary>Whether the deck's `theme` has `colors` of its own (over its base's palette).</summary>
+    public bool ColorsWritten { get; set; }
     /// <summary>Where the faces were chosen: what a missing font is reported against.</summary>
     public TextSpan? FontsSpan { get; set; }
     public string Lang { get; set; } = "ja";
