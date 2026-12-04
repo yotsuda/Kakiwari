@@ -146,9 +146,11 @@ function parentWord(document: vscode.TextDocument, line: number): string | undef
 let lastColor: { key: string; hex: string; hsl: [number, number, number] } | undefined;
 
 async function stepColor(editor: vscode.TextEditor, range: vscode.Range, step: number, what: 'lightness' | 'saturation'): Promise<void> {
-    const hex = editor.document.getText(range);
+    const written = editor.document.getText(range);
+    // `#RGB` is `#RRGGBB` with each digit doubled.
+    const hex = written.length === 4 ? '#' + [...written.slice(1)].map(d => d + d).join('') : written;
     // Stepping on: the exact values of the last step, not the hex read back (rounded; a gray has lost its hue).
-    const key = editor.document.uri.toString() + ':' + range.start.line;
+    const key = editor.document.uri.toString() + ':' + range.start.line + ':' + range.start.character;
     let [h, s, l] = lastColor?.key === key && lastColor.hex === hex.toUpperCase() ? lastColor.hsl : toHsl(hex);
     // Up (step -1) is lighter, more vivid.
     if (what === 'lightness') l = Math.min(100, Math.max(0, l - step * 4));
@@ -165,12 +167,14 @@ async function stepColor(editor: vscode.TextEditor, range: vscode.Range, step: n
     const caret = editor.selection.active;
     // Only the digits that change are replaced, the `#` kept: VS Code's color swatch hangs on the color's text,
     // and replaced whole it goes until VS Code asks for the colors again (a second or more).
-    const old = hex.toUpperCase();
-    let from = 1, to = 7;
-    while (from < to && old[from] === next[from]) from++;
-    while (to > from && old[to - 1] === next[to - 1]) to--;
+    const old = written.length === 7 ? hex.toUpperCase() : '';
+    let from = 1, to = written.length;
+    if (old) {
+        while (from < to && old[from] === next[from]) from++;
+        while (to > from && old[to - 1] === next[to - 1]) to--;
+    }
     const digits = new vscode.Range(range.start.translate(0, from), range.start.translate(0, to));
-    const ok = await editor.edit(b => b.replace(digits, next.slice(from, to)), { undoStopBefore: true, undoStopAfter: true });
+    const ok = await editor.edit(b => b.replace(digits, next.slice(from, to + 7 - written.length)), { undoStopBefore: true, undoStopAfter: true });
     if (ok) editor.selection = new vscode.Selection(caret, caret);
     vscode.window.setStatusBarMessage(vscode.l10n.t('Kakiwari: {0} · lightness {1}% · saturation {2}%', next, Math.round(l2), Math.round(s2)), 2000);
 }
@@ -272,7 +276,8 @@ let onKind = false;
 /**
  * Where the stepping keys work: on the kind word of a `slide` or `panel` line (or just after it), anywhere
  * on a `colors` line, where they step through the presets, and on a color of a `colors` block, where they make it
- * lighter or darker (Up/Down) and more or less vivid (PgUp/PgDn).
+ * lighter or darker (Up/Down) and more or less vivid (PgUp/PgDn); so on any other `#RRGGBB` or `#RGB` of the deck
+ * (in a drawing, a color of words, a mark).
  */
 function kindAt(editor: vscode.TextEditor): { keyword: string; kind: string; range: vscode.Range } | undefined {
     if (editor.document.languageId !== 'kakiwari' || !editor.selection.isEmpty) return undefined;
@@ -285,6 +290,13 @@ function kindAt(editor: vscode.TextEditor): { keyword: string; kind: string; ran
         const start = color[1].length + color[2].length + color[3].length;
         if (pos.character >= start && pos.character <= start + 7)
             return { keyword: 'color', kind: color[4], range: new vscode.Range(pos.line, start, pos.line, start + 7) };
+    }
+    // Any other color of the deck, the caret on it: `#RRGGBB` or `#RGB` in a drawing, a color of words (`{#7CC0FF}`), a mark.
+    const lineText = editor.document.lineAt(pos.line).text;
+    for (const m of lineText.matchAll(/(?<!&)#(?:[0-9A-Fa-f]{6}|[0-9A-Fa-f]{3})(?![0-9A-Za-z_])/g)) {
+        const start = m.index!, end = start + m[0].length;
+        if (pos.character >= start && pos.character <= end)
+            return { keyword: 'color', kind: m[0], range: new vscode.Range(pos.line, start, pos.line, end) };
     }
     // The brief's `theme <name>` (indented: the top-level `theme` block has no value).
     const theme = /^(\s+theme +)(\S+)\s*$/.exec(editor.document.lineAt(pos.line).text);
