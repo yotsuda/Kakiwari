@@ -10,11 +10,20 @@ public class PaletteTests
     [Fact]
     public void A_chosen_palette_gives_the_accent_and_an_unknown_one_is_reported()
     {
-        var cool = Compilation.Create("deck d\n  palette cool\n\nslide text/statement\n  point p\n");
-        Assert.Equal(Hues.Get("cool")!.On(cool.Deck.Theme.Bg, cool.Deck.Theme.Fg).Order[0], cool.Deck.Theme.Accent);
-        var own = Compilation.Create("deck d\n  palette cool\n  accent #884422\n\nslide text/statement\n  point p\n");
-        Assert.Equal(Rgb.Parse("#884422"), own.Deck.Theme.Accent);   // a written accent wins
-        Assert.Contains(Compilation.Create("deck d\n  palette coool\n\nslide text/statement\n  point p\n").Diagnostics, d => d.Code == "KW206" && d.Hint!.Contains("`cool`"));
+        // A palette is the whole scheme: its grounds and text, and its first color as the accent.
+        var field = Compilation.Create("deck d\n  palette field\n\nslide text/statement\n  point p\n");
+        var hues = Hues.Get("field")!;
+        Assert.Equal(hues.Bg, field.Deck.Theme.Bg);
+        Assert.Equal(hues.Fg, field.Deck.Theme.Fg);
+        Assert.Equal("green", hues.AccentName);
+        Assert.Equal(Theme.Get("field").Accent, field.Deck.Theme.Accent);
+        var ink = Compilation.Create("deck d\n  palette ink\n\nslide text/statement\n  point p\n");
+        Assert.True(ink.Deck.Theme.Bg.Luminance < 0.05);   // ink is the dark one
+        Assert.Contains(Compilation.Create("deck d\n  palette fielld\n\nslide text/statement\n  point p\n").Diagnostics, d => d.Code == "KW206" && d.Hint!.Contains("`field`"));
+        // Six colors: a name the palette lacks is drawn in its nearest, and reported.
+        var teal = Compilation.Create("deck d\n  palette classic\n\nslide list/cards\n  point p\n  - A @color(teal)\n  - B @color(accent2)\n");
+        Assert.Contains(teal.Diagnostics, d => d.Code == "KW206" && d.Message.Contains("`teal`") && d.Message.Contains("`blue`"));
+        Assert.Equal(6, Hues.Get("classic")!.OrderNames.Count);
     }
 
     [Fact]

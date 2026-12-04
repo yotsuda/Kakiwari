@@ -11,7 +11,7 @@ public class DrawingTests
     [Fact]
     public void Shapes_and_words_are_fitted_under_the_headline_in_the_deck_s_colors()
     {
-        var c = Drawing("<svg viewBox=\"0 0 100 50\">\n<rect x=\"0\" y=\"0\" width=\"50\" height=\"50\" fill=\"blue\"/>\n<line x1=\"50\" y1=\"25\" x2=\"100\" y2=\"25\" stroke=\"accent\" stroke-width=\"2\" marker-end=\"url(#a)\"/>\n<text x=\"75\" y=\"45\" font-size=\"6\" text-anchor=\"middle\">Light</text>\n</svg>");
+        var c = Drawing("<svg viewBox=\"0 0 100 50\">\n<rect x=\"0\" y=\"0\" width=\"50\" height=\"50\" fill=\"blue\"/>\n<line x1=\"50\" y1=\"25\" x2=\"100\" y2=\"25\" stroke=\"accent1\" stroke-width=\"2\" marker-end=\"url(#a)\"/>\n<text x=\"75\" y=\"45\" font-size=\"6\" text-anchor=\"middle\">Light</text>\n</svg>");
         Assert.DoesNotContain(c.Diagnostics, d => d.Severity is Severity.Error or Severity.Warning);
         var shapes = c.Slides[0].Elements.OfType<ShapeElement>().ToList();
         var theme = c.Deck.Theme;

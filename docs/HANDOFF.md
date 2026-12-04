@@ -17,7 +17,7 @@
   hierarchy/{tree,pyramid}, chart/{column,bar,line,stacked,waterfall,pie,table}, picture/{image,figure,photo,drawing}, layout/split
 - すべての型が同じ中身（point, sub, body, `- 項目` の木, 表の行, コード, edge）を読む。描けない中身はエラーにせず KW211（情報）
 - layout/split: 1 枚を 2〜3 列に分け、各列に好きな型（panel）を置く
-- 型名の上で Ctrl+Shift+↑/↓ で全型を順に（端で止まる）。`palette`・`look`（theme の `base`）の値の上でも同じキーで順に（端で止まる）。`palette` の行の後ろには色見本の四角が並ぶ（ホバーで名前と値）、Ctrl+Shift+PgUp/PgDn で分類の先頭へ。プレビューの「⇄ 型」ギャラリーは分類の見出しつき
+- 型名の上で Ctrl+Shift+↑/↓ で全型を順に（端で止まる）。`palette` の値の上でも同じキーで順に（端で止まる）。`palette` の行の後ろには色見本の四角が並ぶ（ホバーで名前と値）、Ctrl+Shift+PgUp/PgDn で分類の先頭へ。プレビューの「⇄ 型」ギャラリーは分類の見出しつき
 - スライド単位の編集（DeckEditor、MCP の proposeDeck の `slides`）
 - 編集できる PPTX の書き出し（CLI の build、VS Code の「Export to PowerPoint」）。VS Code のプレビューの見出しの「Export…」で PowerPoint・HTML・PDF を選んで書き出す
 - テーマ: `theme` ブロック / `.kwt` テンプレート。色、書体、ロゴ（反転版も）、フッター、章名
@@ -33,13 +33,13 @@
 - slide 行の CodeLens: 発表でのページ（`p. 3 / 12`、スライドに印刷される番号）。`@skip` は「skipped · not presented」
 - 画面の言葉は英語が元で、表示言語が日本語なら日本語（VS Code 拡張・CodeLens・HTML の再生。DESIGN 7）
 - 動きのテーマ: `deck` の `motion calm | lively | none`。部分の出方は型が決める（棒は軸から伸び、扇は開き、カードは浮き上がる）。HTML の再生と PPTX で動く（DESIGN 5.3）
-- 色: `palette classic|vivid|calm|warm|cool|mono`（brief か theme）。並ぶもの（系列、扇形、カード、手順…）はパレットの色を順に取る。`@color(blue | #RRGGBB)`、文中は `**語**{blue}`（DESIGN 5.3l）
+- 色: `palette paper|field|classic|calm|vivid|mono|ink`（brief か theme）。パレットは配色の全部（背景・第 2 の背景・文字・控えめな文字・6 色）で、`look` は無くした。theme の `colors` で役割（accent1〜6 など）に色を当てると、書いていない役割はそれに合わせて作り直す（DESIGN 5.3q）。並ぶもの（系列、扇形、カード、手順…）は 6 色を順に取る。`@color(blue | #RRGGBB)`、文中は `**語**{blue}`（DESIGN 5.3l）
 - `picture/drawing`: 型にない絵を ```svg で書く。編集できる図形とテキストボックスにし、ラベルのはみ出し・重なり・小ささ・見分けにくさを測る（KW320〜325）
 - 絵の色: 面はパレットの元の色（`yellow` は明るい黄）、線と文字は 3:1 まで暗く。`blue-light` / `blue-pale`。グラデーション（直線・放射）は HTML・PDF・PPTX でそのまま。スライドの `tone dark`（DESIGN 5.3m）
 - 空きが多いと大きく組む（steps・cards・stats・compare・timeline・chevron・cycle・plain、最大 1.5 倍、見出しより大きくしない）。表紙の ```svg は右半分の絵（DESIGN 5.3n）
 - 上付き・下付き: `^4^`・`~2~`、書いた ⁴・₂ も同じに。`@key` の横で `@color` のある項目は淡くなるだけ。線のグラデーション（DESIGN 5.3o）
 - 見出しの下の一行 `sub` がすべての型に。cards は縦に伸びる（DESIGN 5.3p）
-- テスト 338 件
+- テスト 339 件
 - 印（`@key`, `@muted`, `@todo(…)`, `@build`, `@build(focus)`, `@step(n)`, `@skip`, `@handout`, `@was(…)`, `@callout(…)`, `@at(…)`）: 行の終わりに意味を書く（DESIGN 5.3i）。
   動きは HTML の再生で → で進み、PPTX ではクリックで表示するアニメーションになる。`@skip` は発表しない予備のスライド（PPTX では非表示スライド）。
   プレビューには、段の番号（部分を点線で囲んで何回目のクリックで出るか）と `@todo` のメモを重ねる（見出しの「段・メモ」で消せる。スライドには描かれない）

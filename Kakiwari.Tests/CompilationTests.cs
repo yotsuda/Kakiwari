@@ -72,7 +72,7 @@ public class CompilationTests
     [Fact]
     public void Poor_accent_contrast_is_flagged()
     {
-        var c = Compile("deck x\n  look paper\n  accent #F0E8D0\n\nslide text/statement\n  point p");
+        var c = Compile("theme\n  colors\n    accent1 #F0E8D0\n\nslide text/statement\n  point p");
         Assert.Contains(c.Diagnostics, d => d.Code == "KW205");
     }
 
@@ -95,16 +95,16 @@ public class CompilationTests
     }
 
     [Fact]
-    public void Built_in_looks_meet_contrast()
+    public void Built_in_palettes_meet_contrast()
     {
-        foreach (var name in Spec.Looks)
+        foreach (var name in Hues.Names)
         {
             var t = Theme.Get(name);
             Assert.True(Rgb.Contrast(t.Fg, t.Bg) >= 4.5, name + " fg");
             Assert.True(Rgb.Contrast(t.Fg, t.Bg2) >= 4.5, name + " fg/bg2");
             Assert.True(Rgb.Contrast(t.Muted, t.Bg) >= 4.5, name + " muted");
             Assert.True(Rgb.Contrast(t.Muted, t.Bg2) >= 4.5, name + " muted/bg2");
-            Assert.True(Rgb.Contrast(t.Accent, t.Bg) >= 3.0, name + " accent");
+            Assert.True(Rgb.Contrast(t.Accent, t.Bg) >= 3.0, $"{name} accent {t.Accent} on {t.Bg}: {Rgb.Contrast(t.Accent, t.Bg):0.00}");
             Assert.True(Rgb.Contrast(t.OnAccent, t.Accent) >= 4.5, name + " on accent");
         }
     }

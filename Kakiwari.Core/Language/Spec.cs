@@ -128,25 +128,22 @@ public static class Spec
         new("audience", "Who will see it, and how many. Decides the words, not the look."),
         new("goal", "What the audience should do or decide after it. Every point should serve it."),
         new("time", "How long the talk is, as `10m`. About one slide a minute; KW402 warns past two."),
-        new("look", "The theme: `paper` (warm light), `ink` (dark) or `field` (cool light)."),
-        new("accent", "The accent color as `#RRGGBB`, over the look's own. Checked for contrast (KW205)."),
         new("lang", "The language of the text, as `ja` or `en`, for the exported HTML (screen readers, search). Left out, it is `ja` if the deck has Japanese in it, else `en`. Line breaking reads Japanese and Latin text alike either way."),
-        new("template", "A theme file (`.kwt`), relative to the deck: colors, faces and the frame every page shares. Applied over `look`."),
+        new("template", "A theme file (`.kwt`), relative to the deck: palette, colors, faces and the frame every page shares. The brief's `palette` and the deck's own `theme` blocks go over it."),
         new("motion", "How built slides move, the same on every page: `calm` (short and quiet, the default), `lively` (parts follow one another and settle with a small bounce) or `none`. Over the template's."),
-        new("palette", "The set of colors beyond the background: `classic` (the default: clear, balanced), `vivid` (saturated), `calm` (dusty, quiet), `warm` (reds, oranges, yellows first), `cool` (blues, teals, purples first) or `mono` (the accent and its tints only). A chosen palette's first color becomes the accent (unless `accent` is written). Series, slices and parallel items take its colors in order, and `@color(blue)` names one of them."),
+        new("palette", "The deck's colors, a whole scheme as a PowerPoint theme is: background, second background, text, muted text and six colors, the first of them the accent. `paper` (warm light, the default: red, blue, green, yellow, purple, orange), `field` (cool light: green, blue, orange, red, purple, yellow), `classic` (neutral light: blue, orange, green, red, purple, yellow), `calm` (soft light: blue, orange, green, red, purple, teal), `vivid` (white, saturated: blue, orange, green, red, purple, yellow), `mono` (neutral light, one blue: everything in it and its tints), `ink` (dark: orange, blue, green, red, purple, yellow). Series, slices and parallel items take the six in order; `@color(blue)` or `@color(accent2)` names one. A color the palette lacks is drawn in its nearest and reported (KW206): six colors keep a deck of a piece; `#RRGGBB` is for the one that must stand apart."),
     ];
 
     public static readonly IReadOnlyList<FieldSpec> ThemeFields =
     [
-        new("base", "The look to start from: `paper`, `ink` or `field`. Its colors, before `colors` changes any."),
-        new("colors", "Colors, one per line under it: `bg`, `bg2`, `fg`, `muted`, `accent`, `on-accent`, `line`, each `#RRGGBB`. Checked for contrast (KW205)."),
+        new("colors", "The palette's roles given colors of your own (a corporate color), one per line under it, each `#RRGGBB`: `bg`, `bg2`, `fg`, `muted`, `accent1` … `accent6` (the six colors; `accent1` is the accent), `on-accent`, `line`. A color name after an accent's value is what `@color` calls it: `accent2 #E8A33D yellow`; without one it is called the color it is nearest. What is not written is made to go with what is: from an accent, the other accents around the color wheel (its complement first); from a ground or the text, the second ground, the muted text and the line. Checked for contrast (KW205)."),
         new("fonts", "Typefaces, one per line under it: `head` (headlines, drawn bold), `body`, `mono`, each an installed family name."),
         new("logo", "An image shown on every page: small at the bottom left, larger on the cover. Relative to the theme's file."),
         new("logo-inverse", "The logo for slides on the accent color (a light version). Without it those slides show no logo."),
         new("footer", "A line on every page, at the bottom right before the page number."),
         new("section-label", "`on` shows the section's number and title above each headline."),
         new("motion", "How built slides move: `calm`, `lively` or `none`. The deck's own `motion` wins."),
-        new("palette", "The colors beyond the background: `classic`, `vivid`, `calm`, `warm`, `cool` or `mono`. The deck's own `palette` wins."),
+        new("palette", "The palette to start from (see the brief's `palette`), before `colors` changes any."),
     ];
 
     public static readonly IReadOnlyList<string> FontRoles = ["head", "body", "mono"];
@@ -289,7 +286,7 @@ public static class Spec
             Shows.Body | Shows.Items, [Src, Caption, Fit, Focus, new("side", "Where the picture goes: `left` (the default) or `right`.")],
             MaxItems: 5, ItemDoc: "`- <text>`, a bullet beside the picture.",
             Example: "slide picture/figure\n  point The preview shows what was measured\n  src images/preview.png\n  - A red frame marks an overflow\n  - Click a slide to reach its text"),
-        new("picture", "drawing", "A drawing for what no kind draws (light through the air, the parts of a machine, a fan of many arrows), written as SVG in a ```svg fence: rect, circle, ellipse, line, polyline, polygon, path, text and g, with transform, stroke-dasharray and marker-end (an arrowhead). Colors are palette names (`blue`), theme roles (`fg`, `muted`, `accent`, `bg`) or `#RRGGBB`; text is set in the deck's faces, `**bold**{red}` works in it. Kakiwari fits the viewBox under the headline and makes every shape an editable PowerPoint shape. It reports labels that leave the viewBox (KW320), overlap (KW321), are smaller than 20 px on the slide (KW322) or do not stand out from what they sit on (KW323). Under `@build`, each top-level <g> is a step (`data-step=\"n\"` to choose). Plan the viewBox at the slide's shape (about 16:7 under a one-line headline) and set text at font-size ≥ 20 / scale.",
+        new("picture", "drawing", "A drawing for what no kind draws (light through the air, the parts of a machine, a fan of many arrows), written as SVG in a ```svg fence: rect, circle, ellipse, line, polyline, polygon, path, text and g, with transform, stroke-dasharray and marker-end (an arrowhead). Colors are palette names (`blue`), theme roles (`fg`, `muted`, `accent1`, `bg`) or `#RRGGBB`; text is set in the deck's faces, `**bold**{red}` works in it. Kakiwari fits the viewBox under the headline and makes every shape an editable PowerPoint shape. It reports labels that leave the viewBox (KW320), overlap (KW321), are smaller than 20 px on the slide (KW322) or do not stand out from what they sit on (KW323). Under `@build`, each top-level <g> is a step (`data-step=\"n\"` to choose). Plan the viewBox at the slide's shape (about 16:7 under a one-line headline) and set text at font-size ≥ 20 / scale.",
             Shows.Code, [Caption],
             Example: "slide picture/drawing\n  point Air scatters blue light the most\n  ```svg\n  <svg viewBox=\"0 0 860 360\">\n    <circle cx=\"80\" cy=\"180\" r=\"50\" fill=\"orange\"/>\n    <text x=\"80\" y=\"270\" text-anchor=\"middle\" font-size=\"24\">Sun</text>\n    <line x1=\"140\" y1=\"180\" x2=\"420\" y2=\"180\" stroke=\"muted\" stroke-width=\"6\" marker-end=\"url(#a)\"/>\n    <circle cx=\"460\" cy=\"180\" r=\"14\" fill=\"fg\"/>\n    <line x1=\"470\" y1=\"170\" x2=\"620\" y2=\"60\" stroke=\"blue\" stroke-width=\"6\" marker-end=\"url(#a)\"/>\n    <text x=\"640\" y=\"60\" font-size=\"24\" fill=\"blue\">**blue**{blue}: scattered</text>\n    <line x1=\"476\" y1=\"180\" x2=\"720\" y2=\"180\" stroke=\"red\" stroke-width=\"6\" marker-end=\"url(#a)\"/>\n    <text x=\"720\" y=\"220\" text-anchor=\"end\" font-size=\"24\" fill=\"red\">red: goes on</text>\n  </svg>\n  ```"),
 
@@ -325,7 +322,7 @@ public static class Spec
             MarkPlace.Item, TakesArg: true, Example: "- 人が深く読む @at(tr)"),
         new("was", "On a `list/stats` figure: the value before, shown small above it (`107% →`), so the audience reads the change, not only where it stands.",
             MarkPlace.Item, TakesArg: true, Example: "- 118% @was(107%)"),
-        new("color", "The color of an item, a row, a series or a slice, when the color means something (blue light, the red team): a palette color (`blue`, `red`, `green`, `orange`, `purple`, `teal`, `yellow`, `pink`, `brown`, `gray`), a theme role (`accent`, `muted`, `fg`) or any `#RRGGBB`. Without it, parallel things take the palette's colors in order.",
+        new("color", "The color of an item, a row, a series or a slice, when the color means something (blue light, the red team): one of the palette's six by name (`blue`) or slot (`accent2`; a name it lacks is drawn in its nearest, KW206), a theme role (`muted`, `fg`) or `#RRGGBB` for the one color that must stand apart. Without it, parallel things take the palette's colors in order.",
             MarkPlace.Item | MarkPlace.Row, TakesArg: true, Example: "- 青い光 @color(blue)"),
         new("handout", "For the printed handout only: left out of the talk (and of HTML), a hidden slide in PowerPoint, but kept in the PDF. Use it for supplements the audience reads afterwards; `@skip` is for spares you may show if asked.",
             MarkPlace.Slide, Example: "slide text/plain @handout"),
@@ -396,15 +393,14 @@ public static class Spec
     public static IReadOnlyList<FieldSpec> AllSlideFields { get; } =
         ContentFields.Concat(CommonFields).Concat(Kinds.SelectMany(k => k.Fields)).DistinctBy(f => f.Name).ToList();
 
-    public static readonly IReadOnlyList<string> Looks = ["paper", "ink", "field"];
 
     public static readonly IReadOnlyList<string> Tones = ["base", "alt", "accent", "dark"];
 
     public static readonly IReadOnlyDictionary<string, string> TopLevel = new Dictionary<string, string>
     {
-        ["deck"] = "The deck: its title, then the brief indented under it (audience, goal, time, look).",
+        ["deck"] = "The deck: its title, then the brief indented under it (audience, goal, time, palette).",
         ["section"] = "A part of the story: its title, then `story` with one sentence. Slides below it belong to it.",
-        ["theme"] = "The look of every page: `base`, `colors`, `fonts`, `logo`, `footer`, `section-label` indented under it. In the deck, or in a `.kwt` file the deck names with `template`.",
+        ["theme"] = "The look of every page: `palette`, `colors`, `fonts`, `logo`, `footer`, `section-label` indented under it. In the deck, or in a `.kwt` file the deck names with `template`.",
         ["slide"] = "A slide: `slide <category>/<kind>`, then its content indented under it: `point`, `- items`, fields. Categories: "
                     + string.Join(", ", Categories.Keys) + ".",
     };

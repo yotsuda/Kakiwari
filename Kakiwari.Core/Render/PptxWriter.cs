@@ -551,6 +551,12 @@ public static class PptxWriter
     private static string ThemeXml(Theme t, FontSet fonts)
     {
         string C(string name, Rgb c) => $"<a:{name}><a:srgbClr val=\"{Hex(c)}\"/></a:{name}>";
+        // The palette's six colors are PowerPoint's six accents, the deck's accent first, so what is added in
+        // PowerPoint keeps to them; `mono` fills them with tints of its one color.
+        var hues = t.Hues.On(t.Bg, t.Fg);
+        var Accents = hues.OrderNames.Count > 0
+            ? hues.OrderNames.Select((n, i) => i == 0 ? t.Accent : hues.Area(n)!.Value).ToList()
+            : Enumerable.Range(0, 6).Select(i => t.Accent.Mix(t.Bg, 0.14 * i)).ToList();
         string Font(string family) => $"<a:latin typeface=\"{Escape(family)}\"/><a:ea typeface=\"{Escape(family)}\"/><a:cs typeface=\"{Escape(family)}\"/>";
         const string fill = "<a:solidFill><a:schemeClr val=\"phClr\"/></a:solidFill>";
         const string line = "<a:ln w=\"6350\"><a:solidFill><a:schemeClr val=\"phClr\"/></a:solidFill></a:ln>";
@@ -558,8 +564,7 @@ public static class PptxWriter
         return $"<a:theme xmlns:a=\"{NsA}\" name=\"Kakiwari\"><a:themeElements>"
             + "<a:clrScheme name=\"Kakiwari\">"
             + C("dk1", t.Fg) + C("lt1", t.Bg) + C("dk2", t.Muted) + C("lt2", t.Bg2)
-            + C("accent1", t.Accent) + C("accent2", t.Muted) + C("accent3", t.Line) + C("accent4", t.Fg)
-            + C("accent5", t.Bg2) + C("accent6", t.OnAccent) + C("hlink", t.Accent) + C("folHlink", t.Muted)
+            + string.Concat(Accents.Select((c, i) => C($"accent{i + 1}", c))) + C("hlink", t.Accent) + C("folHlink", t.Muted)
             + "</a:clrScheme>"
             + $"<a:fontScheme name=\"Kakiwari\"><a:majorFont>{Font(fonts.Family(FaceKind.Head))}</a:majorFont><a:minorFont>{Font(fonts.SansFamily)}</a:minorFont></a:fontScheme>"
             + "<a:fmtScheme name=\"Kakiwari\">"

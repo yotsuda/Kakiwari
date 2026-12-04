@@ -62,7 +62,7 @@ public static class Report
         var (handout, skipped) = (deck.Slides.Count(s => s.Handout), deck.Slides.Count(s => s.Skipped && !s.Handout));
         var counts = skipped + handout == 0 ? ""
             : $" ({deck.Slides.Count - skipped - handout} presented" + (skipped > 0 ? $", {skipped} skipped" : "") + (handout > 0 ? $", {handout} for the handout only" : "") + ")";
-        sb.AppendLine($"  {deck.Slides.Count} slides{counts}, look {deck.Theme.Name}");
+        sb.AppendLine($"  {deck.Slides.Count} slides{counts}, palette {deck.Theme.Name}");
 
         Section? section = null;
         foreach (var slide in deck.Slides)

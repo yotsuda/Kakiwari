@@ -221,7 +221,7 @@ public class LspTests
         Assert.Equal("first", EndOf(await StepFrom("deck/cover", -1, "category")));
         Assert.Equal("last", EndOf(await StepFrom("layout/split", 1, "category")));
 
-        // `palette` and `look` (and a theme's `base`) step through their values, with ends; PgUp/PgDn do nothing there.
+        // `palette` steps through the palettes, with ends; PgUp/PgDn do nothing there.
         async Task<JsonElement> StepValue(string line, int step, string by = "kind")
         {
             await rpc.NotifyWithParameterObjectAsync("textDocument/didChange",
@@ -231,16 +231,15 @@ public class LspTests
             Take(client.Previews);
             return await rpc.InvokeWithParameterObjectAsync<JsonElement>("kakiwari/nextKind", new { uri = cyclingUri, line = 1, step, by });
         }
-        Assert.Equal("vivid", KindOf(await StepValue("palette classic", 1)));
-        Assert.Equal("first", EndOf(await StepValue("palette classic", -1)));
-        Assert.Equal("last", EndOf(await StepValue("palette mono", 1)));
-        Assert.Equal("ink", KindOf(await StepValue("look paper", 1)));
-        Assert.Equal("last", EndOf(await StepValue("look field", 1)));
-        Assert.Null(KindOf(await StepValue("palette classic", 1, "category")));
+        Assert.Equal("field", KindOf(await StepValue("palette paper", 1)));
+        Assert.Equal("first", EndOf(await StepValue("palette paper", -1)));
+        Assert.Equal("last", EndOf(await StepValue("palette ink", 1)));
+        Assert.Null(KindOf(await StepValue("palette paper", 1, "category")));
 
-        // The swatches after a `palette` value: its colors by name, those parallel things take first.
-        var swatches = await rpc.InvokeWithParameterObjectAsync<JsonElement>("kakiwari/palette", new { name = "warm" });
-        Assert.Equal("red", swatches.GetProperty("colors")[0].GetProperty("name").GetString());
+        // The swatches after a `palette` value: its grounds and text, then its six colors.
+        var swatches = await rpc.InvokeWithParameterObjectAsync<JsonElement>("kakiwari/palette", new { name = "paper" });
+        Assert.Equal("bg", swatches.GetProperty("colors")[0].GetProperty("name").GetString());
+        Assert.Equal("red", swatches.GetProperty("colors")[4].GetProperty("name").GetString());
         Assert.Equal(10, swatches.GetProperty("colors").GetArrayLength());
         Assert.Equal(0, (await rpc.InvokeWithParameterObjectAsync<JsonElement>("kakiwari/palette", new { name = "nope" })).GetProperty("colors").GetArrayLength());
 

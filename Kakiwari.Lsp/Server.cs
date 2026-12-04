@@ -135,8 +135,8 @@ public sealed class Server(JsonRpc rpc)
     /// (Ctrl+Shift+PgUp/PgDn: the head of the next category; back, the head of this one, or of the one
     /// before when already there). The list has ends: past them there is no kind, and the answer says
     /// which end. Every kind reads the same content, so a step changes only how it is drawn. Answers
-    /// also the word it was computed from (the client checks it is still there). On a `palette`, `look`
-    /// or `base` line the same keys step through the palettes or the looks, with ends as well.
+    /// also the word it was computed from (the client checks it is still there). On a `palette` line the
+    /// same keys step through the palettes, with ends as well.
     /// </summary>
     [JsonRpcMethod("kakiwari/nextKind")]
     public object NextKind(JsonElement p)
@@ -144,12 +144,12 @@ public sealed class Server(JsonRpc rpc)
         if (!_documents.TryGetValue(p.GetProperty("uri").GetString()!, out var doc) || doc.Compilation is not { } c)
             return new { };
         var lineText = LineText(c.Tree.Text, p.GetProperty("line").GetInt32());
-        // `palette vivid`, `look ink`, `base paper`: the same keys step through the values, which have ends too.
-        var value = System.Text.RegularExpressions.Regex.Match(lineText, @"^\s+(palette|look|base) +(\S+)");
+        // `palette vivid`: the same keys step through the palettes, which have ends too.
+        var value = System.Text.RegularExpressions.Regex.Match(lineText, @"^\s+(palette) +(\S+)");
         if (value.Success)
         {
             if (p.TryGetProperty("by", out var valueBy) && valueBy.GetString() == "category") return new { };
-            var values = value.Groups[1].Value == "palette" ? Hues.Names : Spec.Looks;
+            var values = Hues.Names;
             var now = value.Groups[2].Value;
             var i = values.ToList().IndexOf(now);
             if (i < 0) return new { };
@@ -180,15 +180,17 @@ public sealed class Server(JsonRpc rpc)
     }
 
     /// <summary>
-    /// A palette's colors by name, in the order parallel things take them (then the rest), in their true tones:
+    /// A palette's colors: its grounds and text, then its six in the order parallel things take them, in their true tones:
     /// what the editor shows as swatches after a `palette` value. Empty for a name that is not a palette.
     /// </summary>
     [JsonRpcMethod("kakiwari/palette")]
     public object Palette(JsonElement p)
     {
         if (Hues.Get(p.GetProperty("name").GetString() ?? "") is not { } hues) return new { colors = Array.Empty<object>() };
-        var order = hues.OrderNames.Concat(Hues.ColorNames.Except(hues.OrderNames));
-        return new { colors = order.Select(n => new { name = n, hex = hues.Area(n)!.Value.Hex }).ToArray() };
+        // Its grounds and text, then its six colors, as PowerPoint shows a theme's colors.
+        var colors = new[] { ("bg", hues.Bg), ("bg2", hues.Bg2), ("fg", hues.Fg), ("muted", hues.Muted) }
+            .Concat(hues.OrderNames.Count > 0 ? hues.OrderNames.Select(n => (n, hues.Area(n)!.Value)) : [(hues.AccentName, hues.Area(hues.AccentName)!.Value)]);
+        return new { colors = colors.Select(c => new { name = c.Item1, hex = c.Item2.Hex }).ToArray() };
     }
 
     [JsonRpcMethod("kakiwari/story")]
@@ -438,16 +440,16 @@ public sealed class Server(JsonRpc rpc)
             {
                 items = words[0] switch
                 {
-                    "look" or "base" => Spec.Looks.Select(l => (l, "A look.")),
                     "motion" => Motion.All.Select(m => (m.Name, m.Doc)),
                     "palette" => Hues.Names.Select(n => (n, n switch
                     {
-                        "classic" => "Clear, balanced colors (the default).",
-                        "vivid" => "Saturated colors.",
-                        "calm" => "Dusty, quiet colors.",
-                        "warm" => "Reds, oranges and yellows first.",
-                        "cool" => "Blues, teals and purples first.",
-                        _ => "The accent and its tints only.",
+                        "paper" => "Warm light, the default: red, blue, green, yellow, purple, orange.",
+                        "field" => "Cool light: green, blue, orange, red, purple, yellow.",
+                        "classic" => "Neutral light: blue, orange, green, red, purple, yellow.",
+                        "calm" => "Soft light: blue, orange, green, red, purple, teal.",
+                        "vivid" => "White, saturated: blue, orange, green, red, purple, yellow.",
+                        "mono" => "Neutral light, one blue: everything in it and its tints.",
+                        _ => "Dark: orange, blue, green, red, purple, yellow.",
                     })),
                     "section-label" => new[] { ("on", "Show the section above each headline."), ("off", "Do not.") },
                     "fit" => Spec.Fits.Select(f => (f, f == "cover" ? "Fill the space; crop what overflows." : "Show all of the picture.")),

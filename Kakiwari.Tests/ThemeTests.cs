@@ -40,11 +40,10 @@ public class ThemeTests : IDisposable
     }
 
     [Fact]
-    public void Layering_is_look_then_template_then_inline_theme_then_accent()
+    public void Layering_is_template_then_the_brief_s_palette_then_the_deck_s_theme()
     {
         var c = Compile("""
             deck d
-              look ink
               template t.kwt
 
             theme
@@ -53,25 +52,53 @@ public class ThemeTests : IDisposable
 
             slide text/statement
               point p
-            """, "theme\n  colors\n    accent #F5B041\n    line #112233\n  footer from the template\n");
+            """, "theme\n  palette ink\n  colors\n    accent1 #F5B041\n    line #112233\n  footer from the template\n");
         var t = c.Deck.Theme;
-        Assert.Equal(Theme.Get("ink").Bg, t.Bg);               // look
-        Assert.Equal(Rgb.Parse("#F5B041"), t.Accent);          // template
-        Assert.Equal(Rgb.Parse("#445566"), t.Line);            // inline theme over template
+        Assert.Equal(Theme.Get("ink").Bg, t.Bg);               // the template's palette
+        Assert.Equal(Rgb.Parse("#F5B041"), t.Accent);          // the template's colors
+        Assert.Equal(Rgb.Parse("#445566"), t.Line);            // the deck's theme over the template
         Assert.Equal("from the template", t.Footer);
 
-        var accented = Compile("deck d\n  template t.kwt\n  accent #0B5394\n\nslide text/statement\n  point p");
-        Assert.Equal(Rgb.Parse("#0B5394"), accented.Deck.Theme.Accent);
+        // The brief's palette over the template's; the deck's own corporate color over both.
+        var corporate = Compile("deck d\n  template t.kwt\n  palette field\n\ntheme\n  colors\n    accent1 #0B5394\n    accent2 #E8A33D yellow\n\nslide list/cards\n  point p\n  - A @color(yellow)\n");
+        Assert.Equal(Theme.Get("field").Bg, corporate.Deck.Theme.Bg);
+        Assert.Equal(Rgb.Parse("#0B5394"), corporate.Deck.Theme.Accent);
+        Assert.Equal(Rgb.Parse("#E8A33D"), corporate.Deck.Theme.Hues.Area("yellow"));
+        Assert.Equal("yellow", corporate.Deck.Theme.Hues.OrderNames[1]);
+        Assert.Equal(6, corporate.Deck.Theme.Hues.OrderNames.Distinct().Count());   // the other four made to go with them, each its own name
+        Assert.DoesNotContain(corporate.Diagnostics, d => d.Code == "KW206");
+    }
+
+    [Fact]
+    public void One_color_written_makes_the_rest_go_with_it()
+    {
+        // A corporate navy alone: the other five made around the wheel, its complement first.
+        var one = Compile("theme\n  colors\n    accent1 #1B3A6B\n\nslide text/statement\n  point p");
+        var hues = one.Deck.Theme.Hues;
+        Assert.Equal(Rgb.Parse("#1B3A6B"), one.Deck.Theme.Accent);
+        Assert.Equal(6, hues.OrderNames.Distinct().Count());
+        var navy = Rgb.Parse("#1B3A6B").ToHsl().H;
+        var second = hues.Area(hues.OrderNames[1])!.Value.ToHsl().H;
+        Assert.True(Math.Abs(((second - navy) % 360 + 540) % 360 - 180) >= 175);   // 180° away: the complement
+        Assert.Equal("blue", hues.OrderNames[0]);   // the navy is called what it is, not the name of the color it replaced
+        Assert.DoesNotContain(one.Diagnostics, d => d.Severity != Severity.Info && d.Code != "KW401");
+
+        // A dark ground alone: the text turns light, the muted text and the second ground follow, all readable.
+        var dark = Compile("theme\n  colors\n    bg #102030\n\nslide text/statement\n  point p");
+        var t = dark.Deck.Theme;
+        Assert.True(Rgb.Contrast(t.Fg, t.Bg) >= 7 && t.Fg.Luminance > 0.5);
+        Assert.True(Rgb.Contrast(t.Muted, t.Bg) >= 4.5 && Rgb.Contrast(t.Muted, t.Bg2) >= 4.5);
+        Assert.DoesNotContain(dark.Diagnostics, d => d.Code == "KW205");
     }
 
     [Fact]
     public void Findings_in_a_template_point_at_the_template_line()
     {
         var deck = "deck d\n  template t.kwt\n\nslide text/statement\n  point p";
-        var c = Compile(deck, "theme\n  colors\n    acent #112233\n    fg #EEEEEE\n");
+        var c = Compile(deck, "theme\n  colors\n    acent1 #112233\n    fg #EEEEEE\n");
         var unknown = Assert.Single(c.Diagnostics, d => d.Code == "KW201");
         Assert.StartsWith("t.kwt:3:", unknown.Message);
-        Assert.Equal("Did you mean `accent`?", unknown.Hint);
+        Assert.Equal("Did you mean `accent1`?", unknown.Hint);
         Assert.Equal(deck.IndexOf("t.kwt", StringComparison.Ordinal), unknown.Span.Start);
         Assert.Contains(c.Diagnostics, d => d.Code == "KW205" && d.Message.StartsWith("fg on bg"));
     }
@@ -91,7 +118,7 @@ public class ThemeTests : IDisposable
     [Fact]
     public void A_theme_file_alone_is_not_a_broken_deck()
     {
-        var c = Compile("theme\n  base field\n  footer x\n");
+        var c = Compile("theme\n  palette field\n  footer x\n");
         Assert.DoesNotContain(c.Diagnostics, d => d.Severity != Severity.Info);
     }
 

@@ -11,10 +11,8 @@ public sealed class Binder
     private readonly Deck _deck = new();
     private readonly string? _baseDirectory;
 
-    // The theme is composed once the whole file is read: look, then template, then inline theme, then accent.
-    private (string Name, TextSpan Span)? _look;
+    // The theme is composed once the whole file is read: the template, then the brief's palette, then the deck's theme blocks.
     private (string Path, TextSpan Span)? _template;
-    private (Rgb Color, TextSpan Span)? _accent;
     private Motion? _motion;
 
     private static Diagnostic NoMotion(string name, TextSpan span)
@@ -106,14 +104,42 @@ public sealed class Binder
         }
 
         ComposeTheme();
+        CheckPaletteColors();
         CheckDeck(root, sawDeck);
+    }
+
+    // ---- the palette's colors ---------------------------------------------------------------------
+
+    /// <summary>The finding for a color name the deck's palette does not hold: drawn in the nearest one it does.</summary>
+    public static Diagnostic? NotInPalette(string name, Hues hues, TextSpan span)
+    {
+        var bare = name.EndsWith("-light", StringComparison.Ordinal) ? name[..^6] : name.EndsWith("-pale", StringComparison.Ordinal) ? name[..^5] : name;
+        if (!Hues.ColorNames.Contains(bare) || hues.Has(bare)) return null;
+        var have = string.Join(", ", hues.OrderNames.Select(n => $"`{n}`"));
+        return hues.Nearest(bare) is { } near
+            ? Diagnostic.Warning("KW206", $"The `{hues.Name}` palette has no `{bare}`; it is drawn in its `{near}`.", span,
+                $"Its six colors: {have}. Choose one, another palette, or write `#RRGGBB` for a color that must stand apart.")
+            : Diagnostic.Warning("KW206", $"The `{hues.Name}` palette has no colors; `{bare}` is drawn in the accent.", span,
+                "Choose a palette with colors, or write `#RRGGBB`.");
+    }
+
+    /// <summary>Every `@color` that names a color outside the deck's palette (six colors, as a PowerPoint theme has).</summary>
+    private void CheckPaletteColors()
+    {
+        var hues = _deck.Theme.Hues;
+        IEnumerable<Item> Flatten(IEnumerable<Item> items) => items.SelectMany(i => Flatten(i.Children).Prepend(i));
+        var marks = _deck.Slides.Concat(_deck.Slides.SelectMany(s => s.Panels))
+            .SelectMany(s => Flatten(s.Items).SelectMany(i => i.Marks).Concat(s.RowMarks.SelectMany(r => r)))
+            .Where(m => m.Name == "color" && m.Arg is not null);
+        foreach (var m in marks)
+            if (NotInPalette(m.Arg!.Trim(), hues, m.Span) is { } d) _diagnostics.Add(d);
     }
 
     // ---- the theme ------------------------------------------------------------------------------
 
     private void ComposeTheme()
     {
-        var theme = Theme.Get(_look?.Name ?? "paper");
+        var theme = Theme.Get("paper");
         TextSpan? colorsSpan = null;
 
         if (_template is var (templatePath, templateSpan))
@@ -142,19 +168,12 @@ public sealed class Binder
             }
         }
 
+        // The brief's palette over the template's; the deck's own theme blocks (corporate colors) over both.
+        if (_palette is var (deckPalette, _)) theme = theme.WithPalette(deckPalette);
         foreach (var node in _themes)
             theme = ApplyTheme(node, _baseDirectory, theme, _diagnostics.Add, null, ref colorsSpan);
 
         if (_motion is { } chosen) theme = theme with { Motion = chosen };
-        if (_palette is var (hues, _)) theme = theme.WithHues(hues);
-
-        if (_accent is var (accent, accentSpan))
-        {
-            // What reads on the accent: the theme's own, or its text color if that reads better.
-            var on = Rgb.Contrast(theme.OnAccent, accent) >= Rgb.Contrast(theme.Fg, accent) ? theme.OnAccent : theme.Fg;
-            theme = theme with { Accent = accent, OnAccent = on };
-            colorsSpan = accentSpan;
-        }
 
         if (colorsSpan is { } span)
         {
@@ -190,12 +209,11 @@ public sealed class Binder
             var valueSpan = value?.Span ?? nameToken.Span;
             switch (name)
             {
-                case "base":
-                    if (Spec.Looks.Contains(plain)) theme = theme.WithColorsOf(Theme.Get(plain));
-                    else report(Diagnostic.Error("KW206", $"There is no look `{plain}`.", valueSpan, "Looks: " + string.Join(", ", Spec.Looks) + "."));
-                    break;
-
                 case "colors":
+                {
+                    // Every line read first; then what is written is set and the rest is made to go with it.
+                    var written = new List<(string Key, Rgb Color, string? Name)>();
+                    var spans = new Dictionary<string, TextSpan>();
                     foreach (var (key, rest, span) in SubLines(child))
                     {
                         if (!Theme.ColorNames.Contains(key))
@@ -204,14 +222,29 @@ public sealed class Binder
                             report(Diagnostic.Error("KW201", $"There is no color `{key}`.", span,
                                 s is not null ? $"Did you mean `{s}`?" : "Colors: " + string.Join(", ", Theme.ColorNames) + "."));
                         }
-                        else if (Rgb.TryParse(rest, out var rgb))
+                        else if (rest.Split(' ', StringSplitOptions.RemoveEmptyEntries) is [var hex, ..] parts && Rgb.TryParse(hex, out var rgb))
                         {
-                            theme = theme.WithColor(key, rgb);
-                            colorsSpan ??= external ?? child.Span;
+                            // `accent2 #E8A33D yellow`: a slot of the six, its color, and the name it answers to (else the palette's).
+                            var slotName = parts.Length > 1 ? parts[1] : null;
+                            if (slotName is not null && (!key.StartsWith("accent", StringComparison.Ordinal) || !Hues.ColorNames.Contains(slotName)))
+                                report(Diagnostic.Error("KW206", key.StartsWith("accent", StringComparison.Ordinal)
+                                    ? $"`{slotName}` is not a color name." : $"`{key}` takes only a color.", span,
+                                    key.StartsWith("accent", StringComparison.Ordinal) ? "Names: " + string.Join(", ", Hues.ColorNames) + "." : $"Write `{key} {hex}`."));
+                            else
+                            {
+                                written.Add((key, rgb, slotName));
+                                spans[key] = span;
+                            }
                         }
                         else report(Diagnostic.Error("KW205", $"`{key}` needs a color written `#RRGGBB`.", span));
                     }
+                    var (authored, missing) = theme.WithAuthored(written);
+                    theme = authored;
+                    foreach (var key in missing)
+                        report(Diagnostic.Error("KW206", $"The `{theme.Hues.Name}` palette has no `{key}`.", spans[key], "`mono` has one color, `accent1`."));
+                    if (written.Count > missing.Count) colorsSpan ??= external ?? child.Span;
                     break;
+                }
 
                 case "fonts":
                     foreach (var (key, rest, span) in SubLines(child))
@@ -246,7 +279,7 @@ public sealed class Binder
                     break;
 
                 case "palette":
-                    if (Hues.Get(plain) is { } hues) theme = theme.WithHues(hues);
+                    if (Hues.Get(plain) is { } hues) theme = theme.WithPalette(hues);
                     else report(NoPalette(plain, valueSpan));
                     break;
             }
@@ -284,15 +317,6 @@ public sealed class Binder
             var plain = text.Plain.Trim();
             switch (name)
             {
-                case "look":
-                    if (Spec.Looks.Contains(plain)) _look = (plain, text.Span);
-                    else _diagnostics.Add(Diagnostic.Error("KW206", $"There is no look `{plain}`.", text.Span,
-                        "Looks: " + string.Join(", ", Spec.Looks) + "."));
-                    break;
-                case "accent":
-                    if (Rgb.TryParse(plain, out var rgb)) _accent = (rgb, text.Span);
-                    else _diagnostics.Add(Diagnostic.Error("KW205", "An accent is written `#RRGGBB`.", text.Span));
-                    break;
                 case "template":
                     _template = (plain, text.Span);
                     break;

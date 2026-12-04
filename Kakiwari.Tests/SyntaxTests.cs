@@ -26,7 +26,7 @@ public class SyntaxTests
     [InlineData(Deck)]
     [InlineData("")]
     [InlineData("deck x")]
-    [InlineData("deck x\r\n  look ink\r\n\r\nslide text/statement  \r\n  point a  b\t\r\n")]
+    [InlineData("deck x\r\n  palette ink\r\n\r\nslide text/statement  \r\n  point a  b\t\r\n")]
     [InlineData("  indented first\n\tslide\n```never closed")]
     public void Tree_prints_back_to_the_exact_text(string text)
     {
