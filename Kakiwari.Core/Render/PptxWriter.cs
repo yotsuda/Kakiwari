@@ -174,7 +174,7 @@ public static class PptxWriter
                     // A run with no box of its own (a page number, a code line): one box, one line.
                     var lineHeight = t.Size * 1.25f;
                     var top = t.Baseline - (lineHeight - t.Size) / 2 - t.Size * 0.88f;
-                    Text(new TextBox(t.X, top, fonts.Measure(t.Face, t.Size, t.Text), lineHeight, t.Size, false, [[(t.Text, t.Face, t.Fill)]]));
+                    Text(new TextBox(t.X, top, fonts.Measure(t.Face, t.Size, t.Text), lineHeight, t.Size, false, [[new TextRun(t.Text, t.Face, t.Fill)]]));
                     break;
             }
         }
@@ -258,7 +258,7 @@ public static class PptxWriter
             // they fall along that box; a radial one is a path gradient from its center.
             var fill = s.Gradient is { } g ? GradientFill(g, minX, minY, w, h, s.Opacity) : s.Fill is { } f ? Fill(f) : "<a:noFill/>";
             var line = s.Stroke is { } stroke && s.StrokeWidth > 0
-                ? $"<a:ln w=\"{E(s.StrokeWidth)}\">{Fill(stroke)}{(s.Dashed ? "<a:prstDash val=\"dash\"/>" : "")}<a:round/>"
+                ? $"<a:ln w=\"{E(s.StrokeWidth)}\">{(s.StrokeGradient is { } sg ? GradientFill(sg, minX, minY, w, h, s.Opacity) : Fill(stroke))}{(s.Dashed ? "<a:prstDash val=\"dash\"/>" : "")}<a:round/>"
                   + (s.ArrowStart ? "<a:headEnd type=\"triangle\" w=\"med\" len=\"med\"/>" : "")
                   + (s.ArrowEnd ? "<a:tailEnd type=\"triangle\" w=\"med\" len=\"med\"/>" : "") + "</a:ln>"
                 : "<a:ln><a:noFill/></a:ln>";
@@ -337,9 +337,9 @@ public static class PptxWriter
             Shape("TextBox", x, t.Y, w, h, "<a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom><a:noFill/>", body, textBox: true);
         }
 
-        private string RunProperties((string Text, FaceKind Face, Rgb Fill) run, long size)
+        private string RunProperties(TextRun run, long size)
         {
-            var bold = run.Face is FaceKind.Bold or FaceKind.Head ? " b=\"1\"" : "";
+            var bold = (run.Face is FaceKind.Bold or FaceKind.Head ? " b=\"1\"" : "") + (run.Shift > 0 ? " baseline=\"30000\"" : run.Shift < 0 ? " baseline=\"-25000\"" : "");
             var latin = Escape(fonts.Family(run.Face));
             var ea = Escape(run.Face == FaceKind.Mono ? fonts.SansFamily : fonts.Family(run.Face));
             return $"<a:rPr lang=\"ja-JP\" altLang=\"en-US\" sz=\"{size}\"{bold} dirty=\"0\">{Solid(run.Fill)}"

@@ -79,6 +79,12 @@ public static class TextLayout
     private const int KeepStrong = 12;
 
     /// <summary>A headline's text is the head face; elsewhere strong text is the body's bold.</summary>
+    /// <summary>How much smaller a raised or lowered run (`^4^`, `~2~`) is set than its line.</summary>
+    public const float ScriptScale = 0.62f;
+
+    private static float SizeOf(InlineStyle inline, TextStyle style) =>
+        (inline & (InlineStyle.Super | InlineStyle.Sub)) != 0 ? style.Size * ScriptScale : style.Size;
+
     public static FaceKind FaceOf(InlineStyle style, TextStyle text) =>
         style.HasFlag(InlineStyle.Code) ? FaceKind.Mono
         : text.Head ? FaceKind.Head
@@ -194,7 +200,7 @@ public static class TextLayout
             while (e.MoveNext())
             {
                 var t = e.GetTextElement();
-                var w = fonts.Measure(face, style.Size, t);
+                var w = fonts.Measure(face, SizeOf(a.Style, style), t);
                 var space = !first ? null : letters.Count == 0 ? g.SpaceBefore : a.Space;
                 letters.Add(new Group([new Atom(t, a.Style, a.Kind, w) { Color = a.Color }], w, space));
                 first = false;
@@ -287,7 +293,7 @@ public static class TextLayout
                     kind = AtomKind.Latin;
                 }
                 var t = text[start..i];
-                atoms.Add(new Atom(t, inline.Style, kind, fonts.Measure(face, style.Size, t)) { Keep = kind == AtomKind.Space ? -1 : keep, Color = inline.Color });
+                atoms.Add(new Atom(t, inline.Style, kind, fonts.Measure(face, SizeOf(inline.Style, style), t)) { Keep = kind == AtomKind.Space ? -1 : keep, Color = inline.Color });
             }
         }
 
@@ -323,6 +329,8 @@ public static class TextLayout
         var b = before.Text[^1];
         var a = after.Text[0];
         if (NoLineStart.Contains(a) || NoLineEnd.Contains(b)) return Never;
+        // A power or an index stays with what it is on (λ⁴, H₂O).
+        if ((after.Style & (InlineStyle.Super | InlineStyle.Sub)) != 0) return Never;
         int level;
         if (before.Kind == AtomKind.Latin && after.Kind == AtomKind.Latin)
             level = spaced ? Free : Never;

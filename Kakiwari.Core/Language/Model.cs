@@ -10,6 +10,10 @@ public enum InlineStyle
     Strong = 1,
     /// <summary><c>`text`</c>: monospaced.</summary>
     Code = 2,
+    /// <summary><c>^4^</c> (or a written ⁴): smaller and raised, a power.</summary>
+    Super = 4,
+    /// <summary><c>~2~</c> (or a written ₂): smaller and lowered, an index.</summary>
+    Sub = 8,
 }
 
 public sealed record Inline(string Text, InlineStyle Style)

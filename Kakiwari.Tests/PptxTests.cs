@@ -135,6 +135,21 @@ public class PptxTests
     }
 
     [Fact]
+    public void Powers_gradients_and_faded_lines_are_valid_powerpoint()
+    {
+        var stream = new MemoryStream();
+        PptxWriter.Write(Compilation.Create("slide text/statement\n  point 1/λ^4^ and H~2~O\n\nslide picture/drawing\n  point p\n  ```svg\n  <svg viewBox=\"0 0 100 40\">\n    <defs><linearGradient id=\"f\"><stop offset=\"0\" stop-color=\"blue\"/><stop offset=\"1\" stop-color=\"blue\" stop-opacity=\"0\"/></linearGradient><radialGradient id=\"g\"><stop offset=\"0\" stop-color=\"yellow\"/><stop offset=\"1\" stop-color=\"orange\"/></radialGradient></defs>\n    <circle cx=\"20\" cy=\"20\" r=\"15\" fill=\"url(#g)\"/>\n    <line x1=\"40\" y1=\"20\" x2=\"95\" y2=\"20\" stroke=\"url(#f)\" stroke-width=\"3\" marker-end=\"url(#a)\"/>\n  </svg>\n  ```\n"), stream);
+        stream.Position = 0;
+        using var document = PresentationDocument.Open(stream, false);
+        var errors = new OpenXmlValidator(DocumentFormat.OpenXml.FileFormatVersions.Office2019).Validate(document).Select(e => $"{e.Path?.XPath}: {e.Description}").ToList();
+        Assert.True(errors.Count == 0, string.Join("\n", errors.Take(5)));
+        var xml = string.Concat(document.PresentationPart!.SlideParts.Select(p => p.Slide!.OuterXml));
+        Assert.Contains("baseline=\"30000\"", xml);
+        Assert.Contains("<a:path path=\"circle\">", xml);
+        Assert.Matches("<a:ln [^>]*><a:gradFill", xml);
+    }
+
+    [Fact]
     public void Pictures_keep_their_crop()
     {
         using var stream = Export(Path.Combine("images", "images.kwr"), out _);

@@ -410,14 +410,17 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
     /// steps tell apart at a glance; figures and dates, read as one series, keep the accent. An item's own
     /// <c>@color</c> wins over all of it, and a `mono` palette keeps the accent throughout.
     /// </remarks>
-    private Rgb AccentOf(Item item, bool hued = true) => item.Color is { } own && E(item) != Emphasis.Muted && !(AnyKey && E(item) != Emphasis.Key)
-        ? ColorOf(own, _p.Accent)
+    private Rgb AccentOf(Item item, bool hued = true) => item.Color is { } own
+        ? (E(item) == Emphasis.Muted || (AnyKey && E(item) != Emphasis.Key) ? Faded(ColorOf(own, _p.Accent)) : ColorOf(own, _p.Accent))
         : E(item) switch
         {
             Emphasis.Key => _p.Accent,
             Emphasis.Muted => Quiet,
             _ => AnyKey ? Quiet : hued && _p.Hues.Order.Count > 0 ? _p.Hue(Math.Max(0, Shown(_slide.Items).ToList().IndexOf(item))) : _p.Accent,
         };
+
+    /// <summary>A color that means something, quieted beside the key: still itself, but faded toward the ground.</summary>
+    private Rgb Faded(Rgb c) => c.Mix(_p.Bg, 0.6f);
 
     /// <summary>What reads best on <paramref name="fill"/>: the light or the dark of the slide.</summary>
     private Rgb InkOn(Rgb fill) => new[] { _p.OnAccent, _p.Fg, _p.Bg }.MaxBy(c => Rgb.Contrast(c, fill));
@@ -812,12 +815,12 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
         var height = CodeHeight(code, style, pad);
         _out.Elements.Add(new RectElement(x, top, width, height, _p.Surface, 6));
         var lines = CodeHighlighter.Highlight(code.Lines, code.Language);
-        var boxLines = new List<IReadOnlyList<(string, FaceKind, Rgb)>>();
+        var boxLines = new List<IReadOnlyList<TextRun>>();
         var y = top + pad;
         var widest = 0f;
         for (var i = 0; i < lines.Count; i++)
         {
-            var runs = new List<(string, FaceKind, Rgb)>();
+            var runs = new List<TextRun>();
             var rx = x + pad;
             // A diff's added and removed lines are tinted across the block, as a code review shows them.
             if (lines[i].FirstOrDefault().Kind is CodeToken.Added or CodeToken.Removed)
@@ -827,7 +830,7 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
                 var fill = CodeColor(kind);
                 if (!string.IsNullOrWhiteSpace(text))
                     _out.Elements.Add(new TextElement(rx, Baseline(y, style), text, style.Size, FaceKind.Mono, fill) { Boxed = true });
-                runs.Add((text, FaceKind.Mono, fill));
+                runs.Add(new TextRun(text, FaceKind.Mono, fill));
                 rx += fonts.Measure(FaceKind.Mono, style.Size, text);
             }
             boxLines.Add(runs);
@@ -1642,7 +1645,7 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
     private float Draw(TextBlock block, float x, float y, Rgb color, TextSpan? span, float? centerIn = null)
     {
         var top = y;
-        var lines = new List<IReadOnlyList<(string, FaceKind, Rgb)>>();
+        var lines = new List<IReadOnlyList<TextRun>>();
         foreach (var line in block.Lines)
         {
             var baseline = Baseline(y, block.Style);
@@ -1651,14 +1654,18 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
             // flush-left line it hangs into the margin by that much, so its ink lines up with the lines around it.
             if (centerIn is null && line.Runs.FirstOrDefault()?.Text is { Length: > 0 } first && "「『（【〔〈《“‘".Contains(first[0]))
                 offset -= block.Style.Size * 0.5f;
-            var runs = new List<(string, FaceKind, Rgb)>();
+            var runs = new List<TextRun>();
             foreach (var run in line.Runs)
             {
                 var strong = run.Style.HasFlag(InlineStyle.Strong);
                 var face = TextLayout.FaceOf(run.Style, block.Style);
                 var fill = run.Color is { } own ? ColorOf(own, _p.Accent) : strong ? _p.Accent : color;
-                _out.Elements.Add(new TextElement(x + offset + run.X, baseline, run.Text, block.Style.Size, face, fill) { Boxed = true });
-                runs.Add((run.Text, face, fill));
+                // `^4^` and `~2~`: smaller, raised or lowered on the line.
+                var shift = run.Style.HasFlag(InlineStyle.Super) ? 1 : run.Style.HasFlag(InlineStyle.Sub) ? -1 : 0;
+                var size = shift == 0 ? block.Style.Size : block.Style.Size * TextLayout.ScriptScale;
+                var rise = shift > 0 ? -block.Style.Size * 0.36f : shift < 0 ? block.Style.Size * 0.14f : 0;
+                _out.Elements.Add(new TextElement(x + offset + run.X, baseline + rise, run.Text, size, face, fill) { Boxed = true });
+                runs.Add(new TextRun(run.Text, face, fill, shift));
             }
             lines.Add(runs);
             _maxRight = MathF.Max(_maxRight, x + line.Width);

@@ -31,7 +31,7 @@ public abstract record Element
         GradientElement g => g with { Y = g.Y + dy },
         LineElement l => l with { Y1 = l.Y1 + dy, Y2 = l.Y2 + dy },
         PolygonElement p => p with { Points = p.Points.Select(q => (q.X, q.Y + dy)).ToList() },
-        ShapeElement s => s with { Points = s.Points.Select(q => (q.X, q.Y + dy)).ToList(), Gradient = s.Gradient is { } g ? g with { Y1 = g.Y1 + dy, Y2 = g.Y2 + dy } : null },
+        ShapeElement s => s with { Points = s.Points.Select(q => (q.X, q.Y + dy)).ToList(), Gradient = s.Gradient is { } g ? g with { Y1 = g.Y1 + dy, Y2 = g.Y2 + dy } : null, StrokeGradient = s.StrokeGradient is { } sg ? sg with { Y1 = sg.Y1 + dy, Y2 = sg.Y2 + dy } : null },
         EllipseElement c => c with { Cy = c.Cy + dy },
         TextElement t => t with { Baseline = t.Baseline + dy },
         TextBox b => b with { Y = b.Y + dy },
@@ -73,6 +73,8 @@ public sealed record ShapeElement(IReadOnlyList<(float X, float Y)> Points, bool
     public bool Dashed { get; init; }
     /// <summary>A gradient over the area, in place of <see cref="Fill"/> (which keeps its mean color, for what the checks read).</summary>
     public Gradient? Gradient { get; init; }
+    /// <summary>A gradient along the line, in place of <see cref="Stroke"/> (which keeps its mean color): light fading as it goes.</summary>
+    public Gradient? StrokeGradient { get; init; }
     public bool ArrowStart { get; init; }
     public bool ArrowEnd { get; init; }
 
@@ -130,7 +132,10 @@ public sealed record TextElement(float X, float Baseline, string Text, float Siz
 /// text stays one editable text box with the layout's line breaks.
 /// </summary>
 public sealed record TextBox(float X, float Y, float W, float LineHeight, float Size, bool Center,
-    IReadOnlyList<IReadOnlyList<(string Text, FaceKind Face, Rgb Fill)>> Lines) : Element;
+    IReadOnlyList<IReadOnlyList<TextRun>> Lines) : Element;
+
+/// <summary>A run of a <see cref="TextBox"/>: its words, face and color, and <see cref="Shift"/> 1 raised (a power), -1 lowered (an index).</summary>
+public readonly record struct TextRun(string Text, FaceKind Face, Rgb Fill, int Shift = 0);
 
 /// <summary>
 /// A picture in the box X, Y, W, H. <see cref="Crop"/>, in the picture's own pixels, is the part shown;

@@ -36,10 +36,14 @@ public sealed partial class SlideLayouter
             : SE(series[i]) == Emphasis.Muted ? _p.Muted.Mix(_p.Bg, 0.45f)
             : _p.Hue(i);
         // A mark: its own `@color`, else quiet when other categories are the key, else its series' color.
-        Rgb MarkColor(int s, string category) =>
-            muted.Contains(category) || (keys.Count > 0 && !keys.Contains(category)) ? _p.Muted.Mix(_p.Bg, 0.45f)
-            : series[s].Points.FirstOrDefault(p => p.Label == category)?.Color is { } own ? ColorOf(own, SeriesColor(s))
-            : SeriesColor(s);
+        // Beside a key, a mark whose color means something keeps it, faded; one without goes grey.
+        Rgb MarkColor(int s, string category)
+        {
+            var own = series[s].Points.FirstOrDefault(p => p.Label == category)?.Color;
+            var quiet = muted.Contains(category) || (keys.Count > 0 && !keys.Contains(category));
+            return own is not null ? (quiet ? Faded(ColorOf(own, SeriesColor(s))) : ColorOf(own, SeriesColor(s)))
+                : quiet ? _p.Muted.Mix(_p.Bg, 0.45f) : SeriesColor(s);
+        }
 
         var y = top;
         if (series.Count > 1) y = Legend(series, SeriesColor, y) + 16;
@@ -73,7 +77,8 @@ public sealed partial class SlideLayouter
         // Several slices may be the key (the three kinds of routine questions): they share the accent, cut apart
         // by thin lines, and read as one group against the grey rest.
         var anyKey = points.Any(p => E(p) == Emphasis.Key);
-        Rgb Color(int i) => E(points[i]) != Emphasis.Key && (anyKey || E(points[i]) == Emphasis.Muted) ? _p.Muted.Mix(_p.Bg, Math.Min(0.8f, 0.25f + 0.12f * i))
+        Rgb Color(int i) => E(points[i]) != Emphasis.Key && (anyKey || E(points[i]) == Emphasis.Muted)
+                ? (points[i].Color is { } faded ? Faded(ColorOf(faded, _p.Accent)) : _p.Muted.Mix(_p.Bg, Math.Min(0.8f, 0.25f + 0.12f * i)))
             : points[i].Color is { } own ? ColorOf(own, _p.Accent)
             : E(points[i]) == Emphasis.Key ? _p.Accent
             : _p.Hue(i);

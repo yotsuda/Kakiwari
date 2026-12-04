@@ -1000,10 +1000,37 @@ public sealed class Binder
                     continue;
                 }
             }
+            // `^4^` raised, `~2~` lowered: a short run with no spaces between the marks (else the marks are text).
+            else if (text[i] is '^' or '~' && text.IndexOf(text[i], i + 1) is var end and > 0 && end - i - 1 is > 0 and <= 12
+                && !text.AsSpan(i + 1, end - i - 1).Contains(' '))
+            {
+                Flush();
+                inlines.Add(new Inline(text[(i + 1)..end], text[i] == '^' ? InlineStyle.Super : InlineStyle.Sub));
+                i = end + 1;
+                continue;
+            }
+            // A written ⁴ or ₂ (rarely in the faces) is set as a raised or lowered plain digit.
+            else if (Scripts.IndexOf(text[i]) is var k and >= 0)
+            {
+                Flush();
+                var raised = k < Scripts.Length / 2;
+                var run = new System.Text.StringBuilder();
+                while (i < text.Length && Scripts.IndexOf(text[i]) is var j and >= 0 && j < Scripts.Length / 2 == raised)
+                {
+                    run.Append(ScriptBase[j % ScriptBase.Length]);
+                    i++;
+                }
+                inlines.Add(new Inline(run.ToString(), raised ? InlineStyle.Super : InlineStyle.Sub));
+                continue;
+            }
             plain.Append(text[i]);
             i++;
         }
         Flush();
         return new Para(inlines, span);
     }
+
+    /// <summary>The superscript characters, then the subscript ones, in the order of <see cref="ScriptBase"/>.</summary>
+    private const string Scripts = "⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁼⁽⁾" + "₀₁₂₃₄₅₆₇₈₉₊₋₌₍₎";
+    private const string ScriptBase = "0123456789+-=()";
 }

@@ -74,8 +74,18 @@ public static class SvgRenderer
                 {
                     var (pts, heads) = s.WithArrows();
                     var d = "M" + string.Join(" L", pts.Select(q => $"{F(q.X)} {F(q.Y)}")) + (s.Closed ? " Z" : "");
-                    var stroke = s.Stroke is { } st && s.StrokeWidth > 0
-                        ? $" stroke=\"{st.Hex}\" stroke-width=\"{F(s.StrokeWidth)}\" stroke-linejoin=\"round\"{(s.Dashed ? $" stroke-dasharray=\"{F(s.StrokeWidth * 3)} {F(s.StrokeWidth * 2)}\"" : "")}"
+                    var strokeRef = s.Stroke?.Hex ?? "none";
+                    if (s.StrokeGradient is { } sg)
+                    {
+                        var sid = $"k{slide.Index}g{gradients++}";
+                        var sstops = string.Concat(sg.Stops.Select(t => $"<stop offset=\"{F(t.Offset)}\" stop-color=\"{t.Color.Hex}\" stop-opacity=\"{F(t.Alpha)}\"/>"));
+                        sb.Append(sg.Radial
+                            ? $"<defs><radialGradient id=\"{sid}\" gradientUnits=\"userSpaceOnUse\" cx=\"{F(sg.X1)}\" cy=\"{F(sg.Y1)}\" r=\"{F(sg.R)}\">{sstops}</radialGradient></defs>"
+                            : $"<defs><linearGradient id=\"{sid}\" gradientUnits=\"userSpaceOnUse\" x1=\"{F(sg.X1)}\" y1=\"{F(sg.Y1)}\" x2=\"{F(sg.X2)}\" y2=\"{F(sg.Y2)}\">{sstops}</linearGradient></defs>");
+                        strokeRef = $"url(#{sid})";
+                    }
+                    var stroke = s.Stroke is { } && s.StrokeWidth > 0
+                        ? $" stroke=\"{strokeRef}\" stroke-width=\"{F(s.StrokeWidth)}\" stroke-linejoin=\"round\"{(s.Dashed ? $" stroke-dasharray=\"{F(s.StrokeWidth * 3)} {F(s.StrokeWidth * 2)}\"" : "")}"
                         : "";
                     var opacity = s.Opacity < 1 ? $" opacity=\"{F(s.Opacity)}\"" : "";
                     var fillRef = s.Fill is { } f ? f.Hex : "none";
@@ -90,7 +100,7 @@ public static class SvgRenderer
                     }
                     sb.Append(CultureInfo.InvariantCulture, $"<path d=\"{d}\" fill=\"{fillRef}\"{stroke}{opacity}/>");
                     foreach (var head in heads)
-                        sb.Append(CultureInfo.InvariantCulture, $"<polygon points=\"{Points(head)}\" fill=\"{s.Stroke!.Value.Hex}\"{opacity}/>");
+                        sb.Append(CultureInfo.InvariantCulture, $"<polygon points=\"{Points(head)}\" fill=\"{(s.StrokeGradient is { } hg ? hg.Stops[^1].Color : s.Stroke!.Value).Hex}\"{opacity}/>");
                     break;
                 }
                 case EllipseElement c:

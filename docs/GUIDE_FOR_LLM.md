@@ -70,8 +70,12 @@ palette color, for areas.
 
 A slide's ground is its `tone`: `base`, `alt` (the second tone), `accent`, or `dark` (a dark
 ground in a light deck, the text turned light). A deck where every slide stands on the same ground
-looks flat; set the slides that carry the turn of the story, or light itself, apart. `@key` paints in the accent, so where the color itself
-means something, give the key its `@color` too (the blue bar stays blue; the others go quiet).
+looks flat; set the slides that carry the turn of the story, or light itself, apart. `@key` paints in the accent and quiets the rest; where the colors themselves mean
+something, give the items their `@color`: the key keeps its own color, and the others keep theirs,
+faded, instead of going grey (the violet bar stays violet, only paler).
+
+A power or an index is written `^4^` and `~2~` (1/λ^4^, H~2~O), anywhere text is: set smaller,
+raised or lowered. A written ⁴ or ₂ is set the same way (the faces rarely have them).
 
 ```kakiwari
 slide list/cards
@@ -173,7 +177,8 @@ slide picture/drawing
   `path` (every command, arcs too), `text` (with `tspan` lines, and `<tspan baseline-shift="super">4</tspan>`
   for a power, `"sub"` for an index), `g`; `transform`, `opacity`,
   `stroke-dasharray`, `text-anchor`, `font-size`, `font-weight`; `linearGradient` and
-  `radialGradient` (in `<defs>`, used as `fill="url(#id)"`). Any `marker-end` (or
+  `radialGradient` (in `<defs>`, used as `fill="url(#id)"`, or `stroke="url(#id)"` for a line
+  that fades as it goes). Any `marker-end` (or
   `marker-start`) is an arrowhead: no marker needs defining. A `line` or `polyline` without a
   stroke is drawn in the text color.
 - Colors as on slides: palette names, `-light` and `-pale` tints, theme roles (`fg`, `muted`,

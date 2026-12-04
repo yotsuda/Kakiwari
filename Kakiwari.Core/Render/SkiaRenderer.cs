@@ -74,8 +74,12 @@ public static class SkiaRenderer
                         paint.Color = Color(stroke).WithAlpha(alpha);
                         using var dash = s.Dashed ? SKPathEffect.CreateDash([s.StrokeWidth * 3, s.StrokeWidth * 2], 0) : null;
                         paint.PathEffect = dash;
+                        using var strokeShader = s.StrokeGradient is { } sg ? Shader(sg, s.Opacity) : null;
+                        paint.Shader = strokeShader;
                         canvas.DrawPath(path, paint);
+                        paint.Shader = null;
                         paint.PathEffect = null;
+                        if (s.StrokeGradient is { } hg) paint.Color = Color(hg.Stops[^1].Color).WithAlpha(alpha);
                         paint.Style = SKPaintStyle.Fill;
                         foreach (var head in heads)
                             using (var h = Polygon(head)) canvas.DrawPath(h, paint);

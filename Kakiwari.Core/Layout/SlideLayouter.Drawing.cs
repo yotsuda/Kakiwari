@@ -218,12 +218,13 @@ public sealed partial class SlideLayouter
         var gradient = paint.Fill is { } f0 ? GradientOf(f0, local, m, span, state) : null;
         // An area keeps the palette's true tone (a sunny yellow); a line is darkened to stand out, as words are.
         var fill = gradient?.Mean ?? (paint.Fill is "none" ? null : SvgColor(paint.Fill ?? (defaultFill ? "fg" : "none"), span, state, area: true));
-        var stroke = paint.Stroke is null or "none" ? null : SvgColor(paint.Stroke, span, state);
+        var strokeGradient = paint.Stroke is { } s0 ? GradientOf(s0, local, m, span, state) : null;
+        var stroke = strokeGradient?.Mean ?? (paint.Stroke is null or "none" ? null : SvgColor(paint.Stroke, span, state));
         if (fill is null && stroke is null) return;
         var points = local.Select(p => m.Apply(p.X, p.Y)).ToList();
         var shape = new ShapeElement(points, closed, fill, stroke, paint.StrokeWidth * m.Scale)
         {
-            Opacity = paint.Opacity, Dashed = paint.Dashed, ArrowStart = paint.ArrowStart, ArrowEnd = paint.ArrowEnd, Gradient = gradient,
+            Opacity = paint.Opacity, Dashed = paint.Dashed, ArrowStart = paint.ArrowStart, ArrowEnd = paint.ArrowEnd, Gradient = gradient, StrokeGradient = strokeGradient,
         };
         // Past the viewBox a browser would cut the shape off; Kakiwari draws it whole, over the slide's edge or
         // its text, so it is reported.

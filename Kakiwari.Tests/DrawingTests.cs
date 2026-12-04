@@ -131,6 +131,44 @@ public class DrawingTests
     }
 
     [Fact]
+    public void Powers_and_indexes_are_set_small_raised_or_lowered_and_written_ones_too()
+    {
+        var c = Compilation.Create("slide text/statement\n  point 1/λ^4^ and H~2~O and CO₂\n");
+        Assert.DoesNotContain(c.Diagnostics, d => d.Code == "KW318");   // ₂ is set as a lowered 2, not looked up in the face
+        var texts = c.Slides[0].Elements.OfType<TextElement>().ToList();
+        var line = texts.First(t => t.Text.StartsWith("1/", StringComparison.Ordinal));
+        var power = texts.Single(t => t.Text == "4");
+        var indexes = texts.Where(t => t.Text == "2").ToList();
+        Assert.True(power.Baseline < line.Baseline && power.Size < line.Size);
+        Assert.Equal(2, indexes.Count);
+        Assert.All(indexes, i => Assert.True(i.Baseline > line.Baseline));
+        Assert.Contains(c.Slides[0].Elements.OfType<TextBox>().SelectMany(b => b.Lines).SelectMany(l => l), r => r.Shift == 1 && r.Text == "4");
+        Assert.Contains("1/λ^ 4^", Compilation.Create("slide text/statement\n  point 1/λ^ 4^\n").Slides[0].Elements.OfType<TextElement>().Select(t => t.Text).Aggregate("", (a, b) => a + b));   // with a space it is text
+    }
+
+    [Fact]
+    public void Beside_a_key_a_color_that_means_something_fades_instead_of_going_grey()
+    {
+        var c = Compilation.Create("slide chart/column\n  point p\n  - violet 9 @color(purple)\n  - blue 6 @color(blue) @key\n  - plain 3\n");
+        var bars = c.Slides[0].Elements.OfType<RectElement>().Where(r => r.W > 40 && r.H > 10).ToList();
+        var theme = c.Deck.Theme;
+        var purple = theme.Hues.On(theme.Bg, theme.Fg).Color("purple")!.Value;
+        Assert.Equal(purple.Mix(theme.Bg, 0.6), bars[0].Fill);              // faded, still purple
+        Assert.Equal(theme.Hues.On(theme.Bg, theme.Fg).Color("blue"), bars[1].Fill);
+        Assert.Equal(theme.Muted.Mix(theme.Bg, 0.45), bars[2].Fill);       // nothing to keep: grey
+    }
+
+    [Fact]
+    public void A_line_can_fade_along_its_length()
+    {
+        var c = Drawing("<svg viewBox=\"0 0 100 20\">\n<defs><linearGradient id=\"f\"><stop offset=\"0\" stop-color=\"blue\"/><stop offset=\"1\" stop-color=\"blue\" stop-opacity=\"0\"/></linearGradient></defs>\n<line x1=\"0\" y1=\"10\" x2=\"100\" y2=\"10\" stroke=\"url(#f)\" stroke-width=\"4\"/>\n</svg>");
+        var line = Assert.Single(c.Slides[0].Elements.OfType<ShapeElement>());
+        Assert.NotNull(line.StrokeGradient);
+        Assert.True(line.StrokeGradient!.X2 > line.StrokeGradient.X1);   // along the line, though the line has no height
+        Assert.Contains("stroke=\"url(#", Kakiwari.Render.SvgRenderer.Render(c.Slides[0], c.Fonts));
+    }
+
+    [Fact]
     public void A_dark_tone_turns_one_slide_of_a_light_deck_dark()
     {
         var c = Compilation.Create("slide text/statement\n  tone dark\n  point A claim\n\nslide text/statement\n  point Another\n");
