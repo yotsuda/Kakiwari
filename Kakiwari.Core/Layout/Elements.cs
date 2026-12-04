@@ -186,5 +186,54 @@ public sealed class SlideLayout
     /// <summary>The source span of each laid-out block, with its box: for going from the picture back to the text.</summary>
     public List<(TextSpan Span, float X, float Y, float W, float H)> Regions { get; } = [];
     /// <summary>What a click on the slide lands on: each block of text and each shape drawn, with the source it comes from.</summary>
-    public List<(TextSpan Span, float X, float Y, float W, float H)> Hits { get; } = [];
+    public List<Hit> Hits { get; } = [];
+
+    /// <summary>
+    /// The source a click at (<paramref name="x"/>, <paramref name="y"/>) lands on, or null on nothing: a block of
+    /// text under it (the smallest, words being what a click means); else the shape drawn last under it, by its
+    /// outline (inside a filled shape, within reach of a line); else the smallest item region round it.
+    /// </summary>
+    public TextSpan? SourceAt(float x, float y)
+    {
+        bool InBox(float bx, float by, float bw, float bh, float pad = 0) => x >= bx - pad && x <= bx + bw + pad && y >= by - pad && y <= by + bh + pad;
+        var text = Hits.Where(h => h.Points is null && InBox(h.X, h.Y, h.W, h.H)).MinBy(h => h.W * h.H);
+        if (text is not null) return text.Span;
+        var shape = Hits.LastOrDefault(h => h.Points is { } p && InBox(h.X, h.Y, h.W, h.H, Reach(h)) && h.Contains(x, y, Reach(h)));
+        if (shape is not null) return shape.Span;
+        return Regions.Where(r => InBox(r.X, r.Y, r.W, r.H)).OrderBy(r => r.W * r.H).Select(r => (TextSpan?)r.Span).FirstOrDefault();
+        static float Reach(Hit h) => MathF.Max(12, h.Stroke / 2 + 8);
+    }
+}
+
+/// <summary>
+/// Where a click lands: the source of what is drawn there and its box; for a shape, its outline too (the points,
+/// closed and filled or a line of a width), so a click is judged by the shape and not by its box.
+/// </summary>
+public sealed record Hit(TextSpan Span, float X, float Y, float W, float H)
+{
+    public IReadOnlyList<(float X, float Y)>? Points { get; init; }
+    public bool Filled { get; init; }
+    public float Stroke { get; init; }
+
+    /// <summary>Inside the filled outline, or within <paramref name="reach"/> of its line.</summary>
+    public bool Contains(float x, float y, float reach)
+    {
+        if (Points is not { Count: > 0 } p) return x >= X && x <= X + W && y >= Y && y <= Y + H;
+        if (Filled && p.Count >= 3)
+        {
+            var inside = false;
+            for (int i = 0, j = p.Count - 1; i < p.Count; j = i++)
+                if ((p[i].Y > y) != (p[j].Y > y) && x < (p[j].X - p[i].X) * (y - p[i].Y) / (p[j].Y - p[i].Y) + p[i].X) inside = !inside;
+            if (inside) return true;
+        }
+        for (var i = 1; i < p.Count + (Filled ? 1 : 0); i++)
+        {
+            var (a, b) = (p[i - 1], p[i % p.Count]);
+            var (dx, dy) = (b.X - a.X, b.Y - a.Y);
+            var t = dx == 0 && dy == 0 ? 0 : Math.Clamp(((x - a.X) * dx + (y - a.Y) * dy) / (dx * dx + dy * dy), 0, 1);
+            var (cx, cy) = (a.X + t * dx - x, a.Y + t * dy - y);
+            if (cx * cx + cy * cy <= reach * reach) return true;
+        }
+        return p.Count == 1 && (p[0].X - x) * (p[0].X - x) + (p[0].Y - y) * (p[0].Y - y) <= reach * reach;
+    }
 }

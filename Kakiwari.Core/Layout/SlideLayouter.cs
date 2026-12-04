@@ -1837,7 +1837,7 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
             }
         }
         // What a click on the preview lands on: this block, from the source it was set from.
-        if (span is { } source && block.Lines.Count > 0) _out.Hits.Add((source, x, top, centerIn ?? block.Width, y - top));
+        if (span is { } source && block.Lines.Count > 0) _out.Hits.Add(new Hit(source, x, top, centerIn ?? block.Width, y - top));
         return y;
     }
 

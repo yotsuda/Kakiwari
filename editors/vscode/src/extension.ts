@@ -322,6 +322,11 @@ function openPreview(context: vscode.ExtensionContext): void {
     if (!preview) {
         preview = new Preview(context,
             (line, character, target) => reveal(target, line, character),
+            // A click on a slide: the server says what it lands on; on nothing, the slide's first line.
+            async (slide, x, y, line, target) => {
+                const at = await client!.sendRequest<{ line?: number; character?: number }>('kakiwari/hit', { uri: target, slide, x, y });
+                await reveal(target, at.line ?? line, at.line === undefined ? undefined : at.character);
+            },
             (order, target) => reorder(target, order),
             (slide, target) => client!.sendRequest<Alternative[]>('kakiwari/alternatives', { uri: target, slide }),
             (slide, kind, target) => setKind(target, slide, kind),

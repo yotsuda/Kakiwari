@@ -194,7 +194,33 @@ public sealed partial class SlideLayouter
         }).ToList();
     }
 
+    /// <summary>
+    /// An element drawn; then what a click on it lands on is narrowed from the lines it covers to its own tag (its
+    /// line and column), so that of several elements on one line each is found where it is written.
+    /// </summary>
     private void DrawSvg(XElement e, Affine m, Paint inherited, DrawingState state)
+    {
+        var before = _out.Hits.Count;
+        DrawSvgElement(e, m, inherited, state);
+        var lines = SpanOf(e, state.Code);
+        var tag = TagOf(e, state.Code);
+        for (var i = before; i < _out.Hits.Count; i++)
+            if (_out.Hits[i].Span == lines) _out.Hits[i] = _out.Hits[i] with { Span = tag };
+    }
+
+    /// <summary>Where an element's tag starts in the source: its `&lt;`, at the line and column the XML reader saw it.</summary>
+    private static TextSpan TagOf(XElement e, CodeListing code)
+    {
+        var info = (IXmlLineInfo)e;
+        if (!info.HasLineInfo() || code.LineSpans.Count == 0) return SpanOf(e, code);
+        var line = Math.Clamp(info.LineNumber - 1, 0, code.LineSpans.Count - 1);
+        var column = Math.Max(0, info.LinePosition - 2);   // the reader's position is the name's, one past the `<`
+        var lineSpan = code.LineSpans[line];
+        // A line that is not its own text (a template's, shown at the deck's `template` line) keeps the line's start.
+        return column < lineSpan.Length ? new TextSpan(lineSpan.Start + column, 1) : new TextSpan(lineSpan.Start, 1);
+    }
+
+    private void DrawSvgElement(XElement e, Affine m, Paint inherited, DrawingState state)
     {
         var name = e.Name.LocalName;
         if (name is "defs" or "title" or "desc" or "metadata" or "style" or "marker" or "clipPath" or "mask" or "linearGradient" or "radialGradient" or "symbol") return;
@@ -293,7 +319,11 @@ public sealed partial class SlideLayouter
             _out.Diagnostics.Add(Diagnostic.Warning("KW320", $"This shape runs {MathF.Ceiling(outside / m.Scale):0} units past the drawing's edge (its viewBox); it is not cut off there.", span,
                 "Bring it inside the viewBox, or widen the viewBox."));
         if (fill is not null && closed) state.Filled.Add((shape, _out.Elements.Count));
-        if (span.Length > 0) { var b = shape.Box; _out.Hits.Add((span, b.X, b.Y, b.W, b.H)); }
+        if (span.Length > 0)
+        {
+            var b = shape.Box;
+            _out.Hits.Add(new Hit(span, b.X, b.Y, b.W, b.H) { Points = points, Filled = fill is not null && closed, Stroke = stroke is null ? 0 : shape.StrokeWidth });
+        }
         if (stroke is not null) state.Stroked.Add(shape);
         _out.Elements.Add(shape);
     }
