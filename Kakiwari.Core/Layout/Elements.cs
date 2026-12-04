@@ -40,7 +40,11 @@ public abstract record Element
     };
 }
 
-public sealed record RectElement(float X, float Y, float W, float H, Rgb Fill, float Radius = 0) : Element;
+public sealed record RectElement(float X, float Y, float W, float H, Rgb Fill, float Radius = 0) : Element
+{
+    /// <summary>The slide's ground laid over the backdrop's rules under a chart or diagram: not measured or moved with the body.</summary>
+    public bool Ground { get; init; }
+}
 
 /// <summary>A vertical fade of one color, from <see cref="AlphaTop"/> to <see cref="AlphaBottom"/>: the scrim under text on a photo.</summary>
 public sealed record GradientElement(float X, float Y, float W, float H, Rgb Color, float AlphaTop, float AlphaBottom) : Element;

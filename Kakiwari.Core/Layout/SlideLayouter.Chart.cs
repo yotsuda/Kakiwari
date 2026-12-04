@@ -6,15 +6,9 @@ namespace Kakiwari.Layout;
 public sealed partial class SlideLayouter
 {
     /// <summary>
-    /// A chart drawn as plainly as a designer would: light gridlines at round numbers, values written on
-    /// the marks instead of read off an axis, one color for the point being made (the categories
-    /// marked `@key`, or the first series) and muted tones for the rest, a legend only when there is more than
-    /// one series. Labels are measured like all text: a category label that does not fit its slot is reported.
-    /// </summary>
-    /// <summary>
-    /// Gridlines and a table's rules are read against the ground. Where the backdrop draws thin lines across the room a
-    /// chart stands in (a notebook's rules), the room is laid in the slide's ground first, so the chart's lines are
-    /// never mistaken for the page's.
+    /// Gridlines, a table's rules, a diagram's connectors are read against the ground. Where the backdrop draws thin
+    /// lines across the room they stand in (a notebook's rules), the room is laid in the slide's ground first, so their
+    /// lines are never mistaken for the page's.
     /// </summary>
     private void ClearGround(float top)
     {
@@ -24,15 +18,20 @@ public sealed partial class SlideLayouter
         var ruled = _out.Elements.Take(_out.Backdrop).Any(e => (e is LineElement || MathF.Min(e.Box.W, e.Box.H) <= 4) && Meets(e.Box, room));
         if (!ruled) return;
         const float pad = 24;
-        _out.Elements.Add(new RectElement(room.X - pad, room.Y - pad / 2, room.W + 2 * pad, room.H + pad, _p.Bg, 12));
+        _out.Elements.Add(new RectElement(room.X - pad, room.Y - pad / 2, room.W + 2 * pad, room.H + pad, _p.Bg, 12) { Ground = true });
     }
 
+    /// <summary>
+    /// A chart drawn as plainly as a designer would: light gridlines at round numbers, values written on
+    /// the marks instead of read off an axis, one color for the point being made (the categories
+    /// marked `@key`, or the first series) and muted tones for the rest, a legend only when there is more than
+    /// one series. Labels are measured like all text: a category label that does not fit its slot is reported.
+    /// </summary>
     private void Chart(string type)
     {
         var top = Headline();
         var series = _slide.Series.Where(s => s.Points.Count > 0).ToList();
         if (series.Count == 0) return;
-        ClearGround(top);
         var unit = _slide.Field("unit")?.Plain.Trim();
 
         var categories = series.SelectMany(s => s.Points.Select(p => p.Label)).Distinct().ToList();
@@ -164,7 +163,6 @@ public sealed partial class SlideLayouter
         var top = Headline();
         var series = _slide.Series.Where(s => s.Points.Count > 0).ToList();
         if (series.Count == 0) return;
-        ClearGround(top);
         var unit = _slide.Field("unit")?.Plain.Trim();
         var categories = series.SelectMany(s => s.Points.Select(p => p.Label)).Distinct().ToList();
         foreach (var p in series.SelectMany(s => s.Points).Where(p => p.Value < 0))
@@ -241,7 +239,6 @@ public sealed partial class SlideLayouter
         var top = Headline();
         var points = _slide.Series.FirstOrDefault()?.Points.ToList() ?? [];
         if (points.Count == 0) return;
-        ClearGround(top);
         if (_slide.Series.Count > 1)
             _out.Diagnostics.Add(Diagnostic.Info("KW211", "A waterfall shows one series; the others are not shown.", _slide.Series[1].Span,
                 "Choose `chart/stacked` to show several."));

@@ -8,19 +8,24 @@ public class ChartTests
     private static Compilation Compile(string text) => Compilation.Create(text);
 
     [Fact]
-    public void A_chart_on_a_ruled_page_stands_on_a_clear_ground()
+    public void A_chart_or_diagram_on_a_ruled_page_stands_on_a_clear_ground()
     {
-        // A notebook's rules cross the chart's room: the room is laid in the slide's ground over them, under the chart.
-        const string slides = "slide chart/column\n  point p\n  - A 1\n  - B 2\n\nslide chart/table\n  point p\n  | a | b |\n  | x | 1 |\n";
+        // A notebook's rules cross the room: it is laid in the slide's ground over them, under the gridlines or connectors.
+        const string slides = "slide chart/column\n  point p\n  - A 1\n  - B 2\n\nslide chart/table\n  point p\n  | a | b |\n  | x | 1 |\n"
+            + "\nslide process/steps\n  point p\n  - a\n  - b\n  - c\n\nslide process/timeline\n  point p\n  - 2024 a\n  - 2025 b\n"
+            + "\nslide hierarchy/tree\n  point p\n  - a\n    - b\n    - c\n";
         foreach (var (look, cleared) in new[] { ("notebook", true), ("plain", false) })
         {
             var c = Compilation.Create($"deck d\n  theme {look}\n\n{slides}");
-            foreach (var slide in c.Slides)
+            foreach (var (slide, k) in c.Slides.Select((s, k) => (s, k)))
             {
                 var ground = slide.Elements.Skip(slide.Backdrop).OfType<RectElement>().FirstOrDefault(r => r.Fill == slide.Background && r.W > 1000);
-                Assert.Equal(cleared, ground is not null);
+                Assert.True(cleared == ground is not null, $"{look} {c.Deck.Slides[k].Kind.Id}");
             }
         }
+        // The ground is not what the slide measures: the steps stand as high on the ruled page as on the plain one.
+        float StepY(string look) => Compilation.Create($"deck d\n  theme {look}\n\n{slides}").Slides[2].Elements.OfType<TextElement>().Single(t => t.Text == "b").Baseline;
+        Assert.Equal(StepY("plain"), StepY("notebook"), 1f);
     }
 
     [Fact]

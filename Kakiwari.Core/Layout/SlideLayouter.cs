@@ -353,7 +353,7 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
         _use = null;
         _naturalHeight = null;
         LayoutKind(slide.Kind.Name);
-        if (_bodyStart >= 0 && !_inPanel && _out.Elements.Skip(_bodyStart).Select(e => e.Box).Where(b => b.W > 0 || b.H > 0).ToList() is { Count: > 0 } drawn)
+        if (_bodyStart >= 0 && !_inPanel && BodyBoxes() is { Count: > 0 } drawn)
             _use = (_naturalHeight ?? drawn.Max(b => b.Y + b.H) - drawn.Min(b => b.Y), AreaBottom - _bodyTop);
         if (Centered.Contains(slide.Kind.Name)) CenterBody();
 
@@ -804,7 +804,6 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
         var top = Headline();
         var (rows, hasHeader, marks) = TableRows();
         if (rows.Count == 0) return;
-        ClearGround(top);
         var columns = rows.Max(r => r.Count);
         const float padX = 24, padY = 16;
         var cell = Body with { Leading = 1.45f };
@@ -1504,8 +1503,23 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
 
     // ---- shared parts ---------------------------------------------------------------------------
 
-    /// <summary>The point, as the headline at the top margin. Returns where the body starts.</summary>
+    /// <summary>
+    /// The kinds drawn with thin lines (gridlines, rules, connectors, axes, a drawing's strokes): on a page the
+    /// backdrop rules, they stand on a clear ground (<see cref="ClearGround"/>).
+    /// </summary>
+    private static readonly HashSet<string> Lined =
+        ["column", "bar", "line", "stacked", "waterfall", "table", "gantt", "steps", "timeline", "tree", "cycle", "flow", "sequence", "radial", "drawing"];
+
+    /// <summary>The headline, then, for a kind drawn with thin lines, the clear ground under the room it leaves.</summary>
     private float Headline()
+    {
+        var top = PlaceHeadline();
+        if (Lined.Contains(_slide.Kind.Name)) ClearGround(top);
+        return top;
+    }
+
+    /// <summary>The point, as the headline at the top margin. Returns where the body starts.</summary>
+    private float PlaceHeadline()
     {
         var point = _slide.Field("point");
         if (_inPanel)
@@ -1589,6 +1603,10 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
     private static readonly HashSet<string> Centered =
         ["cards", "stats", "steps", "compare", "table", "chevron", "flow", "sequence", "timeline", "cycle", "venn", "radial", "matrix", "tree", "pyramid", "funnel", "gantt"];
 
+    /// <summary>What the body drew, as boxes: its extent, the clear ground under it left out.</summary>
+    private List<(float X, float Y, float W, float H)> BodyBoxes() =>
+        _out.Elements.Skip(_bodyStart).Where(e => e is not RectElement { Ground: true }).Select(e => e.Box).Where(b => b.W > 0 || b.H > 0).ToList();
+
     /// <summary>
     /// A diagram much shorter than the body stands a little above the middle of the space under the
     /// headline, instead of hanging under it over an empty lower half.
@@ -1596,14 +1614,15 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
     private void CenterBody()
     {
         if (_bodyStart < 0 || _overflow is not null) return;
-        var boxes = _out.Elements.Skip(_bodyStart).Select(e => e.Box).Where(b => b.W > 0 || b.H > 0).ToList();
+        var boxes = BodyBoxes();
         if (boxes.Count == 0) return;
         // Its top where it would stand a little above the middle of the space; never higher than it was
         // (a kind that already centers itself stays put).
         var (top, bottom) = (boxes.Min(b => b.Y), boxes.Max(b => b.Y + b.H));
         var dy = MathF.Round(_bodyTop + (AreaBottom - _bodyTop - (bottom - top)) * 0.45f - top);
         if (dy < 24) return;
-        for (var i = _bodyStart; i < _out.Elements.Count; i++) _out.Elements[i] = _out.Elements[i].Lowered(dy);
+        for (var i = _bodyStart; i < _out.Elements.Count; i++)
+            if (_out.Elements[i] is not RectElement { Ground: true }) _out.Elements[i] = _out.Elements[i].Lowered(dy);
         for (var i = _bodyRegions; i < _out.Regions.Count; i++) _out.Regions[i] = _out.Regions[i] with { Y = _out.Regions[i].Y + dy };
         // What a click lands on moves with what is drawn.
         for (var i = _bodyHits; i < _out.Hits.Count; i++)
