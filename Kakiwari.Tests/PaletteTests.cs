@@ -21,9 +21,9 @@ public class PaletteTests
         Assert.True(ink.Deck.Theme.Bg.Luminance < 0.05);   // ink is the dark one
         // No colors written: paper.
         Assert.Equal(Theme.Get("paper").Bg, Compilation.Create("slide text/statement\n  point p\n").Deck.Theme.Bg);
-        // A name the six lack is its standard tone, as `#RRGGBB` would be, and nothing is reported.
+        // A name the six lack is its standard tone, and the step outside the palette is reported; a role never is.
         var teal = Compilation.Create(Block("classic") + "\nslide list/cards\n  point p\n  - A @color(teal)\n  - B @color(color2)\n");
-        Assert.DoesNotContain(teal.Diagnostics, d => d.Code == "KW206");
+        Assert.Single(teal.Diagnostics, d => d.Code == "KW206" && d.Message.Contains("`teal`"));
         var bar = teal.Slides[0].Elements.OfType<RectElement>().First(r => r.H <= 10 && r.W > 100);
         Assert.Equal(teal.Deck.Theme.Hues.Color("teal"), bar.Fill);
         Assert.Equal(6, Hues.Get("classic")!.OrderNames.Count);

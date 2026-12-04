@@ -182,11 +182,14 @@ public class DrawingTests
     }
 
     [Fact]
-    public void A_name_the_six_lack_is_its_standard_tone_in_a_drawing_too()
+    public void A_name_the_six_lack_is_its_standard_tone_in_a_drawing_too_and_reported()
     {
-        // paper has no teal: teal-light is the standard teal, lightened, as #RRGGBB would be; nothing reported.
+        // paper has no teal: teal-light is the standard teal, lightened, and the step outside the palette is reported;
+        // the same color written as #RRGGBB is meant, and is not.
         var c = Drawing("<svg viewBox=\"0 0 100 50\">\n<rect width=\"100\" height=\"50\" fill=\"teal-light\"/>\n</svg>");
-        Assert.DoesNotContain(c.Diagnostics, d => d.Code is "KW206" or "KW325");
+        Assert.Contains(c.Diagnostics, d => d.Code == "KW206" && d.Message.Contains("`teal`"));
+        Assert.DoesNotContain(Drawing("<svg viewBox=\"0 0 100 50\">\n<rect width=\"100\" height=\"50\" fill=\"#9FD8D8\"/>\n</svg>").Diagnostics, d => d.Code == "KW206");
+        Assert.DoesNotContain(c.Diagnostics, d => d.Code == "KW325");
         Assert.Equal(Hues.Reference["teal"].Mix(new Rgb(255, 255, 255), 0.45), c.Slides[0].Elements.OfType<ShapeElement>().Single().Fill);
     }
 

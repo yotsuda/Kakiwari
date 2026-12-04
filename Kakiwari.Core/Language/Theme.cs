@@ -512,11 +512,34 @@ public sealed record Hues(string Name, IReadOnlyDictionary<string, Rgb> Colors, 
     /// when none is, and the name is then its standard tone, as `#RRGGBB` would be. Nothing is named by force:
     /// six greens answer to `green` (the greenest), and `blue` is the standard blue.
     /// </summary>
+    /// <summary>
+    /// The color name a color is, by its hue (the angle on the color wheel), not by its distance to a standard
+    /// tone, so that a muted purple is purple and a deep green green: gray when it has little color; brown when
+    /// it is an orange or red-orange that is dark and dull.
+    /// </summary>
+    public static string NameOf(Rgb c)
+    {
+        var (h, s, l) = c.ToHsl();
+        if (s < 0.15 || l < 0.08 || l > 0.95) return "gray";
+        if (h is >= 15 and < 45 && l < 0.5 && s < 0.55) return "brown";
+        return h switch
+        {
+            < 20 or >= 345 => "red",
+            < 38 => "orange",
+            < 65 => "yellow",
+            < 165 => "green",
+            < 195 => "teal",
+            < 255 => "blue",
+            < 300 => "purple",
+            _ => "pink",
+        };
+    }
+
     public string? Nearest(string name)
     {
         if (SlotOf(name) is { } slot) return slot < OrderNames.Count ? OrderNames[slot] : AccentName;
         if (!Reference.TryGetValue(name, out var want)) return null;
-        var those = Areas.Where(kv => Reference.MinBy(r => Rgb.Distance(r.Value, kv.Value)).Key == name).ToList();
+        var those = Areas.Where(kv => NameOf(kv.Value) == name).ToList();
         return those.Count == 0 ? null : those.MinBy(kv => Rgb.Distance(kv.Value, want)).Key;
     }
 

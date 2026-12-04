@@ -98,7 +98,37 @@ public sealed class Binder
         }
 
         ComposeTheme();
+        CheckPaletteColors();
         CheckDeck(root, sawDeck);
+    }
+
+    // ---- the palette's colors ---------------------------------------------------------------------
+
+    /// <summary>
+    /// The finding for a color name none of the deck's six is (`blue` in a deck of greens): it is drawn in the
+    /// standard tone, so the deck steps outside its palette, which is reported. `#RRGGBB` says so on purpose and
+    /// is not; a role (`color2`) is always one of the six.
+    /// </summary>
+    public static Diagnostic? NotInPalette(string name, Hues hues, TextSpan span)
+    {
+        var bare = name.EndsWith("-light", StringComparison.Ordinal) ? name[..^6] : name.EndsWith("-pale", StringComparison.Ordinal) ? name[..^5] : name;
+        if (!Hues.Reference.ContainsKey(bare) || hues.Nearest(bare) is not null) return null;
+        var have = Hues.Reference.Keys.Where(n => hues.Nearest(n) is not null).Select(n => $"`{n}`").ToList();
+        return Diagnostic.Warning("KW206", $"The deck's colors have no `{bare}`; it is drawn in the standard {bare}, outside the palette.", span,
+            (have.Count > 0 ? $"The six answer to {string.Join(", ", have)}. " : "")
+            + "Name one of those or a role (`color2` … `color6`), give `colors` a color of that hue, or write `#RRGGBB` for a color that must stand apart from the palette.");
+    }
+
+    /// <summary>Every `@color` that names a color none of the deck's six is.</summary>
+    private void CheckPaletteColors()
+    {
+        var hues = _deck.Theme.Hues;
+        IEnumerable<Item> Flatten(IEnumerable<Item> items) => items.SelectMany(i => Flatten(i.Children).Prepend(i));
+        var marks = _deck.Slides.Concat(_deck.Slides.SelectMany(s => s.Panels))
+            .SelectMany(s => Flatten(s.Items).SelectMany(i => i.Marks).Concat(s.RowMarks.SelectMany(r => r)))
+            .Where(m => m.Name == "color" && m.Arg is not null);
+        foreach (var m in marks)
+            if (NotInPalette(m.Arg!.Trim(), hues, m.Span) is { } d) _diagnostics.Add(d);
     }
 
     // ---- the theme ------------------------------------------------------------------------------

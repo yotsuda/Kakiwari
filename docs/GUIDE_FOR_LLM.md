@@ -93,9 +93,11 @@ light and red light, the red team, the green path), name another: `@color(blue)`
 data point, a series or a table row, and `**words**{blue}` for strong words in a line. Name one of
 the six (`blue`, or its role, `color2`), another role (`subtext`), a tint for an area
 (`blue-light`, `blue-pale`), or `#RRGGBB` for the one color that must stand apart (a wavelength, a
-logo). A color name is one of the six only when one of them is that color (`green` in a deck of
-greens is the greenest; `blue` there is the standard blue); otherwise it is its standard tone, as
-`#RRGGBB` would be. To mean a color of the six whatever it is, write its role (`color3`).
+logo). A color name is one of the six that is that color by its hue (`green` in a deck of greens is
+the greenest). A name none of the six is (`blue` in that deck) is drawn in its standard tone and
+reported (KW206): the deck steps outside its palette. To mean a color of the six whatever it is,
+write its role (`color3`); for a color outside the palette on purpose, write `#RRGGBB`, which is
+not reported.
 
 If the deck has to wear an organization's look, it comes from a theme, never from the slides.
 `template acme.kwt` in the brief loads a theme file; a `theme` block in the deck does the same

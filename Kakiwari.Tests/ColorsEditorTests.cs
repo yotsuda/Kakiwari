@@ -110,6 +110,9 @@ public class ColorsEditorTests
             var row = guide.Split('\n').Single(l => l.StartsWith($"| `{name}`", StringComparison.Ordinal));
             foreach (var (_, color, colorName) in Hues.Preset(name)!)
                 Assert.Contains(color.Hex, row);
+            // Each of the six answers to the name the guide gives it (a drawing's `purple` is the deck's purple).
+            foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(row, @"(#[0-9A-F]{6}) \((\w+)\)"))
+                Assert.Equal(m.Groups[2].Value, Hues.NameOf(Rgb.Parse(m.Groups[1].Value)));
         }
     }
 
