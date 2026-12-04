@@ -1430,8 +1430,9 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
     /// </summary>
     private float SideHeadline(TextValue? point, Headline column)
     {
+        // The gap to the content; on a band of color, as much again inside the band's edge.
         const float gap = 64;
-        var (x, room) = (AreaLeft, column.Width - gap);
+        var (x, room) = (AreaLeft, column.Width - (column.Ground is null ? gap : 2 * gap));
         var ground = column.Ground is { } role ? _p.Named(role) ?? _p.Bg : _p.Bg;
         var onColor = ground != _p.Bg && ground != _p.Surface;
         var ink = onColor ? InkOn(ground) : _p.Fg;

@@ -49,7 +49,7 @@ public static class Looks
     public static readonly IReadOnlyList<string> Roles = ["base", "cover", "divider", "closing"];
 
     /// <summary>The presets, in alphabetical order (as the editor lists and steps through them); `plain` is what a deck has without one.</summary>
-    public static readonly IReadOnlyList<string> Names = ["horizon", "plain", "ribbon", "studio"];
+    public static readonly IReadOnlyList<string> Names = ["arc", "band", "bold", "column", "frame", "horizon", "notebook", "panel", "plain", "ribbon", "stage", "studio"];
 
     public static Look? Get(string name) => name switch
     {
@@ -57,6 +57,37 @@ public static class Looks
         "horizon" => new("horizon", "ocean", "A soft horizon along the bottom, a sun rising on the cover. Lectures, science, explaining.", "下に柔らかな地平線、表紙に昇る太陽。講義・理科・解説に", Horizon),
         "studio" => new("studio", "slate", "A bar down the left edge and small squares at the right. Reports, proposals, business.", "左端の帯と右上の小さな四角。報告・提案・ビジネスに", Studio),
         "ribbon" => new("ribbon", "dusk", "Slanted ribbons in the corners. Talks, events, stories.", "四隅に斜めのリボン。講演・イベント・物語に", Ribbon),
+        "arc" => new("arc", "field", "A great circle in a corner, its quarter on the cover. Ideas, science, plans.", "隅に大きな円、表紙には大きな四分円。アイデア・理科・計画に", Arc)
+        {
+            Frames = new Dictionary<string, Frame> { ["base"] = Frame.Default with { Right = 1540 }, ["cover"] = Frame.Default with { Right = 1100 }, ["divider"] = Frame.Default with { Left = 640 }, ["closing"] = Frame.Default with { Right = 1540 } },
+        },
+        "band" => new("band", "classic", "A band of the emphasis down the left, the headline on it in white. Reports, lessons, anything with a clear point per slide.", "左に強調色の太い帯、見出しはその上に白で。報告・授業など、1 枚に 1 つの主張がはっきりした内容に", Band)
+        {
+            Frames = new Dictionary<string, Frame> { ["base"] = Frame.Default with { Left = 96 }, ["cover"] = Frame.Default with { Right = 1100 }, ["divider"] = Frame.Default with { Left = 712 }, ["closing"] = Frame.Default with { Left = 712 } },
+            Headline = new Headline("side", 616, "emphasis"),
+        },
+        "bold" => new("bold", "ember", "A great slanted plane of color on the cover and the dividers, a dark ground. Keynotes, launches, pitches.", "表紙と章の扉に大きな斜めの色面、暗い地。基調講演・発表会・提案に", Bold)
+        {
+            Frames = new Dictionary<string, Frame> { ["cover"] = Frame.Default with { Right = 940 }, ["divider"] = Frame.Default with { Left = 740 }, ["closing"] = Frame.Default with { Left = 700 } },
+        },
+        "column" => new("column", "night", "A thin column of color at the left, the headline beside it, a dark ground. Talks in a dim room, tech, night skies.", "左に細い色の柱、見出しはその横の列に、暗い地。暗い会場・技術・夜空の話に", Column)
+        {
+            Headline = new Headline("side", 560),
+        },
+        "frame" => new("frame", "paper", "A fine frame round the slide with squares at its corners. Formal talks, history, culture.", "スライドを囲む細い額縁と四隅の角飾り。改まった発表・歴史・文化に", FrameLook),
+        "notebook" => new("notebook", "sakura", "Ruled lines, a margin line and punched holes, like a notebook. Classes, study notes, children.", "罫線と余白線と綴じ穴のノート風。授業・学習・子ども向けに", Notebook)
+        {
+            Frames = new Dictionary<string, Frame> { ["base"] = Frame.Default with { Left = 176 }, ["cover"] = Frame.Default with { Left = 176 }, ["divider"] = Frame.Default with { Left = 176 }, ["closing"] = Frame.Default with { Left = 176 } },
+        },
+        "panel" => new("panel", "calm", "A pale panel down the left holding the headline, the content beside it. Explaining, comparing, reading slides.", "左に淡い面、見出しはその上に、中身はその横。解説・比較・読ませるスライドに", Panel)
+        {
+            Frames = new Dictionary<string, Frame> { ["base"] = Frame.Default with { Left = 96 }, ["cover"] = Frame.Default with { Right = 1040 }, ["divider"] = Frame.Default with { Right = 1040 } },
+            Headline = new Headline("side", 676, "surface"),
+        },
+        "stage" => new("stage", "vivid", "A slanted bar of color across the top, a deep one on the cover. Events, products, announcements.", "上端に斜めの色の帯、表紙には大きく。イベント・製品・お知らせに", Stage)
+        {
+            Frames = new Dictionary<string, Frame> { ["base"] = Frame.Default with { Top = 176 }, ["cover"] = Frame.Default with { Top = 470 }, ["divider"] = Frame.Default with { Top = 470 }, ["closing"] = Frame.Default with { Top = 176 } },
+        },
         _ => null,
     };
 
@@ -97,6 +128,84 @@ public static class Looks
         ["divider"] = Svg("<polygon points=\"0,0 88,0 0,88\" fill=\"emphasis\"/>\n" + Ribbons),
         ["closing"] = Svg("<polygon points=\"1832,0 1880,0 1920,40 1920,88\" fill=\"text\" opacity=\"0.35\"/>\n"
             + "<polygon points=\"0,1000 0,1080 88,1080\" fill=\"text\" opacity=\"0.35\"/>"),
+    };
+
+    private static string Rect(float x, float y, float w, float h, string fill, string? opacity = null) =>
+        $"<rect x=\"{x}\" y=\"{y}\" width=\"{w}\" height=\"{h}\" fill=\"{fill}\"{(opacity is null ? "" : $" opacity=\"{opacity}\"")}/>";
+
+    private static readonly IReadOnlyDictionary<string, string> Arc = new Dictionary<string, string>
+    {
+        ["base"] = Svg("<circle cx=\"1920\" cy=\"0\" r=\"300\" fill=\"emphasis\"/>\n<circle cx=\"1920\" cy=\"0\" r=\"352\" fill=\"none\" stroke=\"color2\" stroke-width=\"14\"/>"),
+        ["cover"] = Svg("<circle cx=\"1920\" cy=\"1080\" r=\"700\" fill=\"emphasis\"/>\n<circle cx=\"1920\" cy=\"1080\" r=\"760\" fill=\"none\" stroke=\"color2\" stroke-width=\"16\"/>\n<circle cx=\"1500\" cy=\"200\" r=\"56\" fill=\"color3\"/>"),
+        ["divider"] = Svg("<circle cx=\"0\" cy=\"1080\" r=\"520\" fill=\"emphasis\"/>\n<circle cx=\"0\" cy=\"1080\" r=\"576\" fill=\"none\" stroke=\"color2\" stroke-width=\"14\"/>"),
+        ["closing"] = Svg("<circle cx=\"1920\" cy=\"0\" r=\"300\" fill=\"text\" opacity=\"0.15\"/>"),
+    };
+
+    private static readonly IReadOnlyDictionary<string, string> Band = new Dictionary<string, string>
+    {
+        ["base"] = Svg(Rect(0, 0, 640, 1080, "emphasis") + "\n" + Rect(640, 0, 10, 1080, "color2")),
+        ["cover"] = Svg(Rect(1180, 0, 740, 1080, "emphasis") + "\n" + Rect(1166, 0, 14, 1080, "color2")),
+        ["divider"] = Svg(Rect(0, 0, 640, 1080, "emphasis") + "\n" + Rect(640, 0, 10, 1080, "color2")),
+        ["closing"] = Svg(Rect(0, 0, 640, 1080, "text", "0.12")),
+    };
+
+    private const string BoldLeft = "<polygon points=\"0,0 420,0 600,1080 0,1080\" fill=\"emphasis\"/>\n<polygon points=\"432,0 482,0 662,1080 612,1080\" fill=\"color2\"/>";
+    private const string BoldPlane = "<polygon points=\"1240,0 1920,0 1920,1080 1040,1080\" fill=\"emphasis\"/>\n<polygon points=\"1170,0 1230,0 1030,1080 970,1080\" fill=\"color2\"/>";
+
+    private static readonly IReadOnlyDictionary<string, string> Bold = new Dictionary<string, string>
+    {
+        ["base"] = Svg(Rect(0, 0, 1920, 14, "emphasis") + "\n<polygon points=\"1800,0 1920,0 1920,120\" fill=\"emphasis\"/>"),
+        ["cover"] = Svg(BoldPlane),
+        // The page number stands at the bottom right: where a page has one, the plane is at the left.
+        ["divider"] = Svg(BoldLeft),
+        ["closing"] = Svg("<polygon points=\"0,0 420,0 600,1080 0,1080\" fill=\"text\" opacity=\"0.12\"/>"),
+    };
+
+    private static readonly IReadOnlyDictionary<string, string> Column = new Dictionary<string, string>
+    {
+        ["base"] = Svg(Rect(0, 0, 48, 1080, "emphasis") + "\n" + Rect(48, 0, 6, 1080, "color2")),
+        ["cover"] = Svg(Rect(0, 0, 96, 1080, "emphasis") + "\n" + Rect(96, 0, 8, 1080, "color2")),
+        ["divider"] = Svg(Rect(0, 0, 96, 1080, "emphasis") + "\n" + Rect(96, 0, 8, 1080, "color2")),
+        ["closing"] = Svg(Rect(0, 0, 48, 1080, "text", "0.2")),
+    };
+
+    private static readonly string FrameLines = string.Join("\n",
+        Rect(40, 40, 1840, 6, "color2"), Rect(40, 1034, 1840, 6, "color2"), Rect(40, 40, 6, 1000, "color2"), Rect(1874, 40, 6, 1000, "color2"),
+        Rect(26, 26, 34, 34, "emphasis"), Rect(1860, 26, 34, 34, "emphasis"), Rect(26, 1020, 34, 34, "emphasis"), Rect(1860, 1020, 34, 34, "emphasis"));
+
+    private static readonly IReadOnlyDictionary<string, string> FrameLook = new Dictionary<string, string>
+    {
+        ["base"] = Svg(FrameLines),
+        ["cover"] = Svg(FrameLines + "\n" + Rect(64, 64, 1792, 3, "color2")),
+        ["divider"] = Svg(FrameLines),
+        ["closing"] = Svg(FrameLines.Replace("fill=\"color2\"", "fill=\"text\" opacity=\"0.3\"").Replace("fill=\"emphasis\"", "fill=\"text\" opacity=\"0.5\"")),
+    };
+
+    private static readonly string Rules = string.Join("\n", Enumerable.Range(0, 14).Select(i => Rect(0, 160 + 64 * i, 1920, 2, "line", "0.5")))
+        + "\n" + Rect(132, 0, 3, 1080, "color4") + "\n"
+        + string.Join("\n", new[] { 200, 540, 880 }.Select(y => $"<circle cx=\"56\" cy=\"{y}\" r=\"16\" fill=\"surface\"/>"));
+
+    private static readonly IReadOnlyDictionary<string, string> Notebook = new Dictionary<string, string>
+    {
+        ["base"] = Svg(Rules),
+        ["cover"] = Svg(Rules),
+        ["divider"] = Svg(Rules),
+        ["closing"] = Svg(string.Join("\n", Enumerable.Range(0, 14).Select(i => Rect(0, 160 + 64 * i, 1920, 2, "text", "0.07")))),
+    };
+
+    private static readonly IReadOnlyDictionary<string, string> Panel = new Dictionary<string, string>
+    {
+        ["base"] = Svg(Rect(0, 0, 700, 1080, "surface")),
+        ["cover"] = Svg(Rect(1100, 0, 820, 1080, "surface") + "\n" + Rect(1100, 0, 12, 1080, "emphasis")),
+        ["divider"] = Svg(Rect(1100, 0, 820, 1080, "surface") + "\n" + Rect(1100, 0, 12, 940, "emphasis")),
+    };
+
+    private static readonly IReadOnlyDictionary<string, string> Stage = new Dictionary<string, string>
+    {
+        ["base"] = Svg("<polygon points=\"0,0 1920,0 1920,72 0,104\" fill=\"emphasis\"/>\n<polygon points=\"0,104 1920,72 1920,84 0,116\" fill=\"color2\"/>"),
+        ["cover"] = Svg("<polygon points=\"0,0 1920,0 1920,300 0,400\" fill=\"emphasis\"/>\n<polygon points=\"0,400 1920,300 1920,322 0,422\" fill=\"color2\"/>"),
+        ["divider"] = Svg("<polygon points=\"0,0 1920,0 1920,300 0,400\" fill=\"emphasis\"/>\n<polygon points=\"0,400 1920,300 1920,322 0,422\" fill=\"color2\"/>"),
+        ["closing"] = Svg("<polygon points=\"0,0 1920,0 1920,72 0,104\" fill=\"text\" opacity=\"0.18\"/>"),
     };
 
     /// <summary>A preset backdrop as a fence would give it, for the layouter to draw.</summary>

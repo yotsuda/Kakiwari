@@ -31,22 +31,37 @@ exported files go beside the deck.
 `theme` in the brief picks a preset theme: the backdrops its slides are drawn on (content slides,
 the cover, a section's divider, the closing slide) and the palette that comes with it. Choose one
 for the audience and the occasion, as a person picks a PowerPoint theme before the first slide:
-a class or an explainer `horizon`, a report or a proposal `studio`, a talk or an event `ribbon`;
+a class or an explainer `horizon` or `notebook`, a report or a proposal `studio` or `band`, a talk or
+an event `ribbon`, `stage` or `bold`;
 `plain` only when nothing should stand beside the content (a dense technical review, a brand
 template of its own).
 
-| theme | backdrop | palette | for |
-|---|---|---|---|
-| `plain` (the default) | none | `paper` | anything |
-| `horizon` | a soft horizon along the bottom, a sun on the cover | `ocean` | lectures, science, explaining |
-| `studio` | a bar down the left edge, small squares at the right | `slate` | reports, proposals, business |
-| `ribbon` | slanted ribbons in the corners | `dusk` | talks, events, stories |
+| theme | design | palette | headline | for |
+|---|---|---|---|---|
+| `arc` | a great circle in a corner, its quarter on the cover | `field` | top | ideas, science, plans |
+| `band` | a band of the emphasis down the left | `classic` | side, on the band | reports, lessons, one clear point a slide |
+| `bold` | a great slanted plane on the cover and dividers, dark | `ember` | top | keynotes, launches, pitches |
+| `column` | a thin column of color at the left, dark | `night` | side | dim rooms, tech, night skies |
+| `frame` | a fine frame round the slide, squares at its corners | `paper` | top | formal talks, history, culture |
+| `horizon` | a soft horizon along the bottom, a sun on the cover | `ocean` | top | lectures, science, explaining |
+| `notebook` | ruled lines, a margin line, punched holes | `sakura` | top | classes, study notes, children |
+| `panel` | a pale panel down the left | `calm` | side, on the panel | explaining, comparing, reading slides |
+| `plain` (the default) | none | `paper` | top | anything |
+| `ribbon` | slanted ribbons in the corners | `dusk` | top | talks, events, stories |
+| `stage` | a slanted bar across the top, a deep one on the cover | `vivid` | top | events, products, announcements |
+| `studio` | a bar down the left edge, small squares at the right | `slate` | top | reports, proposals, business |
 
 A backdrop is drawn in the deck's colors by role, so a `colors` block repaints it: choose the
-theme for its shapes and the colors for the subject. It keeps to the slide's edges and is faint
-farther in, so it never needs room left for it. A `theme` block can draw its own with `backdrop`
+theme for its shapes and the colors for the subject. A theme also frames the content: the larger
+its design (`band`, `panel`, `arc`, `bold`), the narrower the room it leaves, and a `side` headline
+stands in a column at the left, up to four lines, with the content beside it. A dense deck (four
+cards in a row, wide tables, long headlines) fits best in `plain`, `studio`, `frame` or `stage`.
+Kakiwari lays every slide out in its theme's frame and measures it there, so nothing is left to
+fit by hand. A `theme` block can draw its own with `backdrop`
 (`base`, `cover`, `divider`, `closing`) and a ```svg fence (viewBox 0 0 1920 1080, colors as
-roles), or none with `backdrop cover` and nothing under it. In PowerPoint each backdrop is a
+roles), or none with `backdrop cover` and nothing under it; `frame base 640 128 1792 920` gives a
+role its content's rectangle, and `headline side 520` (`on emphasis` over a band of it) its
+headline column. In PowerPoint each backdrop is a
 layout of the theme.
 
 ### Colors: roles that color everything on their own

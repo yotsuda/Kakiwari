@@ -71,31 +71,74 @@ public class LookTests
     [Fact]
     public void Every_theme_with_every_palette_keeps_its_backdrop_out_of_the_way()
     {
+        // What a slide says lies in its frame (beside a headline column on a band of color, the part right of it)
+        // and in the band at the bottom where the page number and the source go. A backdrop is free outside
+        // those; inside them it is only a wash, faint against the ground, the text and the subtext reading on it.
+        static bool Meets((float X, float Y, float W, float H) a, (float L, float T, float R, float B) r) =>
+            a.X < r.R && a.X + a.W > r.L && a.Y < r.B && a.Y + a.H > r.T;
         var problems = new List<string>();
+        var roles = new[] { "cover", "divider", "base", "closing" };
+        var tones = new[] { "base", "surface", "base", "emphasis" };
         foreach (var look in Looks.Names)
             foreach (var palette in Hues.Names)
             {
                 var c = Deck(look, palette);
-                var tones = new[] { "base", "surface", "base", "emphasis" };   // cover, divider, cards, closing
+                var theme = c.Deck.Theme;
                 for (var i = 0; i < c.Slides.Count; i++)
                 {
                     var slide = c.Slides[i];
-                    var p = c.Deck.Theme.For(tones[i]);
+                    var p = theme.For(tones[i]);
+                    var f = theme.FrameOf(roles[i]);
+                    var left = roles[i] == "base" && theme.Headline is { Side: true, Ground: not null } h ? f.Left + h.Width : f.Left;
+                    var kept = new List<(float L, float T, float R, float B)> { (left, f.Top, f.Right, f.Bottom) };
+                    if (roles[i] != "cover") kept.Add((left, 960, 1792, 1030));
                     foreach (var e in slide.Elements.Take(slide.Backdrop))
                     {
                         var b = e.Box;
-                        var inEdges = b.X + b.W <= 96 || b.X >= 1824 || b.Y + b.H <= 40 || b.Y >= 1050;
-                        if (inEdges || Fill(e) is not { } fill) continue;
-                        // Farther in, a wash: faint against the ground, and the text and the subtext read on it.
-                        var seen = slide.Background.Mix(fill, Opacity(e));
+                        var color = Fill(e) ?? (e as ShapeElement)?.Stroke;
+                        if (color is not { } ink || !kept.Any(r => Meets(b, r))) continue;
+                        var seen = slide.Background.Mix(ink, Opacity(e));
                         var faint = Rgb.Contrast(seen, slide.Background) < 1.3;
-                        var reads = Rgb.Contrast(seen, p.Fg) >= 4.5 && Rgb.Contrast(seen, p.Muted) >= 4.5;
+                        // A hairline (a notebook's rule) is crossed by the words, not read on: it need only be faint.
+                        var hairline = MathF.Min(b.W, b.H) <= 3;
+                        var reads = hairline || Rgb.Contrast(seen, p.Fg) >= 4.5 && Rgb.Contrast(seen, p.Muted) >= 4.5;
                         if (!faint || !reads)
                             problems.Add($"{look}/{palette} slide {i + 1}: {e.GetType().Name} at {b.X:0},{b.Y:0} {b.W:0}x{b.H:0} {seen} (faint {faint}, reads {reads})");
                     }
                 }
                 if (c.Diagnostics.FirstOrDefault(d => d.Severity == Severity.Error) is { } error) problems.Add($"{look}/{palette}: {error.Message}");
             }
-        Assert.True(problems.Count == 0, string.Join("\n", problems));
+        Assert.True(problems.Count == 0, string.Join("\n", problems.Take(40)));
+    }
+
+    [Fact]
+    public void A_theme_block_frames_its_slides_and_places_its_headline()
+    {
+        var c = Compilation.Create("deck d\n\ntheme\n  frame base 400 128 1792 920\n  headline side 480\n  backdrop base\n    ```svg\n    <svg viewBox=\"0 0 1920 1080\"><rect x=\"0\" y=\"0\" width=\"320\" height=\"1080\" fill=\"color2\"/></svg>\n    ```\n\nslide list/cards\n  point Three things\n  - One\n  - Two\n");
+        Assert.DoesNotContain(c.Diagnostics, d => d.Severity == Severity.Error);
+        var texts = c.Slides[0].Elements.OfType<TextElement>().ToList();
+        Assert.Equal(400, texts.First(t => t.Text.StartsWith("Three")).Box.X, 1);
+        Assert.True(texts.First(t => t.Text == "One").Box.X >= 880);
+        Assert.Contains(Compilation.Create("deck d\n\ntheme\n  frame base 900 128 400 920\n\nslide text/statement\n  point p\n").Diagnostics, d => d.Code == "KW206");
+        Assert.Contains(Compilation.Create("deck d\n\ntheme\n  headline left\n\nslide text/statement\n  point p\n").Diagnostics, d => d.Code == "KW206");
+    }
+
+    [Fact]
+    public void A_side_headline_stands_in_a_column_and_the_content_beside_it()
+    {
+        foreach (var look in Looks.Names.Where(n => Looks.Get(n)!.Headline.Side))
+        {
+            var c = Compilation.Create($"deck d\n  theme {look}\n\nslide list/cards\n  kicker Step one\n  point Three things side by side\n  sub What they share\n  - One\n    a line\n  - Two\n  - Three\n");
+            var theme = c.Deck.Theme;
+            var column = theme.Headline;
+            var f = theme.FrameOf("base");
+            var texts = c.Slides[0].Elements.OfType<TextElement>().ToList();
+            var head = texts.First(t => t.Text.StartsWith("Three things"));
+            Assert.True(head.Box.X + head.Box.W <= f.Left + column.Width, look);                        // the headline in its column
+            var card = texts.First(t => t.Text == "One");
+            Assert.True(card.Box.X >= f.Left + column.Width, look);                                     // the content beside it
+            Assert.True(Rgb.Contrast(head.Fill, column.Ground is { } g ? theme.For("base").Named(g)!.Value : c.Slides[0].Background) >= 4.5, look);
+            Assert.DoesNotContain(c.Diagnostics, d => d.Severity != Severity.Info && d.Code != "KW401");
+        }
     }
 }

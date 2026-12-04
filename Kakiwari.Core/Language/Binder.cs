@@ -243,6 +243,35 @@ public sealed class Binder
                     theme = theme with { Footer = plain.Length > 0 ? plain : null };
                     break;
 
+                case "frame":
+                {
+                    var parts = plain.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                    var edges = parts.Skip(1).Select(p => float.TryParse(p, NumberStyles.Float, CultureInfo.InvariantCulture, out var v) ? v : float.NaN).ToList();
+                    if (parts.Length != 5 || !Looks.Roles.Contains(parts[0]) || edges.Any(float.IsNaN))
+                        report(Diagnostic.Error("KW206", "`frame` is a role and four edges: `frame base 128 128 1792 920` (left, top, right, bottom in slide pixels).", valueSpan,
+                            "Roles: " + string.Join(", ", Looks.Roles.Select(r => $"`{r}`")) + "."));
+                    else if (!(edges[0] >= 0 && edges[0] < edges[2] && edges[2] <= 1920 && edges[1] >= 0 && edges[1] < edges[3] && edges[3] <= 960))
+                        report(Diagnostic.Error("KW206", "The frame's edges are out of order or off the slide: left < right ≤ 1920, top < bottom ≤ 960.", valueSpan));
+                    else
+                    {
+                        var frames = theme.Frames.ToDictionary(kv => kv.Key, kv => kv.Value);
+                        frames[parts[0]] = new Frame(edges[0], edges[1], edges[2], edges[3]);
+                        theme = theme with { Frames = frames };
+                    }
+                    break;
+                }
+
+                case "headline":
+                {
+                    var parts = plain.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                    if (parts is ["top"]) theme = theme with { Headline = Headline.Top };
+                    else if (parts is ["side", var w, ..] && float.TryParse(w, NumberStyles.Float, CultureInfo.InvariantCulture, out var width) && width is >= 240 and <= 960
+                             && (parts.Length == 2 || parts is [_, _, "on", var role] && Theme.ColorNames.Contains(role)))
+                        theme = theme with { Headline = new Headline("side", width, parts.Length == 4 ? parts[3] : null) };
+                    else report(Diagnostic.Error("KW206", "`headline` is `top`, or `side <width>` (240 to 960 px) with `on <role>` when the backdrop fills the column.", valueSpan));
+                    break;
+                }
+
                 case "backdrop":
                     if (!Looks.Roles.Contains(plain))
                         report(Diagnostic.Error("KW206", $"There is no backdrop for `{plain}`.", valueSpan, "Backdrops: " + string.Join(", ", Looks.Roles.Select(r => $"`{r}`")) + "."));
