@@ -128,7 +128,7 @@ public static class Transition
             foreach (var e in slide.Steps[step]) yield return (e, Pose.Still with { Alpha = t });
             yield break;
         }
-        var arriving = Entering(slide, step, motion).ToDictionary(a => a.Element, ReferenceEqualityComparer.Instance);
+        var arriving = Entering(slide, step, motion).ToDictionary<Arrival, Element, Arrival>(a => a.Element, a => a, ReferenceEqualityComparer.Instance);
         var elements = step < slide.Steps.Count ? slide.Steps[step] : slide.Elements;
         foreach (var e in elements)
             yield return (e, arriving.TryGetValue(e, out var a) ? PoseAt(a, ms, motion) : Pose.Still);

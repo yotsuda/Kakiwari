@@ -59,13 +59,15 @@ public class PptxTests
         var errors = new OpenXmlValidator(DocumentFormat.OpenXml.FileFormatVersions.Office2019).Validate(document)
             .Select(e => $"{e.Part?.Uri} {e.Path?.XPath}: {e.Description}").ToList();
         Assert.True(errors.Count == 0, string.Join("\n", errors.Take(10)));
-        var xml = document.PresentationPart!.SlideParts.Single().Slide.OuterXml;
+        var slide = document.PresentationPart!.SlideParts.Single().Slide;
+        Assert.NotNull(slide);
+        var xml = slide.OuterXml;
         Assert.Contains("schemeClr val=\"accent1\"", xml);                                             // the strong word: the emphasis
         Assert.Contains("schemeClr val=\"tx1\"", xml);                                                  // the text
         Assert.Contains("<a:schemeClr val=\"accent2\"><a:tint val=\"55000\" /></a:schemeClr>", xml);   // color2-light
         Assert.Contains("<a:schemeClr val=\"accent3\"><a:shade val=\"65000\" /><a:alpha val=\"50000\" /></a:schemeClr>", xml);   // color3-dark, half seen
         Assert.Contains("srgbClr val=\"123456\"", xml);                                                // the author's own
-        Assert.Contains("schemeClr val=\"bg1\"", document.PresentationPart.SlideParts.Single().Slide.CommonSlideData!.Background!.OuterXml);
+        Assert.Contains("schemeClr val=\"bg1\"", slide.CommonSlideData!.Background!.OuterXml);
     }
 
     [Fact]
@@ -80,13 +82,16 @@ public class PptxTests
             .Select(e => $"{e.Part?.Uri} {e.Path?.XPath}: {e.Description}").ToList();
         Assert.True(errors.Count == 0, string.Join("\n", errors.Take(10)));
         var master = document.PresentationPart!.SlideMasterParts.Single();
-        var names = master.SlideLayoutParts.Select(l => l.SlideLayout.CommonSlideData!.Name!.Value).ToList();
+        var names = master.SlideLayoutParts.Select(l => l.SlideLayout?.CommonSlideData?.Name?.Value).ToList();
         // The plain layout, and one for each backdrop the deck draws on: cover, base (both statements), closing.
         Assert.Equal(["Kakiwari", "Kakiwari base", "Kakiwari closing", "Kakiwari cover"], names.Order().ToList());
-        foreach (var slide in document.PresentationPart.SlideParts)
+        foreach (var part in document.PresentationPart.SlideParts)
         {
-            Assert.Null(slide.Slide.CommonSlideData!.Background);              // the ground is the layout's
-            Assert.NotEqual("Kakiwari", slide.SlideLayoutPart!.SlideLayout.CommonSlideData!.Name!.Value);
+            Assert.NotNull(part.Slide);
+            Assert.Null(part.Slide.CommonSlideData!.Background);               // the ground is the layout's
+            var layout = part.SlideLayoutPart?.SlideLayout?.CommonSlideData?.Name?.Value;
+            Assert.NotNull(layout);
+            Assert.NotEqual("Kakiwari", layout);
         }
     }
 

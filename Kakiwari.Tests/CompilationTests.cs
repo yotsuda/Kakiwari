@@ -303,12 +303,12 @@ public class TextLayoutTests
     [InlineData("直して再挑戦", 30f)]
     [InlineData("「括弧」。", 20f)]
     [InlineData("𠮷野家の𠮷", 10f)]
-    public void Text_narrower_than_one_glued_piece_still_ends(string text, float width)
+    public async Task Text_narrower_than_one_glued_piece_still_ends(string text, float width)
     {
-        // Balance narrows the measure below a kinsoku-glued piece; splitting must always make progress.
-        var task = Task.Run(() => Lines(text, width, Wrap.Balance, 24));
-        Assert.True(task.Wait(TimeSpan.FromSeconds(5)), "line breaking did not end");
-        Assert.Equal(text, string.Concat(task.Result));
+        // Balance narrows the measure below a kinsoku-glued piece; splitting must always make progress
+        // (a TimeoutException if line breaking does not end).
+        var lines = await Task.Run(() => Lines(text, width, Wrap.Balance, 24)).WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal(text, string.Concat(lines));
     }
 
     [Fact]

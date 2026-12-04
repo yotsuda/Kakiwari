@@ -411,7 +411,7 @@ public static class PptxWriter
             var plain = elements.Select((e, s) => (e, s)).Where(x => shapes.Xml(x.e, 0).StartsWith("<p:sp>", StringComparison.Ordinal)).Select(x => spid[x.s]).ToHashSet();
             var cues = clicks.Select(c =>
             {
-                var arriving = Transition.Entering(slide, c.Step, motion).ToDictionary(a => a.Element, ReferenceEqualityComparer.Instance);
+                var arriving = Transition.Entering(slide, c.Step, motion).ToDictionary<Transition.Arrival, Element, Transition.Arrival>(a => a.Element, a => a, ReferenceEqualityComparer.Instance);
                 return c.Events.Select(x => new Cue(spid[x.Shape], x.Show, EffectOf(slide, motion, x.Show, arriving.GetValueOrDefault(elements[x.Shape])))).ToList();
             }).ToList();
             timing = Timing(cues, plain);

@@ -439,31 +439,31 @@ public sealed partial class SlideLayouter
         // The muted series first, so the one in the accent color is drawn over them.
         foreach (var s in Enumerable.Range(0, series.Count).Reverse())
         {
-            var points = categories.Select((c, i) => (i, p: series[s].Points.FirstOrDefault(p => p.Label == c))).Where(t => t.p is not null).ToList();
+            var points = categories.SelectMany((c, i) => series[s].Points.Where(p => p.Label == c).Take(1).Select(p => (i, p))).ToList();
             // Each stretch of the line comes in with the point it leads to, so a built line grows point by point.
             for (var k = 0; k + 1 < points.Count; k++)
             {
-                using var part = Part(points[k + 1].p!.Span);
-                _out.Elements.Add(new LineElement(Xc(points[k].i), Y(points[k].p!.Value), Xc(points[k + 1].i), Y(points[k + 1].p!.Value), color(s), s == 0 ? 5 : 4));
+                using var part = Part(points[k + 1].p.Span);
+                _out.Elements.Add(new LineElement(Xc(points[k].i), Y(points[k].p.Value), Xc(points[k + 1].i), Y(points[k + 1].p.Value), color(s), s == 0 ? 5 : 4));
             }
             foreach (var (i, p) in points)
             {
                 using var part = Part(p.Span);
-                _out.Elements.Add(new EllipseElement(Xc(i), Y(p!.Value), s == 0 ? 8 : 6, color(s)));
+                _out.Elements.Add(new EllipseElement(Xc(i), Y(p.Value), s == 0 ? 8 : 6, color(s)));
                 Region(p.Span, Xc(i) - 8, Y(p.Value) - 8, 16, 16);
             }
             // Values only where they matter: the last point, and the ones marked `@key`.
             foreach (var (i, p) in points.Where(t => t.i == points[^1].i || keys.Contains(categories[t.i])))
             {
-                using var part = Part(p!.Span);
-                var value = TextLayout.Typeset(PlainPara(ValueText(p!)), valueStyle, 300, Wrap.None, fonts);
+                using var part = Part(p.Span);
+                var value = TextLayout.Typeset(PlainPara(ValueText(p)), valueStyle, 300, Wrap.None, fonts);
                 var last = i == points[^1].i;
                 var (vx, vy) = last ? (Xc(i) + 14, Y(p.Value) - value.Height / 2) : (Xc(i) - value.Width / 2, Y(p.Value) - value.Height - 12);
                 Draw(value, vx, vy, s == 0 ? _p.Fg : _p.Muted, p.Span);
             }
-            foreach (var (i, p) in points.Where(t => t.p!.Callout is not null))
+            foreach (var (i, p) in points.Where(t => t.p.Callout is not null))
             {
-                using var part = Part(p!.Span);
+                using var part = Part(p.Span);
                 var labelled = i == points[^1].i ? 0 : keys.Contains(categories[i]) ? valueStyle.LineHeight + 12 : 0;
                 DrawCallout(p, calloutW, Xc(i), Y(p.Value) - 14 - labelled);
             }

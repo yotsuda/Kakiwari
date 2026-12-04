@@ -135,8 +135,6 @@ public class LookTests
         // What a slide says lies in its frame (beside a headline column on a band of color, the part right of it)
         // and in the band at the bottom where the page number and the source go. A backdrop is free outside
         // those; inside them it is only a wash, faint against the ground, the text and the subtext reading on it.
-        static bool Meets((float X, float Y, float W, float H) a, (float L, float T, float R, float B) r) =>
-            a.X < r.R && a.X + a.W > r.L && a.Y < r.B && a.Y + a.H > r.T;
         var problems = new List<string>();
         var roles = new[] { "cover", "divider", "base", "closing" };
         var tones = new[] { "base", "surface", "base", "emphasis" };
