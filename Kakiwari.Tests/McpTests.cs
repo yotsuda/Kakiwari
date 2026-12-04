@@ -17,6 +17,43 @@ public class McpTests : IDisposable
     private static string Text(IEnumerable<ContentBlock> blocks) => string.Join("\n", blocks.OfType<TextContentBlock>().Select(b => b.Text));
 
     [Fact]
+    public void A_new_deck_is_opened_in_VS_Code_when_the_server_was_given_its_command()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        // A stand-in for code.cmd, in a folder with a space as VS Code's is: it writes down what it was given.
+        var dir = Path.Combine(Path.GetTempPath(), "kw open " + Guid.NewGuid().ToString("N")[..8]);
+        Directory.CreateDirectory(dir);
+        var said = Path.Combine(dir, "said.txt");
+        var code = Path.Combine(dir, "code.cmd");
+        File.WriteAllText(code, $"@echo %* > \"{said}\"\r\n");
+        var deck = Path.Combine(dir, "deck.kwr");
+        var before = DeckTools.OpenInCode;
+        DeckTools.OpenInCode = code;
+        try
+        {
+            var first = DeckTools.ProposeDeck(deck, "deck d\n\nslide text/statement\n  point One\n", sheet: false).OfType<ModelContextProtocol.Protocol.TextContentBlock>().First().Text;
+            Assert.Contains("(opened in VS Code)", first);
+            for (var n = 0; n < 50 && !File.Exists(said); n++) Thread.Sleep(100);
+            var args = File.ReadAllText(said).Trim();
+            Assert.Contains("--reuse-window", args);
+            Assert.Contains(deck, args);
+            // Written again: not opened again.
+            File.Delete(said);
+            var second = DeckTools.ProposeDeck(deck, "deck d\n\nslide text/statement\n  point Two\n", sheet: false).OfType<ModelContextProtocol.Protocol.TextContentBlock>().First().Text;
+            Assert.DoesNotContain("opened in VS Code", second);
+            Thread.Sleep(500);
+            Assert.False(File.Exists(said));
+            Assert.Contains("do not open it yourself", DeckTools.Instructions);
+        }
+        finally
+        {
+            DeckTools.OpenInCode = before;
+            try { Directory.Delete(dir, true); } catch { /* a moment later */ }
+        }
+    }
+
+
+    [Fact]
     public void The_guide_comes_in_parts_each_small_enough_to_read_at_once()
     {
         // trials7: the guide and the reference together (56 KB) went past a tool's output and had to be read again.

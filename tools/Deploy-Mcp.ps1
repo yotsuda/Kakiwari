@@ -4,7 +4,7 @@
 # Usage: pwsh tools/Deploy-Mcp.ps1 [-Destination <dir>]
 #   default destination: %LOCALAPPDATA%\Kakiwari\mcp
 # Register it once with Claude Code (user scope):
-#   claude mcp add --scope user kakiwari -- "<destination>\kakiwari-mcp.exe"
+#   claude mcp add --scope user kakiwari -- "<destination>\kakiwari-mcp.exe" --open-in-code "<VS Code>\bin\code.cmd"
 #
 # The server may be running (a client keeps it open): a file in use cannot be overwritten on Windows,
 # but it can be renamed. So each file is published to a staging folder first, and a file that cannot be
@@ -47,7 +47,10 @@ try {
     $exe = Join-Path $Destination 'kakiwari-mcp.exe'
     Write-Host "Deployed: $exe"
     if ($moved -gt 0) { Write-Host "$moved file(s) were in use and were renamed aside: reconnect the server (/mcp in Claude Code) to run the new build." }
-    Write-Host "Register once:  claude mcp add --scope user kakiwari -- `"$exe`""
+    # With VS Code's command, the server opens each deck it creates there.
+    $code = (Get-Command code.cmd, code -ErrorAction SilentlyContinue | Select-Object -First 1).Source
+    $open = if ($code) { " --open-in-code `"$code`"" } else { '' }
+    Write-Host "Register once:  claude mcp add --scope user kakiwari -- `"$exe`"$open"
 }
 finally {
     if (Test-Path $staging) { Remove-Item $staging -Recurse -Force }

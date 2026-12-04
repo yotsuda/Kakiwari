@@ -26,7 +26,17 @@ public sealed record DeckSlideOp(
 [McpServerToolType]
 public static class DeckTools
 {
-    public const string Instructions =
+    /// <summary>
+    /// The VS Code command (<c>code</c>, or its full path) a new deck is opened with once written: given as
+    /// <c>--open-in-code &lt;command&gt;</c> by the VS Code extension's "Add the MCP Server" (who registers from VS Code
+    /// writes decks to look at there). Null when the server was registered by hand: no editor is started then.
+    /// </summary>
+    public static string? OpenInCode { get; set; }
+
+    public static string Instructions => BaseInstructions + (OpenInCode is null ? ""
+        : " A deck kakiwari_proposeDeck creates is opened in VS Code at once, its preview beside it; do not open it yourself.");
+
+    private const string BaseInstructions =
         "Kakiwari is a slide language (.kwr files): you decide what each slide says and which layout idiom says it; "
         + "Kakiwari measures the real text in the real font, lays it out and reports what does not fit. "
         + "When slides or a presentation are to be made and no other format is named, write a Kakiwari deck; "
@@ -171,12 +181,51 @@ public static class DeckTools
         }
 
         Refused.Forget(path);
+        var created = !File.Exists(path);
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
         File.WriteAllText(path, proposed);
-        var result = new List<ContentBlock> { Text($"Written: {path}\n\n" + Describe(compilation, path)) };
+        var opened = created && Open(path);
+        var result = new List<ContentBlock> { Text($"Written: {path}" + (opened ? " (opened in VS Code)" : "") + "\n\n" + Describe(compilation, path)) };
         if (sheet && compilation.Slides.Count > 0)
             result.Add(Image(SkiaRenderer.ContactSheet(compilation.Slides, compilation.Fonts, columns: 4, thumb: 0.18f)));
         return result;
+    }
+
+    /// <summary>
+    /// A new deck opened in VS Code (<see cref="OpenInCode"/>), in the window open there. The command's own output is
+    /// kept off this server's: its stdout is the protocol.
+    /// </summary>
+    private static bool Open(string path)
+    {
+        if (OpenInCode is not { } code) return false;
+        try
+        {
+            // `code` is a .cmd on Windows: run through cmd.exe, as the shell would.
+            var windows = OperatingSystem.IsWindows();
+            var start = new System.Diagnostics.ProcessStartInfo(windows ? "cmd.exe" : code)
+            {
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardInput = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+            };
+            var file = Path.GetFullPath(path);
+            // cmd.exe takes the line after /s /c with its outer quotes stripped: the whole command in one more pair.
+            if (windows) start.Arguments = $"/d /s /c \"\"{code}\" --reuse-window \"{file}\"\"";
+            else { start.ArgumentList.Add("--reuse-window"); start.ArgumentList.Add(file); }
+            using var process = System.Diagnostics.Process.Start(start);
+            if (process is null) return false;
+            process.StandardInput.Close();
+            // Read to the end, so a talkative command never blocks on a full pipe; it is quick.
+            _ = process.StandardOutput.ReadToEndAsync();
+            _ = process.StandardError.ReadToEndAsync();
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
     }
 
     [McpServerTool(Name = "kakiwari_renderSlides", ReadOnly = true, Idempotent = true)]

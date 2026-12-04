@@ -383,7 +383,9 @@ async function installMcp(context: vscode.ExtensionContext): Promise<void> {
         void vscode.window.showErrorMessage(vscode.l10n.t('Kakiwari: could not add the MCP server: {0}', String(e)));
         return;
     }
-    const add = `claude mcp add --scope user kakiwari -- "${exe}"`;
+    // With the VS Code command, the server opens each deck it creates here (its `--open-in-code`).
+    const cli = codeCommand();
+    const add = `claude mcp add --scope user kakiwari -- "${exe}"` + (cli ? ` --open-in-code "${cli}"` : '');
     const run = (command: string) => new Promise<boolean>(resolve => exec(command, { windowsHide: true }, error => resolve(!error)));
     // Registered before (another place, an older name): taken off first, so the add does not fail on the name.
     await run('claude mcp remove --scope user kakiwari');
@@ -395,6 +397,21 @@ async function installMcp(context: vscode.ExtensionContext): Promise<void> {
     const picked = await vscode.window.showWarningMessage(
         vscode.l10n.t('Kakiwari: the MCP server is in {0}, but the claude command was not found. Register it by running this:', target) + `\n${add}`, copy);
     if (picked === copy) await vscode.env.clipboard.writeText(add);
+}
+
+/**
+ * The command line of the VS Code running this extension (`bin/code.cmd`, `bin/code-insiders`, …): found from where
+ * VS Code is, a few folders above its app, by the name its product gives it. Undefined if there is none.
+ */
+function codeCommand(): string | undefined {
+    let name = 'code';
+    try { name = JSON.parse(fs.readFileSync(path.join(vscode.env.appRoot, 'product.json'), 'utf8')).applicationName ?? name; } catch { /* the usual name */ }
+    const file = process.platform === 'win32' ? `${name}.cmd` : name;
+    for (let dir = vscode.env.appRoot, n = 0; n < 5; dir = path.dirname(dir), n++) {
+        const candidate = path.join(dir, 'bin', file);
+        if (fs.existsSync(candidate)) return candidate;
+    }
+    return undefined;
 }
 
 /** Copies a folder's files over another's; a file in use there is renamed `*.old-<stamp>` first. Old ones nothing holds are deleted. */
