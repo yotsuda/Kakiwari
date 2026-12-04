@@ -94,9 +94,11 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
             {
                 var before = layout.Diagnostics.GroupBy(d => d.Code).ToDictionary(g => g.Key, g => g.Count());
                 var accepted = false;
-                foreach (var f in new[] { factor, 1 + (factor - 1) * 0.6f, 1 + (factor - 1) * 0.3f }.Where(f => f >= 1.1f))
+                // Line breaks change with the size, so the sizes are tried in small steps down from the largest:
+                // the first that reports nothing new is kept.
+                for (var f = MathF.Floor(factor * 20) / 20; f >= 1.1f - 1e-3f; f -= 0.05f)
                 {
-                    _grow = MathF.Round(f * 20) / 20;
+                    _grow = f;
                     var grown = Pass(slide, null);
                     if (grown.Diagnostics.GroupBy(d => d.Code).All(g => g.Count() <= before.GetValueOrDefault(g.Key)))
                     {
