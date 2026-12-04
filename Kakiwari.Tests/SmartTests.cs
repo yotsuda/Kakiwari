@@ -117,10 +117,14 @@ public class SmartTests
     public void A_key_item_takes_the_accent_under_every_kind(string kind)
     {
         // A gantt's rows need periods to be drawn (its own test marks one); a radial's first item is its hub, always lit.
-        var body = kind == "process/gantt"
-            ? "  - One\n    2020 – 2022\n  - Two\n    2021 –\n  - Three\n    2019 – 2023\n  - Four\n    2022 –\n"
-            : "  - One 1\n  - Two 2\n  - Three 3\n  - Four 4\n";
-        var target = kind == "relation/radial" ? "  - Two" : "  - One";
+        // A figure of list/stats is the item's own line, its label under it.
+        var body = kind switch
+        {
+            "process/gantt" => "  - One\n    2020 – 2022\n  - Two\n    2021 –\n  - Three\n    2019 – 2023\n  - Four\n    2022 –\n",
+            "list/stats" => "  - 1\n    One\n  - 2\n    Two\n  - 3\n    Three\n  - 4\n    Four\n",
+            _ => "  - One 1\n  - Two 2\n  - Three 3\n  - Four 4\n",
+        };
+        var target = kind switch { "relation/radial" => "  - Two", "list/stats" => "  - 1", _ => "  - One" };
         var at = body.IndexOf('\n', body.IndexOf(target, StringComparison.Ordinal));
         var plain = Compile($"slide {kind}\n  point p\n{body}");
         var keyed = Compile($"slide {kind}\n  point p\n{body[..at]} @key{body[at..]}");

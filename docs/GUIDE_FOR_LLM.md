@@ -517,7 +517,7 @@ Code goes in a ``` fence with its language (```csharp, ```python, ```ts, ```powe
 ```json, ```sql, ```bash, ```kakiwari, ```http, ```diff); a fence with no language is shown plain.
 `text/code` for one listing, or a fence under an item of `list/cards` or `relation/compare` to show
 before and after. To show what a change removed and added, one ```diff block says it best: lines
-starting with `-` are tinted red, `+` green. Code does not wrap; a line too wide is KW302.
+starting with `-` are tinted red, `+` green. Code does not wrap; a line wider than its box is an error (KW302).
 
 A ```svg fence under an item is a small drawing, not code: the short wave and the long one on a
 `relation/compare`, a picture on each `list/cards` card or `process/steps` step. It sits under the
@@ -606,7 +606,8 @@ Every finding has a line, a code and a hint. The ones that matter most:
 - **KW301 overflow**: the slide runs N px past the bottom. Cut text, drop an item, or split
   the slide. There is no smaller font to fall back on.
 - **KW311 / KW312**: a headline or a statement is too long to read at a glance.
-- **KW302**: a code line or a source line is too wide.
+- **KW302 / KW303**: a code line wider than its box, or a figure of `list/stats` wider than its column, is an
+  error, like an overflow: it would run over what stands beside it. A kicker or a source line too long is a warning.
 - **KW313**: a last line holds only a word or two that the layout could not fix by itself.
 - **KW315**: a word or phrase did not fit on one line of its box and was broken inside a word; the
   finding quotes it and shows how it was set. In Japanese, break the line yourself between phrases.

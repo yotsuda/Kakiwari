@@ -619,7 +619,7 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
             var value = TextLayout.Typeset(item.Head, valueStyle, float.MaxValue, Wrap.None, fonts);
             if (value.Width > colW)
             {
-                _out.Diagnostics.Add(Diagnostic.Warning("KW303", $"The figure is {value.Width - colW:0} px wider than its column.", item.Head.Span,
+                _out.Diagnostics.Add(Diagnostic.Error("KW303", $"The figure is {value.Width - colW:0} px wider than its column.", item.Head.Span,
                     "Shorten the figure (move the unit into the label), or use fewer stats."));
             }
             var label = item.Body.Select(p => TextLayout.Typeset(p, Body, colW, Wrap.Pretty, fonts)).ToList();
@@ -922,7 +922,7 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
             {
                 var over = lineWidth - (width - 2 * pad);
                 var chars = (int)MathF.Ceiling(over / (style.Size * 0.6f));
-                _out.Diagnostics.Add(Diagnostic.Warning("KW302", $"This code line is {over:0} px too wide (about {chars} characters).",
+                _out.Diagnostics.Add(Diagnostic.Error("KW302", $"This code line is {over:0} px too wide (about {chars} characters).",
                     code.LineSpans[i], "Code does not wrap: break the line, or shorten names."));
             }
             Check(y + style.LineHeight + pad, code.LineSpans[i]);
