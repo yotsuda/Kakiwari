@@ -61,7 +61,10 @@ public static class SkiaRenderer
                     {
                         paint.Style = SKPaintStyle.Fill;
                         paint.Color = Color(fill).WithAlpha(alpha);
+                        using var shader = s.Gradient is { } g ? Shader(g, s.Opacity) : null;
+                        paint.Shader = shader;
                         canvas.DrawPath(path, paint);
+                        paint.Shader = null;
                     }
                     if (s.Stroke is { } stroke && s.StrokeWidth > 0)
                     {
@@ -212,4 +215,13 @@ public static class SkiaRenderer
     }
 
     private static SKColor Color(Rgb c) => new(c.R, c.G, c.B);
+
+    private static SKShader Shader(Gradient g, float opacity)
+    {
+        var colors = g.Stops.Select(s => Color(s.Color).WithAlpha((byte)Math.Round(s.Alpha * opacity * 255))).ToArray();
+        var positions = g.Stops.Select(s => s.Offset).ToArray();
+        return g.Radial
+            ? SKShader.CreateRadialGradient(new SKPoint(g.X1, g.Y1), Math.Max(0.5f, g.R), colors, positions, SKShaderTileMode.Clamp)
+            : SKShader.CreateLinearGradient(new SKPoint(g.X1, g.Y1), new SKPoint(g.X2, g.Y2), colors, positions, SKShaderTileMode.Clamp);
+    }
 }

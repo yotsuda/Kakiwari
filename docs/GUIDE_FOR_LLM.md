@@ -65,7 +65,12 @@ path), say it: `@color(blue)` on an item, a data point, a series or a table row,
 `**words**{blue}` for strong words in a line. The names are the palette's (`blue`, `red`,
 `green`, `orange`, `purple`, `teal`, `yellow`, `pink`, `brown`, `gray`, each in the palette's
 shade), the theme's roles (`accent`, `fg`, `muted`), or any `#RRGGBB` when the palette has no
-such color (a brand color, a wavelength). `@key` paints in the accent, so where the color itself
+such color (a brand color, a wavelength). `blue-light` and `blue-pale` are lighter tints of a
+palette color, for areas.
+
+A slide's ground is its `tone`: `base`, `alt` (the second tone), `accent`, or `dark` (a dark
+ground in a light deck, the text turned light). A deck where every slide stands on the same ground
+looks flat; set the slides that carry the turn of the story, or light itself, apart. `@key` paints in the accent, so where the color itself
 means something, give the key its `@color` too (the blue bar stays blue; the others go quiet).
 
 ```kakiwari
@@ -117,36 +122,60 @@ changing one word.
 
 `text/plain` is the last resort: parallel, ordered or related items are a diagram.
 
-When no kind draws what the point needs (light through the air, the parts of a machine, a fan
-of many arrows of one kind), draw it: `picture/drawing` takes SVG in a ```` ```svg ```` fence.
-Do not give up on the picture for a bar chart or a statement standing in for it; that loses
-the audience where a teacher would draw on the board.
+When no kind draws what the point needs (light through the air, the sky at noon and at dusk, the
+parts of a machine, a fan of many arrows of one kind), draw it: `picture/drawing` takes SVG in a
+```` ```svg ```` fence. Do not give up on the picture for a bar chart or a statement standing in
+for it; that loses the audience where a teacher would draw on the board.
+
+Draw a picture, not a wiring diagram. Fill the areas: the sky, the sea, the earth, a band of air,
+the inside of a machine. Paint a sky with a gradient, give the sun a glow. A thin outline on an
+empty ground is what makes a drawn slide look poor beside a designer's; a filled scene is what
+the audience remembers. Put light on a dark ground (`tone dark` on the slide) when the point is
+light itself.
 
 ````kakiwari
-slide picture/drawing @build
-  point Air scatters **blue light**{blue} the most
+slide picture/drawing
+  point The same sun: the sky is **blue**{blue} at noon, **red**{red} at dusk
   ```svg
   <svg viewBox="0 0 1000 420">
-    <g>
-      <circle cx="110" cy="210" r="70" fill="orange"/>
-      <text x="110" y="330" text-anchor="middle" font-size="30">Sun</text>
-      <line x1="200" y1="210" x2="470" y2="210" stroke="muted" stroke-width="10" marker-end="url(#a)"/>
-    </g>
-    <g>
-      <path d="M 540 190 Q 620 100 700 60" fill="none" stroke="blue" stroke-width="8" marker-end="url(#a)"/>
-      <text x="720" y="70" font-size="28" fill="blue">Blue: scattered</text>
-    </g>
+    <defs>
+      <linearGradient id="noon" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#2F6FD0"/>
+        <stop offset="1" stop-color="#BFE0FF"/>
+      </linearGradient>
+      <linearGradient id="dusk" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#3A3F7A"/>
+        <stop offset="0.55" stop-color="#E8704A"/>
+        <stop offset="1" stop-color="#FFD27A"/>
+      </linearGradient>
+      <radialGradient id="glow">
+        <stop offset="0" stop-color="yellow"/>
+        <stop offset="1" stop-color="yellow" stop-opacity="0"/>
+      </radialGradient>
+    </defs>
+    <rect x="0" y="0" width="490" height="380" rx="16" fill="url(#noon)"/>
+    <circle cx="380" cy="90" r="80" fill="url(#glow)"/>
+    <circle cx="380" cy="90" r="34" fill="yellow"/>
+    <rect x="0" y="300" width="490" height="80" fill="green-light"/>
+    <rect x="510" y="0" width="490" height="380" rx="16" fill="url(#dusk)"/>
+    <circle cx="760" cy="300" r="46" fill="orange"/>
+    <rect x="510" y="300" width="490" height="80" fill="#3B3352"/>
+    <text x="245" y="412" text-anchor="middle" font-size="26">Noon</text>
+    <text x="755" y="412" text-anchor="middle" font-size="26">Dusk</text>
   </svg>
   ```
 ````
 
 - What it reads: `rect` (with `rx`), `circle`, `ellipse`, `line`, `polyline`, `polygon`,
   `path` (every command, arcs too), `text` (with `tspan` lines), `g`; `transform`, `opacity`,
-  `stroke-dasharray`, `text-anchor`, `font-size`, `font-weight`. Any `marker-end` (or
-  `marker-start`) is an arrowhead: no `<defs>` needed. A `line` or `polyline` without a stroke
-  is drawn in the text color.
-- Colors as on slides: palette names, theme roles (`fg`, `muted`, `accent`, `bg`), `#RRGGBB`.
-  Text is set in the deck's faces; `**bold**{red}` works inside it.
+  `stroke-dasharray`, `text-anchor`, `font-size`, `font-weight`; `linearGradient` and
+  `radialGradient` (in `<defs>`, used as `fill="url(#id)"`). Any `marker-end` (or
+  `marker-start`) is an arrowhead: no marker needs defining. A `line` or `polyline` without a
+  stroke is drawn in the text color.
+- Colors as on slides: palette names, `-light` and `-pale` tints, theme roles (`fg`, `muted`,
+  `accent`, `bg`), `#RRGGBB`. A palette color filling an area keeps its true tone (`yellow` is a
+  sunny yellow); as a line or a word it is darkened (on a dark ground, lightened) until it stands
+  out. Text is set in the deck's faces; `**bold**{red}` works inside it.
 - The viewBox is fitted under the headline. Under a one-line headline the room is about
   1660 × 660 px (wider than 5:2): a viewBox of 1000 × 420 is drawn at about 1.57×, so
   `font-size="13"` just makes the 20 px floor, and 24 to 30 reads well. Draw at that shape;

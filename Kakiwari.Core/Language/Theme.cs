@@ -131,8 +131,24 @@ public sealed record Theme(string Name, Rgb Bg, Rgb Bg2, Rgb Fg, Rgb Muted, Rgb 
     {
         "alt" => new Palette(Bg2, Bg, Fg, Muted, Accent, OnAccent, Line) { Hues = Hues.On(Bg2, Accent) },
         "accent" => new Palette(Accent, Accent.Mix(OnAccent, 0.14), OnAccent, OnAccent.Mix(Accent, 0.22), OnAccent, Accent, OnAccent.Mix(Accent, 0.5)) { Hues = Hues.Mono.On(Accent, OnAccent) },
+        "dark" => Dark(),
         _ => new Palette(Bg, Bg2, Fg, Muted, Accent, OnAccent, Line) { Hues = Hues.On(Bg, Accent) },
     };
+
+    /// <summary>
+    /// `tone dark`: a dark ground for one slide of a light deck (light, a night sky), from the deck's own text
+    /// color, with the text turned light and the accent and hues lightened until they stand out. In a deck that
+    /// is dark already it is the deck's own ground.
+    /// </summary>
+    private Palette Dark()
+    {
+        if (Bg.Luminance < 0.2) return For("base");
+        var bg = Fg.Mix(new Rgb(12, 16, 28), 0.35);
+        var white = new Rgb(255, 255, 255);
+        var accent = Accent;
+        for (var i = 0; i < 10 && Rgb.Contrast(accent, bg) < 3.0; i++) accent = accent.Mix(white, 0.15);
+        return new Palette(bg, bg.Mix(Bg, 0.1), Bg, Bg.Mix(bg, 0.3), accent, bg, bg.Mix(Bg, 0.25)) { Hues = Hues.On(bg, Bg) };
+    }
 }
 
 /// <summary><see cref="Surface"/> is what cards and code boxes sit on; <see cref="OnAccent"/> reads on <see cref="Accent"/>.</summary>
@@ -165,8 +181,16 @@ public sealed record Palette(Rgb Bg, Rgb Surface, Rgb Fg, Rgb Muted, Rgb Accent,
         "bg2" or "surface" => Surface,
         "line" => Line,
         "on-accent" => OnAccent,
+        _ when name.EndsWith("-light", StringComparison.Ordinal) && Hues.Area(name[..^6]) is { } c => c.Mix(new Rgb(255, 255, 255), 0.45),
+        _ when name.EndsWith("-pale", StringComparison.Ordinal) && Hues.Area(name[..^5]) is { } c => c.Mix(new Rgb(255, 255, 255), 0.75),
         _ => Rgb.TryParse(name, out var rgb) ? rgb : Hues.Color(name),
     };
+
+    /// <summary>
+    /// A color for an area (the sun, the sea, a band of air): a palette color in its true tone, not darkened
+    /// for contrast as a line or a word must be. Roles, tints and hex as <see cref="Named"/>.
+    /// </summary>
+    public Rgb? Area(string name) => Hues.Area(name) ?? Named(name);
 }
 
 /// <summary>
@@ -185,9 +209,16 @@ public sealed record Hues(string Name, IReadOnlyDictionary<string, Rgb> Colors, 
 
     /// <summary>What <c>@color</c> and a drawing may name: a palette color, a theme role or <c>#RRGGBB</c>.</summary>
     public static bool IsColor(string? name) => name is { Length: > 0 }
-        && (ColorNames.Contains(name) || RoleNames.Contains(name) || Rgb.TryParse(name, out _));
+        && (ColorNames.Contains(name) || RoleNames.Contains(name) || Rgb.TryParse(name, out _)
+            || (name.EndsWith("-light", StringComparison.Ordinal) && ColorNames.Contains(name[..^6]))
+            || (name.EndsWith("-pale", StringComparison.Ordinal) && ColorNames.Contains(name[..^5])));
+
+    /// <summary>The colors in their true tones, before <see cref="On"/> darkens or lightens them for lines and words.</summary>
+    public IReadOnlyDictionary<string, Rgb> Areas { get; init; } = new Dictionary<string, Rgb>();
 
     public Rgb? Color(string name) => Colors.TryGetValue(name, out var c) ? c : null;
+
+    public Rgb? Area(string name) => Areas.TryGetValue(name, out var c) ? c : null;
 
     /// <summary>The hue closest to <paramref name="c"/>: the one the accent already stands for.</summary>
     public Rgb? NearestTo(Rgb c) => Order.Count == 0 ? null
@@ -217,13 +248,13 @@ public sealed record Hues(string Name, IReadOnlyDictionary<string, Rgb> Colors, 
     {
         string[] hex = name switch
         {
-            // blue, red, green, orange, purple, teal, yellow, pink, brown, gray
-            "classic" => ["#3366AA", "#C23B33", "#3D8B47", "#D6721F", "#7A55A8", "#1F8A8A", "#B8920F", "#C04F86", "#8B5E3C", "#6E6E6E"],
-            "vivid" => ["#1F66E0", "#E0301E", "#14994A", "#F26A10", "#7B3FE0", "#0896A0", "#D9A000", "#E0408C", "#9A5B2A", "#666B73"],
-            "calm" => ["#557A9E", "#B0605A", "#618C68", "#C0844E", "#85749F", "#4F918C", "#A88F45", "#A86F8A", "#8A6E57", "#7D7D78"],
-            "warm" => ["#4A6A8C", "#C0392B", "#7A8A30", "#E07A2E", "#8E4A78", "#4A8A7A", "#CC9A10", "#D25C78", "#94603A", "#857A70"],
-            "cool" => ["#2E6AB0", "#C04A58", "#2F9474", "#CC8434", "#6655C8", "#1C9AA0", "#A8A030", "#9E58A0", "#7A6A5A", "#66778A"],
-            "mono" => ["#3366AA", "#C23B33", "#3D8B47", "#D6721F", "#7A55A8", "#1F8A8A", "#B8920F", "#C04F86", "#8B5E3C", "#6E6E6E"],
+            // blue, red, green, orange, purple, teal, yellow, pink, brown, gray: the true tones (a sunny yellow,
+            // not mustard), which areas keep; lines and words get them darkened (or lightened) to 3:1 by `On`.
+            "classic" or "mono" => ["#3D7DD8", "#E04A3F", "#43A65A", "#F58C2B", "#8E63C9", "#23A5A5", "#F7C631", "#E0629D", "#A06A42", "#8A8A8A"],
+            "vivid" => ["#2477FF", "#FF3B2F", "#1DB954", "#FF7A1A", "#8A4DFF", "#00B3B8", "#FFD21F", "#FF4FA0", "#B0652E", "#7C828A"],
+            "calm" => ["#6E93B8", "#C97570", "#7BA582", "#D9A06A", "#9F8DBA", "#6AAAA5", "#D8BE6A", "#C68BA6", "#A3866E", "#9A9A94"],
+            "warm" => ["#5E82A8", "#D9473A", "#93A43F", "#F2903A", "#A35A8E", "#5DA393", "#F2BE2E", "#E8738F", "#AD7448", "#9C9086"],
+            "cool" => ["#3B82D0", "#D45A68", "#3DB08A", "#E69D45", "#7A68E0", "#22B5BA", "#C9C043", "#B86BB8", "#8F7D6B", "#7D8FA3"],
             _ => [],
         };
         if (hex.Length == 0) return null;
@@ -235,6 +266,6 @@ public sealed record Hues(string Name, IReadOnlyDictionary<string, Rgb> Colors, 
             "cool" => ["blue", "teal", "purple", "green", "pink", "gray", "orange", "red"],
             _ => ["blue", "orange", "green", "red", "purple", "teal", "yellow", "pink"],
         };
-        return new Hues(name, colors, order);
+        return new Hues(name, colors, order) { Areas = colors };
     }
 }

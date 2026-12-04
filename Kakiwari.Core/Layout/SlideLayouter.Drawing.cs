@@ -207,17 +207,76 @@ public sealed partial class SlideLayouter
 
     private void Shape(List<(float X, float Y)> local, bool closed, Affine m, Paint paint, TextSpan span, DrawingState state, bool defaultFill)
     {
-        var fill = paint.Fill is "none" ? null : SvgColor(paint.Fill ?? (defaultFill ? "fg" : "none"), span, state);
+        var gradient = paint.Fill is { } f0 ? GradientOf(f0, local, m, span, state) : null;
+        // An area keeps the palette's true tone (a sunny yellow); a line is darkened to stand out, as words are.
+        var fill = gradient?.Mean ?? (paint.Fill is "none" ? null : SvgColor(paint.Fill ?? (defaultFill ? "fg" : "none"), span, state, area: true));
         var stroke = paint.Stroke is null or "none" ? null : SvgColor(paint.Stroke, span, state);
         if (fill is null && stroke is null) return;
         var points = local.Select(p => m.Apply(p.X, p.Y)).ToList();
         var shape = new ShapeElement(points, closed, fill, stroke, paint.StrokeWidth * m.Scale)
         {
-            Opacity = paint.Opacity, Dashed = paint.Dashed, ArrowStart = paint.ArrowStart, ArrowEnd = paint.ArrowEnd,
+            Opacity = paint.Opacity, Dashed = paint.Dashed, ArrowStart = paint.ArrowStart, ArrowEnd = paint.ArrowEnd, Gradient = gradient,
         };
         if (fill is not null && closed) state.Filled.Add((shape, _out.Elements.Count));
         if (stroke is not null) state.Stroked.Add(shape);
         _out.Elements.Add(shape);
+    }
+
+    /// <summary>
+    /// <c>fill="url(#sky)"</c>: the linear or radial gradient it names, its stops (from a gradient it links to
+    /// with <c>href</c> if it has none), placed in the slide's space: by the shape's box (the default,
+    /// <c>objectBoundingBox</c>) or in the drawing's units (<c>userSpaceOnUse</c>).
+    /// </summary>
+    private Gradient? GradientOf(string fill, List<(float X, float Y)> local, Affine m, TextSpan span, DrawingState state)
+    {
+        if (Regex.Match(fill.Trim(), @"^url\(\s*['""]?#([^)'""\s]+)['""]?\s*\)") is not { Success: true } url) return null;
+        XElement? Find(string id) => state.Root?.Descendants().FirstOrDefault(d => d.Attribute("id")?.Value == id);
+        if (Find(url.Groups[1].Value) is not { } g || g.Name.LocalName is not ("linearGradient" or "radialGradient")) return null;
+        var stopsFrom = g;
+        for (var hops = 0; hops < 4 && !stopsFrom.Elements().Any(e => e.Name.LocalName == "stop"); hops++)
+        {
+            var href = stopsFrom.Attributes().FirstOrDefault(a => a.Name.LocalName == "href")?.Value.TrimStart('#');
+            if (href is null || Find(href) is not { } next) break;
+            stopsFrom = next;
+        }
+        var stops = new List<(float, Rgb, float)>();
+        foreach (var s in stopsFrom.Elements().Where(e => e.Name.LocalName == "stop"))
+        {
+            var style = s.Attribute("style")?.Value ?? "";
+            var color = s.Attribute("stop-color")?.Value ?? Regex.Match(style, @"stop-color\s*:\s*([^;]+)").Groups[1].Value;
+            var opacity = s.Attribute("stop-opacity")?.Value ?? Regex.Match(style, @"stop-opacity\s*:\s*([^;]+)").Groups[1].Value;
+            if (SvgColor(color.Length > 0 ? color : "black", span, state, area: true) is not { } c) continue;
+            stops.Add((Math.Clamp(Fraction(s.Attribute("offset")?.Value, 0), 0, 1), c, Math.Clamp(Fraction(opacity, 1), 0, 1)));
+        }
+        if (stops.Count == 0) return null;
+        if (stops.Count == 1) stops.Add((1, stops[0].Item2, stops[0].Item3));
+
+        var user = g.Attribute("gradientUnits")?.Value == "userSpaceOnUse";
+        var (minX, minY) = (local.Min(q => q.X), local.Min(q => q.Y));
+        var (w, h) = (local.Max(q => q.X) - minX, local.Max(q => q.Y) - minY);
+        (float X, float Y) At(string xName, string yName, float dx, float dy)
+        {
+            var x = Fraction(g.Attribute(xName)?.Value, dx);
+            var y = Fraction(g.Attribute(yName)?.Value, dy);
+            return user ? m.Apply(x, y) : m.Apply(minX + x * w, minY + y * h);
+        }
+        if (g.Name.LocalName == "linearGradient")
+        {
+            var (a, b) = (At("x1", "y1", 0, 0), At("x2", "y2", 1, 0));
+            return new Gradient(false, a.X, a.Y, b.X, b.Y, 0, stops);
+        }
+        var center = At("cx", "cy", 0.5f, 0.5f);
+        var r = Fraction(g.Attribute("r")?.Value, 0.5f) * (user ? 1 : MathF.Max(w, h)) * m.Scale;
+        return new Gradient(true, center.X, center.Y, center.X, center.Y, r, stops);
+    }
+
+    /// <summary>A number or a percentage (<c>40%</c> is 0.4); <paramref name="fallback"/> when missing.</summary>
+    private static float Fraction(string? text, float fallback)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return fallback;
+        var t = text.Trim();
+        var percent = t.EndsWith('%');
+        return Length(percent ? t[..^1] : t) is { } v ? (percent ? v / 100 : v) : fallback;
     }
 
     private void DrawSvgText(XElement e, Affine m, Paint paint, TextSpan span, DrawingState state)
@@ -367,9 +426,10 @@ public sealed partial class SlideLayouter
     /// A color as a drawing writes it: a palette color (<c>blue</c>), a theme role (<c>fg</c>, <c>accent</c>),
     /// <c>#RRGGBB</c> or <c>#RGB</c>, <c>rgb(r, g, b)</c>, <c>black</c>, <c>white</c> or <c>currentColor</c>.
     /// </summary>
-    private Rgb? SvgColor(string value, TextSpan span, DrawingState state)
+    private Rgb? SvgColor(string value, TextSpan span, DrawingState state, bool area = false)
     {
         var v = value.Trim();
+        if (area && _p.Area(v) is { } tone) return tone;
         if (v is "none" or "transparent") return null;
         if (v is "currentColor") return _p.Fg;
         if (v is "black") return new Rgb(0, 0, 0);
@@ -378,19 +438,6 @@ public sealed partial class SlideLayouter
         if (Regex.Match(v, @"^rgb\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*\)$") is { Success: true } rgb)
             return new Rgb((byte)Math.Min(255, int.Parse(rgb.Groups[1].Value)), (byte)Math.Min(255, int.Parse(rgb.Groups[2].Value)), (byte)Math.Min(255, int.Parse(rgb.Groups[3].Value)));
         if (_p.Named(v) is { } named) return named;
-        // `url(#sky)`: a gradient is drawn in one color, the mix of its stops (the shapes stay plain in PowerPoint too).
-        if (Regex.Match(v, @"^url\(\s*#([^)\s]+)\s*\)$") is { Success: true } url
-            && state.Root?.Descendants().FirstOrDefault(d => d.Attribute("id")?.Value == url.Groups[1].Value) is { } gradient)
-        {
-            var stops = gradient.Descendants().Where(d => d.Name.LocalName == "stop")
-                .Select(s => s.Attribute("stop-color")?.Value ?? Regex.Match(s.Attribute("style")?.Value ?? "", @"stop-color\s*:\s*([^;]+)").Groups[1].Value)
-                .Where(c => c.Length > 0).Select(c => SvgColor(c, span, state)).OfType<Rgb>().ToList();
-            if (state.Reported.Add("gradient"))
-                _out.Diagnostics.Add(Diagnostic.Info("KW324", "A gradient is drawn in one color, the mix of its stops.", span,
-                    "For a change of color along the way, draw it in parts, each in its color."));
-            if (stops.Count > 0)
-                return stops.Skip(1).Select((c, i) => (c, i)).Aggregate(stops[0], (acc, t) => acc.Mix(t.c, 1.0 / (t.i + 2)));
-        }
         if (state.Reported.Add("color " + v))
             _out.Diagnostics.Add(Diagnostic.Warning("KW325", $"`{v}` is not a color Kakiwari knows; it is drawn in the text color.", span,
                 "A palette color (" + string.Join(", ", Hues.ColorNames) + "), a theme role (fg, muted, accent, bg, bg2, line), #RRGGBB, black or white."));

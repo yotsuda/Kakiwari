@@ -99,7 +99,7 @@ public static class Spec
     [
         new("note", "Speaker notes: what to say. Not shown on the slide."),
         new("source", "Where a figure or a quote comes from: one small line at the bottom left."),
-        new("tone", "The slide's background: `base`, `alt` (the second tone) or `accent` (a statement in the accent color)."),
+        new("tone", "The slide's background: `base`, `alt` (the second tone), `accent` (a statement in the accent color) or `dark` (a dark ground in a light deck, the text turned light: for light, a night sky, a drawing that glows)."),
     ];
 
     private static readonly FieldSpec Src = new("src", "The image file (PNG, JPEG, WebP), relative to the deck. Reported if it would be enlarged enough to blur (KW306).");
@@ -397,7 +397,7 @@ public static class Spec
 
     public static readonly IReadOnlyList<string> Looks = ["paper", "ink", "field"];
 
-    public static readonly IReadOnlyList<string> Tones = ["base", "alt", "accent"];
+    public static readonly IReadOnlyList<string> Tones = ["base", "alt", "accent", "dark"];
 
     public static readonly IReadOnlyDictionary<string, string> TopLevel = new Dictionary<string, string>
     {

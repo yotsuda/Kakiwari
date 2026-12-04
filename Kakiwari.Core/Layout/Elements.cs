@@ -31,7 +31,7 @@ public abstract record Element
         GradientElement g => g with { Y = g.Y + dy },
         LineElement l => l with { Y1 = l.Y1 + dy, Y2 = l.Y2 + dy },
         PolygonElement p => p with { Points = p.Points.Select(q => (q.X, q.Y + dy)).ToList() },
-        ShapeElement s => s with { Points = s.Points.Select(q => (q.X, q.Y + dy)).ToList() },
+        ShapeElement s => s with { Points = s.Points.Select(q => (q.X, q.Y + dy)).ToList(), Gradient = s.Gradient is { } g ? g with { Y1 = g.Y1 + dy, Y2 = g.Y2 + dy } : null },
         EllipseElement c => c with { Cy = c.Cy + dy },
         TextElement t => t with { Baseline = t.Baseline + dy },
         TextBox b => b with { Y = b.Y + dy },
@@ -71,6 +71,8 @@ public sealed record ShapeElement(IReadOnlyList<(float X, float Y)> Points, bool
 {
     public float Opacity { get; init; } = 1;
     public bool Dashed { get; init; }
+    /// <summary>A gradient over the area, in place of <see cref="Fill"/> (which keeps its mean color, for what the checks read).</summary>
+    public Gradient? Gradient { get; init; }
     public bool ArrowStart { get; init; }
     public bool ArrowEnd { get; init; }
 
@@ -94,6 +96,16 @@ public sealed record ShapeElement(IReadOnlyList<(float X, float Y)> Points, bool
         }
         return (points, heads);
     }
+}
+
+/// <summary>
+/// A gradient in the slide's coordinates: linear from (X1, Y1) to (X2, Y2), or radial around (X1, Y1) out to
+/// <see cref="R"/>. Each stop is where along it (0 to 1), its color and its opacity.
+/// </summary>
+public sealed record Gradient(bool Radial, float X1, float Y1, float X2, float Y2, float R, IReadOnlyList<(float Offset, Rgb Color, float Alpha)> Stops)
+{
+    /// <summary>The color the gradient reads as on the whole: its stops mixed evenly.</summary>
+    public Rgb Mean => Stops.Skip(1).Select((s, i) => (s.Color, i)).Aggregate(Stops[0].Color, (acc, t) => acc.Mix(t.Color, 1.0 / (t.i + 2)));
 }
 
 /// <summary>A filled polygon: the bands of a pyramid or a funnel.</summary>

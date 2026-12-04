@@ -62,6 +62,34 @@ public class DrawingTests
     }
 
     [Fact]
+    public void Gradients_stay_gradients_and_areas_keep_their_true_tone()
+    {
+        var c = Drawing("<svg viewBox=\"0 0 100 50\">\n<defs>\n<linearGradient id=\"sky\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\"><stop offset=\"0\" stop-color=\"blue\"/><stop offset=\"100%\" stop-color=\"#FFFFFF\"/></linearGradient>\n<radialGradient id=\"glow\"><stop offset=\"0\" stop-color=\"yellow\"/><stop offset=\"1\" stop-color=\"yellow\" stop-opacity=\"0\"/></radialGradient>\n</defs>\n<rect width=\"100\" height=\"40\" fill=\"url(#sky)\"/>\n<circle cx=\"80\" cy=\"10\" r=\"8\" fill=\"url(#glow)\"/>\n<circle cx=\"80\" cy=\"10\" r=\"4\" fill=\"yellow\"/>\n<rect y=\"40\" width=\"100\" height=\"10\" fill=\"green-light\"/>\n</svg>");
+        Assert.DoesNotContain(c.Diagnostics, d => d.Severity is Severity.Error or Severity.Warning);
+        var shapes = c.Slides[0].Elements.OfType<ShapeElement>().ToList();
+        var sky = shapes[0].Gradient!;
+        Assert.False(sky.Radial);
+        Assert.True(sky.Y2 > sky.Y1 && sky.X1 == sky.X2);           // top to bottom over the rectangle
+        Assert.Equal(Rgb.Parse("#FFFFFF"), sky.Stops[^1].Color);
+        Assert.True(shapes[1].Gradient!.Radial && shapes[1].Gradient!.Stops[^1].Alpha == 0);
+        var hues = c.Deck.Theme.Hues;
+        Assert.Equal(hues.Area("yellow"), shapes[2].Fill);          // a sunny yellow, not darkened as a line would be
+        Assert.NotEqual(hues.On(c.Deck.Theme.Bg, c.Deck.Theme.Fg).Color("yellow"), shapes[2].Fill);
+        Assert.Equal(hues.Area("green")!.Value.Mix(new Rgb(255, 255, 255), 0.45), shapes[3].Fill);
+        Assert.Contains("radialGradient", Kakiwari.Render.SvgRenderer.Render(c.Slides[0], c.Fonts));
+    }
+
+    [Fact]
+    public void A_dark_tone_turns_one_slide_of_a_light_deck_dark()
+    {
+        var c = Compilation.Create("slide text/statement\n  tone dark\n  point A claim\n\nslide text/statement\n  point Another\n");
+        Assert.True(c.Slides[0].Background.Luminance < 0.05);
+        Assert.True(c.Slides[1].Background.Luminance > 0.5);
+        var words = c.Slides[0].Elements.OfType<TextElement>().First(t => t.Text.StartsWith('A'));
+        Assert.True(Rgb.Contrast(words.Fill, c.Slides[0].Background) >= 7);
+    }
+
+    [Fact]
     public void Under_build_each_top_level_group_is_a_step()
     {
         var c = Drawing("<svg viewBox=\"0 0 100 50\">\n<g>\n<circle cx=\"10\" cy=\"25\" r=\"8\" fill=\"orange\"/>\n</g>\n<g data-step=\"3\">\n<circle cx=\"50\" cy=\"25\" r=\"8\" fill=\"blue\"/>\n</g>\n<g data-step=\"2\">\n<circle cx=\"90\" cy=\"25\" r=\"8\" fill=\"red\"/>\n</g>\n</svg>", " @build");

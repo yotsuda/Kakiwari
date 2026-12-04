@@ -35,7 +35,8 @@
 - 動きのテーマ: `deck` の `motion calm | lively | none`。部分の出方は型が決める（棒は軸から伸び、扇は開き、カードは浮き上がる）。HTML の再生と PPTX で動く（DESIGN 5.3）
 - 色: `palette classic|vivid|calm|warm|cool|mono`（brief か theme）。並ぶもの（系列、扇形、カード、手順…）はパレットの色を順に取る。`@color(blue | #RRGGBB)`、文中は `**語**{blue}`（DESIGN 5.3l）
 - `picture/drawing`: 型にない絵を ```svg で書く。編集できる図形とテキストボックスにし、ラベルのはみ出し・重なり・小ささ・見分けにくさを測る（KW320〜325）
-- テスト 326 件
+- 絵の色: 面はパレットの元の色（`yellow` は明るい黄）、線と文字は 3:1 まで暗く。`blue-light` / `blue-pale`。グラデーション（直線・放射）は HTML・PDF・PPTX でそのまま。スライドの `tone dark`（DESIGN 5.3m）
+- テスト 328 件
 - 印（`@key`, `@muted`, `@todo(…)`, `@build`, `@build(focus)`, `@step(n)`, `@skip`, `@handout`, `@was(…)`, `@callout(…)`, `@at(…)`）: 行の終わりに意味を書く（DESIGN 5.3i）。
   動きは HTML の再生で → で進み、PPTX ではクリックで表示するアニメーションになる。`@skip` は発表しない予備のスライド（PPTX では非表示スライド）。
   プレビューには、段の番号（部分を点線で囲んで何回目のクリックで出るか）と `@todo` のメモを重ねる（見出しの「段・メモ」で消せる。スライドには描かれない）
@@ -47,7 +48,9 @@
   表の列への `@key`、枝分かれして同じ種類の矢印がたくさん出る図。
 - 3 回目（docs/trials3）: Marp・Slidev と同じ頼みを書かせ、伏せて人が見比べた（`C:\Users\ytsud\Documents\Slides\trials3` の `blind.mjs` と `times.mjs`）。
   出来は Slidev > Marp ≫ Kakiwari、速さは Kakiwari が 2.5〜4 倍（docs/trials3/RESULTS.md）。単調さと型にない図が原因で、パレット・`@color`・`picture/drawing` を作った（DESIGN 5.3l）。
-  残り: 上付き文字の字形、表の列の `@key`、本文 32px。次は同じお題（t2）でもう一度見比べる。
+  残り: 上付き文字の字形、表の列の `@key`、本文 32px。
+- 4 回目（docs/trials4、t2 だけ）: 図は 7 枚に増え、Slidev との差は縮んだ。ユーザーの評: 太陽が赤い、昼と夕焼けのイラストがない、地球や大気が塗られていない、
+  全ページ同じ地。→ 面の色・グラデーション・`tone dark`・ガイドの例をイラストに（DESIGN 5.3m）。ユーザーは答えを知っているので、以後は伏せずに並べて見る。
 
 ## 2. コマンド
 

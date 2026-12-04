@@ -204,6 +204,43 @@ public static class PptxWriter
                 + Solid(p.Fill) + "<a:ln><a:noFill/></a:ln>");
         }
 
+        /// <summary>
+        /// A gradient as PowerPoint draws one. A linear gradient spans the shape's box along its angle, so each
+        /// stop is moved to where it falls between the box's first and last corner along the gradient's line.
+        /// A radial one is a circle path from its center (`fillToRect`), its stops scaled from the gradient's
+        /// radius to the farthest corner, where PowerPoint ends it.
+        /// </summary>
+        private static string GradientFill(Gradient g, float minX, float minY, float w, float h, float opacity)
+        {
+            var corners = new[] { (minX, minY), (minX + w, minY), (minX, minY + h), (minX + w, minY + h) };
+            List<(float Pos, Rgb Color, float Alpha)> stops;
+            string shade;
+            if (g.Radial)
+            {
+                var reach = corners.Max(c => MathF.Sqrt(MathF.Pow(c.Item1 - g.X1, 2) + MathF.Pow(c.Item2 - g.Y1, 2)));
+                var k = reach > 0 ? g.R / reach : 1;
+                stops = g.Stops.Select(s => (Math.Clamp(s.Offset * k, 0, 1), s.Color, s.Alpha)).ToList();
+                if (k < 1) stops.Add((1, g.Stops[^1].Color, g.Stops[^1].Alpha));
+                long P(float v) => (long)Math.Round(Math.Clamp(v, 0, 1) * 100000);
+                var (l, t) = ((g.X1 - minX) / w, (g.Y1 - minY) / h);
+                shade = $"<a:path path=\"circle\"><a:fillToRect l=\"{P(l)}\" t=\"{P(t)}\" r=\"{P(1 - l)}\" b=\"{P(1 - t)}\"/></a:path>";
+            }
+            else
+            {
+                var (dx, dy) = (g.X2 - g.X1, g.Y2 - g.Y1);
+                var length = MathF.Max(1e-3f, MathF.Sqrt(dx * dx + dy * dy));
+                var (ux, uy) = (dx / length, dy / length);
+                var along = corners.Select(c => ((c.Item1 - g.X1) * ux + (c.Item2 - g.Y1) * uy) / length).ToList();
+                var (lo, hi) = (along.Min(), along.Max());
+                var span = MathF.Max(1e-3f, hi - lo);
+                stops = g.Stops.Select(s => (Math.Clamp((s.Offset - lo) / span, 0, 1), s.Color, s.Alpha)).ToList();
+                var angle = (MathF.Atan2(dy, dx) * 180 / MathF.PI + 360) % 360;
+                shade = $"<a:lin ang=\"{(long)Math.Round(angle * 60000)}\" scaled=\"0\"/>";
+            }
+            var list = string.Concat(stops.Select(s => $"<a:gs pos=\"{(long)Math.Round(s.Pos * 100000)}\">{Color(s.Color, s.Alpha * opacity)}</a:gs>"));
+            return $"<a:gradFill rotWithShape=\"1\"><a:gsLst>{list}</a:gsLst>{shade}</a:gradFill>";
+        }
+
         /// <summary>A drawing's shape as a freeform PowerPoint can edit: its outline, fill, line, dashes and arrowheads.</summary>
         private void Freeform(ShapeElement s)
         {
@@ -217,7 +254,9 @@ public static class PptxWriter
             }
             if (s.Closed) path.Append("<a:close/>");
             string Fill(Rgb c) => s.Opacity < 1 ? $"<a:solidFill>{Color(c, s.Opacity)}</a:solidFill>" : Solid(c);
-            var fill = s.Fill is { } f ? Fill(f) : "<a:noFill/>";
+            // A gradient: PowerPoint lays a linear one across the shape's box, so the stops are moved to where
+            // they fall along that box; a radial one is a path gradient from its center.
+            var fill = s.Gradient is { } g ? GradientFill(g, minX, minY, w, h, s.Opacity) : s.Fill is { } f ? Fill(f) : "<a:noFill/>";
             var line = s.Stroke is { } stroke && s.StrokeWidth > 0
                 ? $"<a:ln w=\"{E(s.StrokeWidth)}\">{Fill(stroke)}{(s.Dashed ? "<a:prstDash val=\"dash\"/>" : "")}<a:round/>"
                   + (s.ArrowStart ? "<a:headEnd type=\"triangle\" w=\"med\" len=\"med\"/>" : "")

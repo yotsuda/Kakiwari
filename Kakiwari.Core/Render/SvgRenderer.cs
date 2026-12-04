@@ -78,7 +78,17 @@ public static class SvgRenderer
                         ? $" stroke=\"{st.Hex}\" stroke-width=\"{F(s.StrokeWidth)}\" stroke-linejoin=\"round\"{(s.Dashed ? $" stroke-dasharray=\"{F(s.StrokeWidth * 3)} {F(s.StrokeWidth * 2)}\"" : "")}"
                         : "";
                     var opacity = s.Opacity < 1 ? $" opacity=\"{F(s.Opacity)}\"" : "";
-                    sb.Append(CultureInfo.InvariantCulture, $"<path d=\"{d}\" fill=\"{(s.Fill is { } f ? f.Hex : "none")}\"{stroke}{opacity}/>");
+                    var fillRef = s.Fill is { } f ? f.Hex : "none";
+                    if (s.Gradient is { } g)
+                    {
+                        var gid = $"k{slide.Index}g{gradients++}";
+                        var stops = string.Concat(g.Stops.Select(t => $"<stop offset=\"{F(t.Offset)}\" stop-color=\"{t.Color.Hex}\" stop-opacity=\"{F(t.Alpha)}\"/>"));
+                        sb.Append(g.Radial
+                            ? $"<defs><radialGradient id=\"{gid}\" gradientUnits=\"userSpaceOnUse\" cx=\"{F(g.X1)}\" cy=\"{F(g.Y1)}\" r=\"{F(g.R)}\">{stops}</radialGradient></defs>"
+                            : $"<defs><linearGradient id=\"{gid}\" gradientUnits=\"userSpaceOnUse\" x1=\"{F(g.X1)}\" y1=\"{F(g.Y1)}\" x2=\"{F(g.X2)}\" y2=\"{F(g.Y2)}\">{stops}</linearGradient></defs>");
+                        fillRef = $"url(#{gid})";
+                    }
+                    sb.Append(CultureInfo.InvariantCulture, $"<path d=\"{d}\" fill=\"{fillRef}\"{stroke}{opacity}/>");
                     foreach (var head in heads)
                         sb.Append(CultureInfo.InvariantCulture, $"<polygon points=\"{Points(head)}\" fill=\"{s.Stroke!.Value.Hex}\"{opacity}/>");
                     break;

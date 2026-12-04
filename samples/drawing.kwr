@@ -3,15 +3,48 @@ deck 空はなぜ青いのか
   goal 空の色を、光と空気の粒で説明できる
   palette vivid
 
+slide picture/drawing
+  point 同じ太陽なのに、昼は**青く**{blue}、夕方は**赤い**{red}
+  note 問いかけ。昼と夕方の空を並べる。
+  ```svg
+  <svg viewBox="0 0 1000 420">
+    <defs>
+      <linearGradient id="noon" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#2F6FD0"/>
+        <stop offset="1" stop-color="#BFE0FF"/>
+      </linearGradient>
+      <linearGradient id="dusk" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#3A3F7A"/>
+        <stop offset="0.55" stop-color="#E8704A"/>
+        <stop offset="1" stop-color="#FFD27A"/>
+      </linearGradient>
+      <radialGradient id="glow">
+        <stop offset="0" stop-color="yellow"/>
+        <stop offset="1" stop-color="yellow" stop-opacity="0"/>
+      </radialGradient>
+    </defs>
+    <rect x="0" y="0" width="490" height="380" rx="16" fill="url(#noon)"/>
+    <circle cx="380" cy="90" r="80" fill="url(#glow)"/>
+    <circle cx="380" cy="90" r="34" fill="yellow"/>
+    <rect x="0" y="300" width="490" height="80" fill="green-light"/>
+    <rect x="510" y="0" width="490" height="380" rx="16" fill="url(#dusk)"/>
+    <circle cx="760" cy="300" r="46" fill="orange"/>
+    <rect x="510" y="300" width="490" height="80" fill="#3B3352"/>
+    <text x="245" y="412" text-anchor="middle" font-size="26">昼</text>
+    <text x="755" y="412" text-anchor="middle" font-size="26">夕方</text>
+  </svg>
+  ```
+
 slide picture/drawing @build
+  tone dark
   point 空気の粒は、**青い光**{blue}をよく散らす
   note 太陽の白い光が粒に当たると、青は四方へ、赤はまっすぐ進む。
   ```svg
   <svg viewBox="0 0 1000 420">
     <g>
-      <circle cx="110" cy="210" r="70" fill="orange"/>
+      <circle cx="110" cy="210" r="70" fill="yellow"/>
       <text x="110" y="330" text-anchor="middle" font-size="30">太陽</text>
-      <line x1="200" y1="210" x2="470" y2="210" stroke="muted" stroke-width="10" marker-end="url(#a)"/>
+      <line x1="200" y1="210" x2="470" y2="210" stroke="fg" stroke-width="10" marker-end="url(#a)"/>
       <text x="335" y="180" text-anchor="middle" font-size="26">白い光</text>
     </g>
     <g>
@@ -25,7 +58,7 @@ slide picture/drawing @build
     </g>
     <g>
       <line x1="548" y1="210" x2="880" y2="210" stroke="red" stroke-width="10" marker-end="url(#a)"/>
-      <rect x="760" y="240" width="220" height="70" rx="12" fill="red" opacity="0.15"/>
+      <rect x="760" y="240" width="220" height="70" rx="12" fill="red" opacity="0.2"/>
       <text x="870" y="285" text-anchor="middle" font-size="28" fill="red">赤：まっすぐ</text>
     </g>
   </svg>
