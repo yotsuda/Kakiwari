@@ -179,6 +179,18 @@ public sealed class Server(JsonRpc rpc)
             : new { end = forward ? "last" : "first", from = current.Id };
     }
 
+    /// <summary>
+    /// A palette's colors by name, in the order parallel things take them (then the rest), in their true tones:
+    /// what the editor shows as swatches after a `palette` value. Empty for a name that is not a palette.
+    /// </summary>
+    [JsonRpcMethod("kakiwari/palette")]
+    public object Palette(JsonElement p)
+    {
+        if (Hues.Get(p.GetProperty("name").GetString() ?? "") is not { } hues) return new { colors = Array.Empty<object>() };
+        var order = hues.OrderNames.Concat(Hues.ColorNames.Except(hues.OrderNames));
+        return new { colors = order.Select(n => new { name = n, hex = hues.Area(n)!.Value.Hex }).ToArray() };
+    }
+
     [JsonRpcMethod("kakiwari/story")]
     public string Story(JsonElement p) =>
         _documents.TryGetValue(p.GetProperty("uri").GetString()!, out var doc) && doc.Compilation is { } c ? Report.Story(c) : "";

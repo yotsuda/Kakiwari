@@ -238,6 +238,12 @@ public class LspTests
         Assert.Equal("last", EndOf(await StepValue("look field", 1)));
         Assert.Null(KindOf(await StepValue("palette classic", 1, "category")));
 
+        // The swatches after a `palette` value: its colors by name, those parallel things take first.
+        var swatches = await rpc.InvokeWithParameterObjectAsync<JsonElement>("kakiwari/palette", new { name = "warm" });
+        Assert.Equal("red", swatches.GetProperty("colors")[0].GetProperty("name").GetString());
+        Assert.Equal(10, swatches.GetProperty("colors").GetArrayLength());
+        Assert.Equal(0, (await rpc.InvokeWithParameterObjectAsync<JsonElement>("kakiwari/palette", new { name = "nope" })).GetProperty("colors").GetArrayLength());
+
         var symbols = await rpc.InvokeWithParameterObjectAsync<JsonElement>("textDocument/documentSymbol",
             new { textDocument = new { uri = Uri } });
         Assert.Equal("2. two, edited", symbols[1].GetProperty("name").GetString());

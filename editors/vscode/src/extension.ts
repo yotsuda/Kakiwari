@@ -49,6 +49,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
         }),
         vscode.window.onDidChangeActiveTextEditor(editor => {
             updateOnKind(editor);
+            void showSwatches(editor);
             if (editor?.document.languageId === 'kakiwari' && preview) {
                 const uri = editor.document.uri.toString();
                 preview.show(uri, latest.get(uri));
@@ -56,7 +57,43 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
         }),
     );
 
+    context.subscriptions.push(
+        swatchDecoration,
+        vscode.workspace.onDidChangeTextDocument(e => {
+            const editor = vscode.window.activeTextEditor;
+            if (editor && e.document === editor.document) void showSwatches(editor);
+        }),
+    );
+
     await client.start();
+    void showSwatches(vscode.window.activeTextEditor);
+}
+
+/** The palette's colors, as squares after the value of each `palette` line: what the deck will be painted with. */
+const swatchDecoration = vscode.window.createTextEditorDecorationType({});
+const swatchCache = new Map<string, { name: string; hex: string }[]>();
+
+async function showSwatches(editor: vscode.TextEditor | undefined): Promise<void> {
+    if (!editor || editor.document.languageId !== 'kakiwari' || !client) return;
+    const decorations: vscode.DecorationOptions[] = [];
+    for (let line = 0; line < editor.document.lineCount; line++) {
+        const m = /^(\s+palette +)(\S+)/.exec(editor.document.lineAt(line).text);
+        if (!m) continue;
+        const name = m[2];
+        let colors = swatchCache.get(name);
+        if (!colors) {
+            const answer = await client.sendRequest<{ colors: { name: string; hex: string }[] }>('kakiwari/palette', { name });
+            colors = answer.colors;
+            swatchCache.set(name, colors);
+        }
+        const at = new vscode.Position(line, m[1].length + name.length);
+        colors.forEach((c, i) => decorations.push({
+            range: new vscode.Range(at, at),
+            hoverMessage: `${c.name}  ${c.hex}`,
+            renderOptions: { after: { contentText: '■', color: c.hex, margin: i === 0 ? '0 0 0 1.2em' : '0 0 0 0.15em' } },
+        }));
+    }
+    editor.setDecorations(swatchDecoration, decorations);
 }
 
 let onKind = false;
