@@ -62,7 +62,8 @@ fit by hand. A `theme` block can draw its own with `backdrop`
 roles), or none with `backdrop cover` and nothing under it; `frame base 640 128 1792 920` gives a
 role its content's rectangle, and `headline side 520` (`on emphasis` over a band of it) its
 headline column. In PowerPoint each backdrop is a
-layout of the theme.
+layout of the theme, and the deck's colors are the theme's colors: changing them in PowerPoint
+(Design, Variants) repaints the slides.
 
 ### Colors: roles that color everything on their own
 
