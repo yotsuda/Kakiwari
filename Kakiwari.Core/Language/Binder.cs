@@ -117,9 +117,25 @@ public sealed class Binder
         var bare = Hues.SplitTint(name).Bare;
         if (!Hues.Reference.ContainsKey(bare) || hues.Nearest(bare) is not null) return null;
         var have = Hues.Reference.Keys.Where(n => hues.Nearest(n) is not null).Select(n => $"`{n}`").ToList();
+        var tint = Hues.SplitTint(name).Tint;
+        // The fixes: the palette's color nearest in hue (the palette kept), or the standard tone written out (outside it on purpose).
+        var want = Hues.Reference[bare].ToHsl().H;
+        static double Apart(double a, double b) => Math.Min(Math.Abs(a - b), 360 - Math.Abs(a - b));
+        var fixes = new List<Fix>();
+        var name0 = $@"(?<![\w-]){System.Text.RegularExpressions.Regex.Escape(name)}(?![\w-])";
+        // (Only a color near it in hue: a palette of greens and blues has no stand-in for red.)
+        if (hues.Areas.Where(kv => kv.Value.ToHsl().S >= 0.15 && Apart(kv.Value.ToHsl().H, want) < 60).OrderBy(kv => Apart(kv.Value.ToHsl().H, want)).FirstOrDefault() is { Key: { } role } nearest)
+        {
+            var written = tint is null ? role : $"{role}-{tint}";
+            var shown = tint is null ? nearest.Value : Hues.Tinted(nearest.Value, tint);
+            fixes.Add(new Fix($"Use {written} ({shown}), the palette's nearest to {bare}", name0, written));
+        }
+        var standard = tint is null ? Hues.Reference[bare] : Hues.Tinted(Hues.Reference[bare], tint);
+        fixes.Add(new Fix($"Write the standard {name} as {standard} (outside the palette on purpose)", name0, standard.ToString()));
         return Diagnostic.Warning("KW206", $"The deck's colors have no `{bare}`; it is drawn in the standard {bare}, outside the palette.", span,
             (have.Count > 0 ? $"The palette's colors answer to {string.Join(", ", have)}. " : "")
-            + "Name one of those or a role (`color2` … `color5`), give `colors` a color of that hue, or write `#RRGGBB` for a color that must stand apart from the palette.");
+            + "Name one of those or a role (`color2` … `color5`), give `colors` a color of that hue, or write `#RRGGBB` for a color that must stand apart from the palette.")
+            with { Fixes = fixes };
     }
 
     /// <summary>Every `@color` that names a color none of the deck's five is.</summary>

@@ -42,6 +42,29 @@ public class LspTests
     private const string Text = "deck T\n  goal g\n  audience a\n\nslide text/statement\n  point one\n\nslide text/statement\n  point two\n";
 
     [Fact]
+    public void A_color_outside_the_palette_is_settled_by_its_quick_fixes()
+    {
+        // A palette with an orange and no red: `red` on strong words and in a mark; each fix takes the report away.
+        var deck = "deck d\n  colors\n    background #FFFFFF\n    text #222222\n    emphasis #1F5FBF\n    color2 #E07B20\n    color3 #2E9E57\n    color4 #7A4FC4\n    color5 #2AA7B8\n\n"
+            + "slide list/cards\n  point 昼は**青く**{blue}、夕方は**赤い**{red}\n  - 赤い光 @color(red-light)\n  - 青い光\n";
+        var c = Compilation.Create(deck);
+        Assert.Equal(2, c.Diagnostics.Count(d => d.Code == "KW206"));
+        var actions = System.Text.Json.JsonSerializer.SerializeToElement(Server.Actions(c, 0, deck.Length, "file:///d.kwr").ToList())
+            .EnumerateArray().Where(a => a.GetProperty("diagnostics")[0].GetProperty("code").GetString() == "KW206").ToList();
+        Assert.Equal(4, actions.Count);   // the nearest (color2, the orange) and the standard tone, for each
+        foreach (var action in actions)
+        {
+            var edit = action.GetProperty("edit").GetProperty("changes").GetProperty("file:///d.kwr")[0];
+            var range = edit.GetProperty("range");
+            int At(System.Text.Json.JsonElement e) => c.Tree.Text.GetPosition(new Kakiwari.Syntax.LinePosition(e.GetProperty("line").GetInt32(), e.GetProperty("character").GetInt32()));
+            var after = deck[..At(range.GetProperty("start"))] + edit.GetProperty("newText").GetString() + deck[At(range.GetProperty("end"))..];
+            Assert.Equal(1, Compilation.Create(after).Diagnostics.Count(d => d.Code == "KW206"));
+        }
+        Assert.Contains(actions, a => a.GetProperty("edit").GetProperty("changes").GetProperty("file:///d.kwr")[0].GetProperty("newText").GetString() == "color2-light");
+    }
+
+
+    [Fact]
     public void A_todo_is_done_by_its_quick_fix_and_its_note_knows_where_it_is()
     {
         foreach (var (line, done) in new[] { ("  - one more example @todo(a second one)\n", "  - one more example\n"), ("  - 例を足す@todo\n", "  - 例を足す\n") })
