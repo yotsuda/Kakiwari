@@ -18,6 +18,25 @@ public class DrawingTests
     }
 
     [Fact]
+    public void Words_in_a_named_color_are_drawn_readable_on_what_they_sit_on()
+    {
+        // notebook's color4 is a pale yellow: as a line it shows, as words on the page it would not.
+        var c = Compilation.Create("deck d\n  lang en\n  theme notebook\n\nslide picture/drawing\n  point p\n  ```svg\n  <svg viewBox=\"0 0 400 200\">\n"
+            + "  <line x1=\"10\" y1=\"70\" x2=\"190\" y2=\"70\" stroke=\"color4\" stroke-width=\"4\"/>\n"
+            + "  <text x=\"10\" y=\"40\" font-size=\"24\" fill=\"color4\">pale named</text>\n"
+            + "  <rect x=\"200\" y=\"100\" width=\"190\" height=\"90\" fill=\"text\"/>\n"
+            + "  <text x=\"210\" y=\"150\" font-size=\"24\">on dark</text>\n  </svg>\n  ```\n");
+        Assert.DoesNotContain(c.Diagnostics, d => d.Code == "KW323");
+        var theme = c.Deck.Theme;
+        var words = c.Slides[0].Elements.OfType<TextElement>().ToList();
+        var named = words.Single(t => t.Text == "pale named").Fill;
+        Assert.NotEqual(c.Slides[0].Elements.OfType<ShapeElement>().First(s => s.Stroke is not null).Stroke, named);   // the line keeps the slot's own color
+        Assert.True(Rgb.Contrast(named, theme.Bg) >= 3);
+        Assert.True(named.B < named.R, $"{named}");                         // still a yellow, only darker
+        Assert.True(Rgb.Contrast(words.Single(t => t.Text == "on dark").Fill, theme.Fg) >= 3);
+    }
+
+    [Fact]
     public void Shapes_and_words_are_fitted_under_the_headline_in_the_deck_s_colors()
     {
         var c = Drawing("<svg viewBox=\"0 0 100 50\">\n<rect x=\"0\" y=\"0\" width=\"50\" height=\"50\" fill=\"blue\"/>\n<line x1=\"50\" y1=\"25\" x2=\"100\" y2=\"25\" stroke=\"emphasis\" stroke-width=\"2\" marker-end=\"url(#a)\"/>\n<text x=\"75\" y=\"45\" font-size=\"6\" text-anchor=\"middle\">Light</text>\n</svg>");
@@ -34,7 +53,7 @@ public class DrawingTests
     [Fact]
     public void A_label_off_the_drawing_on_another_too_small_or_lost_is_reported()
     {
-        var c = Drawing("<svg viewBox=\"0 0 400 200\">\n<text x=\"390\" y=\"20\" font-size=\"20\">Far too far</text>\n<text x=\"10\" y=\"100\" font-size=\"20\">One</text>\n<text x=\"12\" y=\"104\" font-size=\"20\">Two</text>\n<text x=\"10\" y=\"190\" font-size=\"3\">tiny</text>\n<rect x=\"200\" y=\"120\" width=\"190\" height=\"70\" fill=\"text\"/>\n<text x=\"220\" y=\"160\" font-size=\"20\">dark on dark</text>\n<line x1=\"0\" y1=\"60\" x2=\"200\" y2=\"60\" stroke=\"text\"/>\n<text x=\"20\" y=\"66\" font-size=\"20\">crossed</text>\n</svg>");
+        var c = Drawing("<svg viewBox=\"0 0 400 200\">\n<text x=\"390\" y=\"20\" font-size=\"20\">Far too far</text>\n<text x=\"10\" y=\"100\" font-size=\"20\">One</text>\n<text x=\"12\" y=\"104\" font-size=\"20\">Two</text>\n<text x=\"10\" y=\"190\" font-size=\"3\">tiny</text>\n<rect x=\"200\" y=\"120\" width=\"190\" height=\"70\" fill=\"text\"/>\n<text x=\"220\" y=\"160\" font-size=\"20\" fill=\"#333333\">dark on dark</text>\n<line x1=\"0\" y1=\"60\" x2=\"200\" y2=\"60\" stroke=\"text\"/>\n<text x=\"20\" y=\"66\" font-size=\"20\">crossed</text>\n</svg>");
         var codes = c.Diagnostics.Select(d => d.Code).ToList();
         Assert.Contains("KW320", codes);
         Assert.Contains("KW321", codes);

@@ -440,10 +440,16 @@ public sealed partial class SlideLayouter
             var left = p.Anchor switch { "middle" => sx - width / 2, "end" => sx - width, _ => sx };
             var at = left;
             var ink = _p.Fg;
+            var ground = GroundUnder(state, left + width / 2, sy - size * 0.33f);
             foreach (var (run, style, block) in laid)
             {
                 var baseline = sy - run.Shift * size * (run.Shift > 0 ? 0.42f : 0.18f);
-                var runInk = SvgColor(run.Paint.Fill is null or "none" ? "text" : run.Paint.Fill, span, state) ?? _p.Fg;
+                var fill = run.Paint.Fill is null or "none" ? "text" : run.Paint.Fill;
+                var runInk = SvgColor(fill, span, state) ?? _p.Fg;
+                // A color named, not given: the words keep its hue, as dark (or light) as reading them needs; the ink
+                // of words (text, subtext) gives way to the ink that reads on what they sit on, as on a filled box.
+                if (Rgb.Contrast(runInk, ground) < LabelContrast && IsNamedInk(fill))
+                    runInk = fill.Trim() is "text" or "subtext" ? InkOn(ground) : Theme.ReadableOn(runInk, ground, LabelContrast);
                 if (run.Shift == 0) ink = runInk;
                 Draw(block, at, baseline - Baseline(0, style), runInk, span);
                 at += block.Width;
@@ -453,6 +459,25 @@ public sealed partial class SlideLayouter
     }
 
     private static string Collapse(string s) => Regex.Replace(s, @"\s+", " ").Trim();
+
+    /// <summary>How far a drawing's words must stand from what they sit on.</summary>
+    private const double LabelContrast = 3;
+
+    /// <summary>What a point of a drawing sits on: the last filled shape under it, else the slide.</summary>
+    private Rgb GroundUnder(DrawingState state, float x, float y)
+    {
+        var under = state.Filled.LastOrDefault(f => Inside(f.Shape.Points, x, y)).Shape;
+        return under is { Fill: { } g } ? (under.Opacity < 1 ? g.Mix(_p.Bg, 1 - under.Opacity) : g) : _p.Bg;
+    }
+
+    /// <summary>
+    /// Words written in a color by its name (a palette hue, a slot, a role for words): what is asked is the hue,
+    /// so it is made readable. A value given (<c>#RRGGBB</c>, <c>rgb()</c>, black, white) and the grounds
+    /// (background, surface, line) are drawn as written and reported if they read poorly.
+    /// </summary>
+    private static bool IsNamedInk(string fill) =>
+        fill.Trim() is var v && !v.StartsWith('#') && !v.StartsWith("rgb(", StringComparison.Ordinal)
+        && v is not ("black" or "white" or "currentColor" or "background" or "surface" or "line" or "inv-emphasis");
 
     /// <summary>The checks a hand-made drawing needs: words off the drawing, on each other, too small, or lost on what they sit on.</summary>
     private void CheckLabels(DrawingState state, float scale)
@@ -491,11 +516,9 @@ public sealed partial class SlideLayouter
                 _out.Diagnostics.Add(Diagnostic.Warning("KW321", "This label lies across the edge of a filled shape.", l.Span,
                     "Put it wholly inside the shape or wholly outside it."));
             // What the label sits on: the last filled shape under its middle, else the slide.
-            var (cx, cy) = (l.X + l.W / 2, l.Y + l.H / 2);
-            var under = state.Filled.LastOrDefault(f => Inside(f.Shape.Points, cx, cy)).Shape;
-            var ground = under is { Fill: { } g } ? (under.Opacity < 1 ? g.Mix(_p.Bg, 1 - under.Opacity) : g) : _p.Bg;
+            var ground = GroundUnder(state, l.X + l.W / 2, l.Y + l.H / 2);
             var ratio = Rgb.Contrast(l.Ink, ground);
-            if (ratio < 3)
+            if (ratio < LabelContrast)
             {
                 var role = Rgb.Contrast(_p.Fg, ground) >= Rgb.Contrast(_p.Bg, ground) ? "text" : "background";
                 var readable = Theme.ReadableOn(l.Ink, ground);
