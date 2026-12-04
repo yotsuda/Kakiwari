@@ -4,4 +4,4 @@ tsconfig.json
 
 **/*.map
 *.vsix
-images/*.svg
+icon.svg

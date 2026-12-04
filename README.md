@@ -1,4 +1,4 @@
-<img src="editors/vscode/images/icon.png" width="96" alt="" align="right">
+<img src="editors/vscode/icon.png" width="96" alt="" align="right">
 
 # Kakiwari
 
