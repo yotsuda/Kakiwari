@@ -295,6 +295,7 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
         _paletteReported.Clear();
         _glyphsReported.Clear();
         (AreaLeft, AreaWidth, AreaTop, AreaBottom, _inPanel) = (Margin, ContentWidth, Margin, SafeBottom, false);
+        Backdrop();
 
         _bodyStart = -1;
         _use = null;

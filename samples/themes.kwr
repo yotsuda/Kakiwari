@@ -1,0 +1,30 @@
+deck 空はなぜ青いのか
+  theme horizon
+  audience 中学生
+  goal 空の色が光と空気で決まることがわかる
+  time 5m
+
+slide deck/cover
+  point 空はなぜ青く、夕焼けはなぜ赤いのか
+  sub 光と空気がつくる色のしくみ
+
+slide text/statement
+  point 太陽の光には、いろいろな色がまざっている
+
+slide list/cards
+  point 色によって、空気の粒での散らばり方がちがう
+  - 青 @key
+    空気の粒にぶつかって四方へ散る
+  - 緑
+    少しだけ散る
+  - 赤
+    ほとんど散らずにまっすぐ進む
+
+slide chart/column
+  point 波長が短いほど、強く散る
+  - 青 5.5
+  - 緑 3.2
+  - 赤 1.0
+
+slide deck/closing
+  point 空の色は、光と空気の出会いで決まる

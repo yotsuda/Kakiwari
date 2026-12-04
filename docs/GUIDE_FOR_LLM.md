@@ -25,6 +25,25 @@ With no project folder to put it in, give the deck a folder of its own named aft
 (`Documents/Slides/<name>/<name>.kwr`); `kakiwari_proposeDeck` creates the folder, and
 exported files go beside the deck.
 
+### Themes: the backgrounds the slides are drawn on
+
+`theme` in the brief picks a preset theme: the backdrops its slides are drawn on (content slides,
+the cover, a section's divider, the closing slide) and the palette that comes with it.
+
+| theme | backdrop | palette | for |
+|---|---|---|---|
+| `plain` (the default) | none | `paper` | anything |
+| `horizon` | a soft horizon along the bottom, a sun on the cover | `ocean` | lectures, science, explaining |
+| `studio` | a bar down the left edge, small squares at the right | `slate` | reports, proposals, business |
+| `ribbon` | slanted ribbons in the corners | `dusk` | talks, events, stories |
+
+A backdrop is drawn in the deck's colors by role, so a `colors` block repaints it: choose the
+theme for its shapes and the colors for the subject. It keeps to the slide's edges and is faint
+farther in, so it never needs room left for it. A `theme` block can draw its own with `backdrop`
+(`base`, `cover`, `divider`, `closing`) and a ```svg fence (viewBox 0 0 1920 1080, colors as
+roles), or none with `backdrop cover` and nothing under it. In PowerPoint each backdrop is a
+layout of the theme.
+
 ### Colors: roles that color everything on their own
 
 A deck's colors are a `colors` block in the brief (or in a theme), one role a line. Every role

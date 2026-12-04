@@ -42,6 +42,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
         vscode.commands.registerCommand('kakiwari.nextCategory', () => stepKind(1, 'category')),
         vscode.commands.registerCommand('kakiwari.previousCategory', () => stepKind(-1, 'category')),
         vscode.commands.registerCommand('kakiwari.choosePreset', (uri: string, line: number) => choosePreset(uri, line)),
+    vscode.commands.registerCommand('kakiwari.chooseTheme', (uri: string, line: number) => chooseTheme(uri, line)),
         vscode.window.onDidChangeTextEditorSelection(e => {
             if (e.textEditor.document.languageId === 'kakiwari') {
                 preview?.follow(e.textEditor.document.uri.toString(), e.selections[0].active.line);
@@ -124,6 +125,47 @@ async function stepPreset(editor: vscode.TextEditor, line: number, step: number)
     vscode.window.setStatusBarMessage(vscode.l10n.t('Kakiwari: colors {0} ({1}/{2})', answer.name ?? '', answer.place ?? 0, answer.of ?? 0), 2000);
 }
 
+type ThemeInfo = { name: string; description: string; palette: string };
+let themes: ThemeInfo[] | undefined;
+async function themeList(): Promise<ThemeInfo[]> {
+    return themes ??= await client!.sendRequest<ThemeInfo[]>('kakiwari/themes', {});
+}
+
+/** Ctrl+Shift+Down/Up on the brief's `theme` line: the next or previous preset theme, with ends; one edit each. */
+async function stepTheme(editor: vscode.TextEditor, at: { kind: string; range: vscode.Range }, step: number): Promise<void> {
+    const list = await themeList();
+    const i = list.findIndex(t => t.name === at.kind);
+    const j = i < 0 ? 0 : i + step;
+    if (j < 0 || j >= list.length) {
+        vscode.window.setStatusBarMessage(j < 0
+            ? vscode.l10n.t('Kakiwari: {0} is the first theme', at.kind)
+            : vscode.l10n.t('Kakiwari: {0} is the last theme', at.kind), 2000);
+        return;
+    }
+    const next = list[j].name;
+    const ok = await editor.edit(b => b.replace(at.range, next), { undoStopBefore: true, undoStopAfter: true });
+    if (ok) {
+        const p = at.range.start.translate(0, next.length);
+        editor.selection = new vscode.Selection(p, p);
+        vscode.window.setStatusBarMessage(vscode.l10n.t('Kakiwari: theme {0} ({1}/{2})', next, j + 1, list.length), 2000);
+    }
+}
+
+/** The CodeLens over the brief's `theme` line: a theme from the list, with what each is for. */
+async function chooseTheme(uri: string, line: number): Promise<void> {
+    if (!client) return;
+    const list = await themeList();
+    const picked = await vscode.window.showQuickPick(list.map(t => ({ label: t.name, description: t.description })),
+        { placeHolder: vscode.l10n.t('Kakiwari: a theme for the deck (its backgrounds and its palette)') });
+    const document = vscode.workspace.textDocuments.find(d => d.uri.toString() === uri);
+    if (!picked || !document) return;
+    const m = /^(\s+theme +)(\S+)/.exec(document.lineAt(line).text);
+    if (!m) return;
+    const edit = new vscode.WorkspaceEdit();
+    edit.replace(document.uri, new vscode.Range(line, m[1].length, line, m[1].length + m[2].length), picked.label);
+    await vscode.workspace.applyEdit(edit);
+}
+
 async function replaceLines(uri: string, answer: { start?: number; end?: number; text?: string }): Promise<void> {
     if (answer.start === undefined || answer.end === undefined || answer.text === undefined) return;
     const document = vscode.workspace.textDocuments.find(d => d.uri.toString() === uri);
@@ -151,6 +193,9 @@ function kindAt(editor: vscode.TextEditor): { keyword: string; kind: string; ran
     const pos = editor.selection.active;
     const colors = /^(\s*)colors\s*$/.exec(editor.document.lineAt(pos.line).text);
     if (colors) return { keyword: 'colors', kind: '', range: new vscode.Range(pos.line, colors[1].length, pos.line, colors[1].length + 6) };
+    // The brief's `theme <name>` (indented: the top-level `theme` block has no value).
+    const theme = /^(\s+theme +)(\S+)\s*$/.exec(editor.document.lineAt(pos.line).text);
+    if (theme) return { keyword: 'theme', kind: theme[2], range: new vscode.Range(pos.line, theme[1].length, pos.line, theme[1].length + theme[2].length) };
     const m = /^(\s*)(slide|panel)( +)(\S+)/.exec(editor.document.lineAt(pos.line).text);
     if (!m || (m[2] === 'slide') !== (m[1].length === 0)) return undefined;
     const start = m[1].length + m[2].length + m[3].length;
@@ -179,6 +224,10 @@ async function stepKind(step: number, by: 'kind' | 'category'): Promise<void> {
     if (!editor || !client || !at) return;
     if (at.keyword === 'colors') {
         if (by === 'kind') await stepPreset(editor, at.range.start.line, step);
+        return;
+    }
+    if (at.keyword === 'theme') {
+        if (by === 'kind') await stepTheme(editor, at, step);
         return;
     }
     const version = editor.document.version;

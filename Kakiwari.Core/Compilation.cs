@@ -81,7 +81,7 @@ public sealed class Compilation
 
             // A skipped slide is not a page: it has no number, and the pages after it go on without it. A
             // handout slide is a page of the PDF, and numbered as one.
-            var page = new SlideLayout { Index = slide.Index, Background = body.Background, Skipped = slide.Skipped, Handout = slide.Handout, Build = body.Build };
+            var page = new SlideLayout { Index = slide.Index, Background = body.Background, Skipped = slide.Skipped, Handout = slide.Handout, Build = body.Build, Backdrop = body.Backdrop };
             IReadOnlyList<Element> number = slide.Skipped && !slide.Handout ? [] : layouter.PageNumber(slide, ++pageNumber);
             page.Elements.AddRange(body.Elements);
             page.Elements.AddRange(number);
@@ -111,7 +111,9 @@ public sealed class Compilation
         var s = slide.Section;
         var showsSection = slide.Kind.Name == "divider" || (deck.Theme.SectionLabel && slide.Kind.Name != "cover");
         var section = showsSection && s is not null ? $"{s.Ordinal}|{s.Title}|{s.Story?.Plain}" : "";
-        return $"{deck.Theme}|{section}";
+        // The theme prints its colors and names; its backdrops are drawings, so their text goes in as well.
+        var backdrops = string.Join("|", deck.Theme.Backdrops.OrderBy(kv => kv.Key).Select(kv => kv.Key + ":" + string.Join("\n", kv.Value.Lines)));
+        return $"{deck.Theme}|{backdrops}|{section}";
     }
 
     /// <summary>
@@ -122,7 +124,7 @@ public sealed class Compilation
     private static SlideLayout Rebase(SlideLayout layout, Slide slide, bool toZero = false)
     {
         var delta = toZero ? -slide.Node.Position : slide.Node.Position;
-        var moved = new SlideLayout { Index = slide.Index, Background = layout.Background, Build = layout.Build };
+        var moved = new SlideLayout { Index = slide.Index, Background = layout.Background, Build = layout.Build, Backdrop = layout.Backdrop };
         moved.Elements.AddRange(layout.Elements);
         moved.Steps.AddRange(layout.Steps);
         moved.Parts.AddRange(layout.Parts);

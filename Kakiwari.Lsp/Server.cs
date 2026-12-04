@@ -199,6 +199,11 @@ public sealed class Server(JsonRpc rpc)
     /// Ctrl+Shift+Down/Up on a `colors` line: the next or previous preset written into the block (the fixed lines
     /// kept), with ends; a block changed by hand goes to its nearest preset first.
     /// </summary>
+    /// <summary>The preset themes, in the order Ctrl+Shift+Up/Down steps through them, each with what it is for.</summary>
+    [JsonRpcMethod("kakiwari/themes")]
+    public object Themes(JsonElement _) =>
+        Looks.Names.Select(n => Looks.Get(n)!).Select(l => new { name = l.Name, description = Say(l.Description, l.Ja), palette = l.Palette }).ToList();
+
     [JsonRpcMethod("kakiwari/stepPreset")]
     public async Task<object> StepPreset(JsonElement p)
     {
@@ -575,6 +580,22 @@ public sealed class Server(JsonRpc rpc)
                     : slide.Skipped ? Say("skipped · not presented", "skip · 発表しない")
                     : $"p. {++page} / {pages}";
                 lenses.Add(new { range = Range(text, slide.HeaderSpan), command = new { title, command = "" } });
+            }
+            // Over the brief's `theme` line: the theme, what it is for, and how to change it.
+            if (c.Deck.Brief.TryGetValue("theme", out var themeValue) && Looks.Get(themeValue.Plain.Trim()) is { } look)
+            {
+                var line = text.GetLinePosition(themeValue.Span.Start).Line;
+                var colorsWin = c.Deck.Brief.ContainsKey("colors") ? Say(" (its colors: the deck's `colors`)", "（色は deck の colors が優先）") : "";
+                lenses.Add(new
+                {
+                    range = Range(text, new TextSpan(text.LineStart(line), 0)),
+                    command = new
+                    {
+                        title = Say($"Theme: {look.Name}{colorsWin} · Ctrl+Shift+↑/↓ to change · choose…", $"テーマ: {look.Name}{colorsWin} · Ctrl+Shift+↑/↓ で切り替え · 一覧から選ぶ…"),
+                        command = "kakiwari.chooseTheme",
+                        arguments = new object[] { uri, line },
+                    },
+                });
             }
             // Over each `colors` line: choose a preset, which writes every role (the `@fixed` lines kept).
             foreach (var line in ColorsEditor.Blocks(text.Text))

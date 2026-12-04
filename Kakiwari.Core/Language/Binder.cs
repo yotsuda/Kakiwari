@@ -13,6 +13,8 @@ public sealed class Binder
 
     // The theme is composed once the whole file is read: the template, then the brief's palette, then the deck's theme blocks.
     private (string Path, TextSpan Span)? _template;
+    /// <summary>The brief's preset theme (`theme horizon`): what the template and the colors go over.</summary>
+    private Look? _look;
     private Motion? _motion;
 
     private static Diagnostic NoMotion(string name, TextSpan span)
@@ -135,7 +137,12 @@ public sealed class Binder
 
     private void ComposeTheme()
     {
-        var theme = Theme.Get("paper");
+        var look = _look ?? Looks.Get("plain")!;
+        var theme = Theme.Get(look.Palette) with
+        {
+            Look = look.Name,
+            Backdrops = look.Backdrops.ToDictionary(kv => kv.Key, kv => Looks.Listing(kv.Value)),
+        };
         TextSpan? colorsSpan = null;
 
         if (_template is var (templatePath, templateSpan))
@@ -234,6 +241,25 @@ public sealed class Binder
                     theme = theme with { Footer = plain.Length > 0 ? plain : null };
                     break;
 
+                case "backdrop":
+                    if (!Looks.Roles.Contains(plain))
+                        report(Diagnostic.Error("KW206", $"There is no backdrop for `{plain}`.", valueSpan, "Backdrops: " + string.Join(", ", Looks.Roles.Select(r => $"`{r}`")) + "."));
+                    else if (child.ChildNodes().FirstOrDefault(n => n.Kind == SyntaxKind.CodeBlock) is { } fence)
+                    {
+                        var backdrops = theme.Backdrops.ToDictionary(kv => kv.Key, kv => kv.Value);
+                        backdrops[plain] = ReadCode(fence);
+                        theme = theme with { Backdrops = backdrops };
+                    }
+                    else if (child.ChildNodes().Any())
+                        report(Diagnostic.Error("KW202", $"`backdrop {plain}` takes a ```svg fence under it.", valueSpan));
+                    else
+                    {
+                        // `backdrop cover` with nothing under it: that slide has no backdrop.
+                        var backdrops = theme.Backdrops.Where(kv => kv.Key != plain).ToDictionary(kv => kv.Key, kv => kv.Value);
+                        theme = theme with { Backdrops = backdrops };
+                    }
+                    break;
+
                 case "section-label":
                     if (plain is "on" or "off") theme = theme with { SectionLabel = plain == "on" };
                     else report(Diagnostic.Error("KW206", "`section-label` is `on` or `off`.", valueSpan));
@@ -319,6 +345,15 @@ public sealed class Binder
             {
                 case "template":
                     _template = (plain, text.Span);
+                    break;
+                case "theme":
+                    if (Looks.Get(plain) is { } look) _look = look;
+                    else
+                    {
+                        var s = Spec.Suggest(plain, Looks.Names);
+                        _diagnostics.Add(Diagnostic.Error("KW206", $"There is no theme `{plain}`.", text.Span,
+                            (s is not null ? $"Did you mean `{s}`? " : "") + "Themes: " + string.Join(", ", Looks.Names.Select(n => $"`{n}`")) + "."));
+                    }
                     break;
                 case "motion":
                     if (Motion.Get(plain) is { } motion) _motion = motion;

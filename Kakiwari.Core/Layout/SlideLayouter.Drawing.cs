@@ -84,6 +84,31 @@ public sealed partial class SlideLayouter
         return (x0, y0, w, h);
     }
 
+    /// <summary>
+    /// The theme's backdrop for this kind of slide (base, cover, divider, closing; none on a photo), drawn first,
+    /// under everything, over the whole slide, in this slide's colors. What it says about itself is not the
+    /// slide's to report: the presets are held to their rules by tests.
+    /// </summary>
+    private void Backdrop()
+    {
+        var role = _slide.Kind.Name switch
+        {
+            "photo" => null,
+            "cover" or "divider" or "closing" => _slide.Kind.Name,
+            _ => "base",
+        };
+        if (role is null || !deck.Theme.Backdrops.TryGetValue(role, out var code) || ParseSvg(code, []) is not { } svg) return;
+        var (vx, vy, vw, vh) = ViewBox(svg);
+        var (sx, sy) = (W / vw, H / vh);
+        var state = new DrawingState { Code = code, Frame = (0, 0, W, H), Root = svg };
+        var matrix = new Affine(sx, 0, 0, sy, -vx * sx, -vy * sy);
+        var paint = new Paint(null, null, 1, 1, false, false, false, 16, false, "start", "auto");
+        var findings = _out.Diagnostics.Count;
+        foreach (var child in svg.Elements()) DrawSvg(child, matrix, paint, state);
+        _out.Diagnostics.RemoveRange(findings, _out.Diagnostics.Count - findings);
+        _out.Backdrop = _out.Elements.Count;
+    }
+
     /// <summary>The fence read as SVG, or the reason it cannot be, at its line.</summary>
     private static XElement? ParseSvg(CodeListing code, List<Diagnostic> diagnostics)
     {

@@ -158,6 +158,8 @@ public sealed class SlideLayout
     public required Rgb Background { get; init; }
     public List<Element> Elements { get; } = [];
     public List<Diagnostic> Diagnostics { get; } = [];
+    /// <summary>How many of the first elements are the theme's backdrop, drawn under the rest.</summary>
+    public int Backdrop { get; set; }
 
     /// <summary>
     /// The steps of a slide marked <c>@build</c>, each the whole picture at that step (the last of

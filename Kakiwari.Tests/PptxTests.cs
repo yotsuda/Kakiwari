@@ -47,6 +47,28 @@ public class PptxTests
     }
 
     [Fact]
+    public void A_theme_s_backdrops_become_layouts_the_slides_stand_on()
+    {
+        var c = Compilation.Create("deck d\n  theme horizon\n\nslide deck/cover\n  point Title\n\nslide text/statement\n  point One\n\nslide text/statement\n  point Two\n\nslide deck/closing\n  point Ask\n");
+        using var stream = new MemoryStream();
+        PptxWriter.Write(c, stream);
+        stream.Position = 0;
+        using var document = PresentationDocument.Open(stream, false);
+        var errors = new OpenXmlValidator(DocumentFormat.OpenXml.FileFormatVersions.Office2019).Validate(document)
+            .Select(e => $"{e.Part?.Uri} {e.Path?.XPath}: {e.Description}").ToList();
+        Assert.True(errors.Count == 0, string.Join("\n", errors.Take(10)));
+        var master = document.PresentationPart!.SlideMasterParts.Single();
+        var names = master.SlideLayoutParts.Select(l => l.SlideLayout.CommonSlideData!.Name!.Value).ToList();
+        // The plain layout, and one for each backdrop the deck draws on: cover, base (both statements), closing.
+        Assert.Equal(["Kakiwari", "Kakiwari base", "Kakiwari closing", "Kakiwari cover"], names.Order().ToList());
+        foreach (var slide in document.PresentationPart.SlideParts)
+        {
+            Assert.Null(slide.Slide.CommonSlideData!.Background);              // the ground is the layout's
+            Assert.NotEqual("Kakiwari", slide.SlideLayoutPart!.SlideLayout.CommonSlideData!.Name!.Value);
+        }
+    }
+
+    [Fact]
     public void Text_stays_one_editable_box_per_block_with_the_layout_line_breaks()
     {
         using var stream = Export("kakiwari.kwr", out _);

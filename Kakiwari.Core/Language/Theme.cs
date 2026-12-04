@@ -105,6 +105,10 @@ public sealed record Theme(string Name, Rgb Bg, Rgb Bg2, Rgb Fg, Rgb Muted, Rgb 
     /// <summary>The logo for the accent tone, where the usual one would vanish. Without it, accent slides show no logo.</summary>
     public string? LogoInversePath { get; init; }
     public string? Footer { get; init; }
+    /// <summary>The preset theme the deck starts from (`theme horizon` in the brief): its name.</summary>
+    public string Look { get; init; } = "plain";
+    /// <summary>The backgrounds drawn under each kind of slide (base, cover, divider, closing), as SVG fences.</summary>
+    public IReadOnlyDictionary<string, CodeListing> Backdrops { get; init; } = new Dictionary<string, CodeListing>();
     public bool SectionLabel { get; init; }
 
     /// <summary>The palette: its six colors are what a chart's series, a pie's slices and parallel items take, and what <c>@color</c> names.</summary>

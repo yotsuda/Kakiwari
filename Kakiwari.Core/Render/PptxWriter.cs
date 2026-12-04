@@ -43,7 +43,30 @@ public static class PptxWriter
         var layout = master.AddNewPart<SlideLayoutPart>();
         layout.AddPart(master);
         Feed(layout, $"<p:sldLayout {Ns} preserve=\"1\"><p:cSld name=\"Kakiwari\">{EmptyTree}</p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sldLayout>");
-        Feed(master, $"<p:sldMaster {Ns}><p:cSld>{EmptyTree}</p:cSld>{ColorMap}<p:sldLayoutIdLst><p:sldLayoutId id=\"2147483649\" r:id=\"{master.GetIdOfPart(layout)}\"/></p:sldLayoutIdLst></p:sldMaster>");
+        var layouts = new List<SlideLayoutPart> { layout };
+        // The theme's backdrops become layouts, one for each backdrop on its ground (the cover's, a divider's …),
+        // so that PowerPoint shows them as the theme's and a slide made there can take one. A slide drawn on one
+        // leaves its backdrop and its ground to the layout.
+        var byBackdrop = new Dictionary<string, SlideLayoutPart>();
+        var keyShapes = new Shapes(fonts, layout);
+        SlideLayoutPart? LayoutOf(SlideLayout slide, string role)
+        {
+            if (slide.Backdrop == 0) return null;
+            var backdrop = slide.Elements.Take(slide.Backdrop).ToList();
+            var key = Hex(slide.Background) + string.Concat(backdrop.Select(e => keyShapes.Xml(e, 0)));
+            if (byBackdrop.TryGetValue(key, out var found)) return found;
+            var part = master.AddNewPart<SlideLayoutPart>();
+            part.AddPart(master);
+            var shapes = new Shapes(fonts, part);
+            foreach (var e in backdrop) shapes.Add(e);
+            var name = byBackdrop.Values.Count(v => v.Annotation<string>() == role) is var n and > 0 ? $"{role} {n + 1}" : role;
+            part.AddAnnotation(role);
+            Feed(part, $"<p:sldLayout {Ns} preserve=\"1\"><p:cSld name=\"Kakiwari {Escape(name)}\"><p:bg><p:bgPr>{Solid(slide.Background)}<a:effectLst/></p:bgPr></p:bg>"
+                + EmptyTree.Replace("</p:spTree>", shapes + "</p:spTree>") + "</p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sldLayout>");
+            byBackdrop[key] = part;
+            layouts.Add(part);
+            return part;
+        }
 
         var notesMaster = presentation.AddNewPart<NotesMasterPart>();
         var notesTheme = notesMaster.AddNewPart<ThemePart>();
@@ -54,8 +77,10 @@ public static class PptxWriter
         for (var i = 0; i < compilation.Slides.Count; i++)
         {
             var slidePart = presentation.AddNewPart<SlidePart>();
-            slidePart.AddPart(layout);
-            Feed(slidePart, SlideXml(compilation.Slides[i], fonts, slidePart, deck.Theme.Motion));
+            var role = deck.Slides[i].Kind.Name is "cover" or "divider" or "closing" ? deck.Slides[i].Kind.Name : "base";
+            var own = LayoutOf(compilation.Slides[i], role);
+            slidePart.AddPart(own ?? layout);
+            Feed(slidePart, SlideXml(compilation.Slides[i], fonts, slidePart, deck.Theme.Motion, own is not null));
 
             if (deck.Slides[i].Field("note") is { } note)
             {
@@ -66,6 +91,10 @@ public static class PptxWriter
             }
             slideIds.Append(CultureInfo.InvariantCulture, $"<p:sldId id=\"{256 + i}\" r:id=\"{presentation.GetIdOfPart(slidePart)}\"/>");
         }
+
+        Feed(master, $"<p:sldMaster {Ns}><p:cSld>{EmptyTree}</p:cSld>{ColorMap}<p:sldLayoutIdLst>"
+            + string.Concat(layouts.Select((l, k) => $"<p:sldLayoutId id=\"{2147483649L + k}\" r:id=\"{master.GetIdOfPart(l)}\"/>"))
+            + "</p:sldLayoutIdLst></p:sldMaster>");
 
         Feed(presentation, $"<p:presentation {Ns} saveSubsetFonts=\"1\">"
             + $"<p:sldMasterIdLst><p:sldMasterId id=\"2147483648\" r:id=\"{presentation.GetIdOfPart(master)}\"/></p:sldMasterIdLst>"
@@ -108,7 +137,7 @@ public static class PptxWriter
 
     // ---- a slide --------------------------------------------------------------------------------
 
-    private sealed class Shapes(FontSet fonts, SlidePart part)
+    private sealed class Shapes(FontSet fonts, OpenXmlPart part)
     {
         private StringBuilder _xml = new();
         private readonly Dictionary<string, string> _images = [];
@@ -291,7 +320,12 @@ public static class PptxWriter
                     "image/png" => (i.Image.Data, ImagePartType.Png),
                     _ => (ToPng(i.Image.Data), ImagePartType.Png), // WebP, GIF: PowerPoint is safest with PNG
                 };
-                var image = part.AddImagePart(type);
+                var image = part switch
+                {
+                    SlidePart slide => slide.AddImagePart(type),
+                    SlideLayoutPart layout => layout.AddImagePart(type),
+                    _ => throw new InvalidOperationException("Images go on a slide or a layout."),
+                };
                 using (var s = new MemoryStream(data)) image.FeedData(s);
                 rel = part.GetIdOfPart(image);
                 _images[i.Image.Path] = rel;
@@ -347,19 +381,22 @@ public static class PptxWriter
         }
     }
 
-    private static string SlideXml(SlideLayout slide, FontSet fonts, SlidePart part, Motion motion)
+    /// <param name="onLayout">The slide's backdrop and ground are its layout's: neither is written on the slide.</param>
+    private static string SlideXml(SlideLayout slide, FontSet fonts, SlidePart part, Motion motion, bool onLayout)
     {
         var shapes = new Shapes(fonts, part);
         string drawn, timing = "";
+        var skip = onLayout ? slide.Backdrop : 0;
+        var steps = slide.Steps.Select(s => (IReadOnlyList<Element>)s.Skip(skip).ToList()).ToList();
         if (slide.Steps.Count < 2)
         {
-            foreach (var e in slide.Elements) shapes.Add(e);
+            foreach (var e in slide.Elements.Skip(skip)) shapes.Add(e);
             drawn = shapes.ToString();
         }
         else
         {
             // A built slide: every shape any step shows, and on each click the ones that come and go.
-            var (elements, order, clicks) = Plan(slide.Steps, e => shapes.Xml(e, 0));
+            var (elements, order, clicks) = Plan(steps, e => shapes.Xml(e, 0));
             var spid = new int[elements.Count];
             var xml = new StringBuilder();
             for (var k = 0; k < order.Count; k++)
@@ -378,7 +415,8 @@ public static class PptxWriter
         }
         var tree = EmptyTree.Replace("</p:spTree>", drawn + "</p:spTree>");
         var hidden = slide.Skipped ? " show=\"0\"" : "";  // @skip: a hidden slide, kept but not shown
-        return $"<p:sld {Ns}{hidden}><p:cSld><p:bg><p:bgPr>{Solid(slide.Background)}<a:effectLst/></p:bgPr></p:bg>{tree}</p:cSld>"
+        var ground = onLayout ? "" : $"<p:bg><p:bgPr>{Solid(slide.Background)}<a:effectLst/></p:bgPr></p:bg>";
+        return $"<p:sld {Ns}{hidden}><p:cSld>{ground}{tree}</p:cSld>"
             + $"<p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr>{timing}</p:sld>";
     }
 
