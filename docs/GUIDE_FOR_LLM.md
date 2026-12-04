@@ -47,9 +47,10 @@ brown, gray). Write only what you need, and what is not written is made to go wi
 corporate color as `emphasis`, and the other five are made around the color wheel (its complement
 first); any of the grounds and text (`background`, `surface`, `text`, …), and the others are made so
 that the text and subtext read on both grounds (a dark surface makes a dark deck with light text).
-Only two written colors that cannot read together are reported (KW205): what is written is kept. Each of the six answers to the color name it is nearest (`@color(orange)`
-is whichever of the six is most orange). `@fixed` at the end of a line tells the editor to keep that
-color when a person changes another and the editor adjusts the rest; to the deck it means nothing.
+A written color still gives way where it cannot read with the rest (the text before the grounds),
+unless it is `@fixed`; only fixed colors that cannot read together are reported (KW205). Each of the six answers to the color name it is nearest (`@color(orange)`
+is whichever of the six is most orange). `@fixed` at the end of a line keeps that color as written:
+it never gives way, and the editor does not touch it when a person changes another color.
 
 ```kakiwari
 deck Quarterly review

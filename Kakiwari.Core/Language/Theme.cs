@@ -193,7 +193,8 @@ public sealed record Theme(string Name, Rgb Bg, Rgb Bg2, Rgb Fg, Rgb Muted, Rgb 
     /// </list>
     /// What is written stays as written. Returns the keys the palette has no slot for (`mono` has one).
     /// </summary>
-    public (Theme Theme, List<string> Missing) WithAuthored(IReadOnlyList<(string Key, Rgb Color, string? Name)> written)
+    /// <param name="fixedKeys">The roles that must stay as written (`@fixed`); any other written color is moved when it cannot read with the rest.</param>
+    public (Theme Theme, List<string> Missing) WithAuthored(IReadOnlyList<(string Key, Rgb Color, string? Name)> written, IReadOnlySet<string>? fixedKeys = null)
     {
         var t = this;
         var missing = new List<string>();
@@ -231,6 +232,35 @@ public sealed record Theme(string Name, Rgb Bg, Rgb Bg2, Rgb Fg, Rgb Muted, Rgb 
                 t = t.WithColor("subtext", muted)!;
             }
             if (!keys.Contains("line")) t = t.WithColor("line", t.Bg.Mix(t.Fg, 0.18))!;
+
+            // What is written but not fixed gives way where it cannot read with the rest: the text first, then the
+            // surface, then the background; the subtext after. Only fixed colors that cannot read together are left
+            // as they are, for KW205 to report.
+            bool Fixed(string role) => fixedKeys?.Contains(role) == true;
+            double Reads(Rgb c) => Math.Min(Rgb.Contrast(c, t.Bg), Rgb.Contrast(c, t.Bg2));
+            if (Reads(t.Fg) < 4.5 && !Fixed("text"))
+                t = t.WithColor("text", new[] { Darkest(), Lightest() }.MaxBy(Reads))!;
+            // The two grounds apart (a light background, a dark surface): one follows the other. The one still as a preset
+            // has it is taken as untouched and follows the one just chosen; else the surface follows the background.
+            static bool AsPreset(string role, Rgb c) => Hues.Names.Any(n => Hues.Preset(n)!.Any(l => l.Role == role && l.Color == c));
+            var order = AsPreset("background", t.Bg) && !AsPreset("surface", t.Bg2) ? new[] { "background", "surface" } : ["surface", "background"];
+            foreach (var role in order)
+            {
+                if (Reads(t.Fg) >= 4.5 || Fixed(role)) continue;
+                if (role == "surface") t = t.WithColor("surface", t.Bg.Mix(t.Fg, t.Bg.Luminance > 0.2 ? 0.06 : 0.08))!;
+                else
+                {
+                    var darkSurface = t.Bg2.Luminance < 0.2;
+                    t = t.WithColor("background", t.Bg2.Mix(darkSurface ? new Rgb(0, 0, 0) : new Rgb(255, 255, 255), darkSurface ? 0.3 : 0.55))!;
+                }
+                if (Reads(t.Fg) < 4.5 && !Fixed("text")) t = t.WithColor("text", new[] { Darkest(), Lightest() }.MaxBy(Reads))!;
+            }
+            if (Reads(t.Muted) < 4.5 && !Fixed("subtext"))
+            {
+                var muted = t.Fg.Mix(t.Bg, 0.38);
+                for (var i = 0; i < 10 && Reads(muted) < 4.6; i++) muted = muted.Mix(t.Fg, 0.12);
+                t = t.WithColor("subtext", muted)!;
+            }
         }
 
         var slots = Hues.SlotNames.ToList();

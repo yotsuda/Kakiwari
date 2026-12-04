@@ -60,6 +60,13 @@ public class ColorsEditorTests
         var t = adjusted.Deck.Theme;
         Assert.True(Rgb.Contrast(t.Fg, t.Bg2) >= 4.5 && Rgb.Contrast(t.Fg, t.Bg) >= 4.5);   // the text reads on both grounds
 
+        // Before the editor has adjusted anything, the deck already reads: the text, not fixed, gives way.
+        var unadjusted = Compilation.Create(changed);
+        Assert.DoesNotContain(unadjusted.Diagnostics, d => d.Code == "KW205");
+        Assert.Equal(Rgb.Parse("#106448"), unadjusted.Deck.Theme.Bg2);   // the color just written stays
+        // Only fixed colors that cannot read together are reported.
+        Assert.Contains(Compilation.Create(changed.Replace("surface #106448", "surface #106448 @fixed").Replace("text #1F1D1A", "text #1F1D1A @fixed")).Diagnostics, d => d.Code == "KW205");
+
         // Written by hand alone, the deck makes the same: the surface written, the rest made to read.
         var alone = Compilation.Create("deck d\n  colors\n    surface #106448\n\nslide text/statement\n  point p\n");
         Assert.DoesNotContain(alone.Diagnostics, d => d.Code == "KW205");

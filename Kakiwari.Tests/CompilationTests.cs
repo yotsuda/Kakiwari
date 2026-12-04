@@ -72,7 +72,7 @@ public class CompilationTests
     [Fact]
     public void Poor_accent_contrast_is_flagged()
     {
-        var c = Compile("theme\n  colors\n    background #FFFFFF\n    text #F0E8D0\n\nslide text/statement\n  point p");   // both written: kept, so reported
+        var c = Compile("theme\n  colors\n    background #FFFFFF @fixed\n    text #F0E8D0 @fixed\n\nslide text/statement\n  point p");   // both fixed: kept, so reported
         Assert.Contains(c.Diagnostics, d => d.Code == "KW205");
     }
 

@@ -43,7 +43,7 @@ public static class ColorsEditor
         if (Hues.Get(preset) is not { } hues || Hues.Preset(preset) is not { } lines) return null;
         var (all, indent, start, end) = Read(text, colorsLine);
         var kept = all.Where(e => e.Fixed).ToList();
-        var theme = Theme.Get(hues).WithAuthored(kept.Select(e => (e.Role, e.Color, e.Name)).ToList()).Theme;
+        var theme = Theme.Get(hues).WithAuthored(kept.Select(e => (e.Role, e.Color, e.Name)).ToList(), kept.Select(e => e.Role).ToHashSet()).Theme;
         var roles = lines.Select(l => l.Role).Concat(kept.Select(e => e.Role)).Distinct().ToList();
         var body = string.Join("\n", roles.Select(role =>
             kept.FirstOrDefault(e => e.Role == role) is { } k ? Format(indent, k, true) : Format(indent, role, theme)));
@@ -61,12 +61,13 @@ public static class ColorsEditor
         var (all, indent, start, end) = Read(text, colorsLine);
         if (all.FirstOrDefault(e => e.Line == changedLine) is not { Fixed: false } changed) return null;
         // Where things stand now, every line written; then what the change and the fixed lines say, the rest made again.
-        var now = Theme.Get("paper").WithAuthored(all.Select(e => (e.Role, e.Color, e.Name)).ToList()).Theme;
+        var now = Theme.Get("paper").WithAuthored(all.Select(e => (e.Role, e.Color, e.Name)).ToList(), all.Where(e => e.Fixed || e == changed).Select(e => e.Role).ToHashSet()).Theme;
         // Only the changed color's own group goes with it: a ground changed, the grounds and text are made again
         // and the six stay; one of the six changed, the other six are made again and the grounds stay.
         static bool OfTheSix(string role) => Hues.SlotOf(role) is not null;
         var anchors = all.Where(e => e.Fixed || e == changed || OfTheSix(e.Role) != OfTheSix(changed.Role)).Select(e => (e.Role, e.Color, e.Name)).ToList();
-        var theme = now.WithAuthored(anchors).Theme;
+        // The changed color and the fixed ones stay; the rest of the group gives way to them.
+        var theme = now.WithAuthored(anchors, all.Where(e => e.Fixed || e == changed).Select(e => e.Role).ToHashSet()).Theme;
         var body = string.Join("\n", all.Select(e =>
             e.Fixed || e == changed || OfTheSix(e.Role) != OfTheSix(changed.Role) ? Format(indent, e, e.Fixed) : Format(indent, e.Role, theme)));
         var old = string.Join("\n", text.Split('\n').Skip(start).Take(end - start).Select(l => l.TrimEnd('\r')));

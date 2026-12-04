@@ -95,7 +95,7 @@ public class ThemeTests : IDisposable
     public void Findings_in_a_template_point_at_the_template_line()
     {
         var deck = "deck d\n  template t.kwt\n\nslide text/statement\n  point p";
-        var c = Compile(deck, "theme\n  colors\n    emphsis #112233\n    background #FFFFFF\n    text #EEEEEE\n");
+        var c = Compile(deck, "theme\n  colors\n    emphsis #112233\n    background #FFFFFF @fixed\n    text #EEEEEE @fixed\n");
         var unknown = Assert.Single(c.Diagnostics, d => d.Code == "KW201");
         Assert.StartsWith("t.kwt:3:", unknown.Message);
         Assert.Equal("Did you mean `emphasis`?", unknown.Hint);
