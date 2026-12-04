@@ -17,6 +17,33 @@ public class McpTests : IDisposable
     private static string Text(IEnumerable<ContentBlock> blocks) => string.Join("\n", blocks.OfType<TextContentBlock>().Select(b => b.Text));
 
     [Fact]
+    public void The_palette_tool_lists_the_presets_and_builds_one_around_the_colors_given()
+    {
+        string Said(IEnumerable<ModelContextProtocol.Protocol.ContentBlock> blocks) => string.Concat(blocks.OfType<ModelContextProtocol.Protocol.TextContentBlock>().Select(b => b.Text));
+        var list = Said(DeckTools.Palette());
+        Assert.All(Kakiwari.Language.Hues.Names, n => Assert.Contains($"### {n}:", list));
+        Assert.Contains("Themes: horizon", list);
+
+        // A brand color too light to carry words on a light ground: kept, reported, and a deeper one of its hue offered.
+        var built = Said(DeckTools.Palette([new PaletteColor("emphasis", "#00A86B")], sheet: false));
+        Assert.Contains("emphasis #00A86B @fixed", built);
+        Assert.Contains("## Next", built);
+        // The block goes into a deck as it is, and the colors made stand on the ground.
+        var block = System.Text.RegularExpressions.Regex.Match(built, "```kakiwari\n(.*?)```", System.Text.RegularExpressions.RegexOptions.Singleline).Groups[1].Value;
+        var c = Compilation.Create("deck d\n" + block + "\nslide text/statement\n  point p\n");
+        Assert.DoesNotContain(c.Diagnostics, d => d.Severity == Severity.Error);
+        foreach (var slot in new[] { "color2", "color3", "color4", "color5" })
+            Assert.True(Kakiwari.Language.Rgb.Contrast(c.Deck.Theme.Hues.Area(slot)!.Value, c.Deck.Theme.Bg) >= 2.95, $"{slot} made too faint");
+
+        // On a dark ground the brand color reads: nothing to offer.
+        var dark = Said(DeckTools.Palette([new PaletteColor("background", "#101418"), new PaletteColor("emphasis", "#00A86B")], sheet: false));
+        Assert.DoesNotContain("## Next", dark);
+        Assert.Contains("from `", dark);
+        Assert.Contains("not a role", Said(DeckTools.Palette([new PaletteColor("accent", "#00A86B")])));
+    }
+
+
+    [Fact]
     public void A_new_deck_is_opened_in_VS_Code_when_the_server_was_given_its_command()
     {
         if (!OperatingSystem.IsWindows()) return;

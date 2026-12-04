@@ -27,6 +27,7 @@ public class WordsTests
         var source = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "Kakiwari.Lsp", "Server.cs"));
         var said = Regex.Matches(source, @"_words(?:\[|\.Format\()""((?:[^""\\]|\\.)*)""").Select(m => Regex.Unescape(m.Groups[1].Value))
             .Concat(Looks.Names.Select(n => Looks.Get(n)!.Description))
+            .Concat(Hues.Names.Select(Hues.Describe))
             .ToHashSet();
         foreach (var language in Words.Languages)
         {

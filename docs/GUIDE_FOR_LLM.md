@@ -74,6 +74,13 @@ layout of the theme, and the deck's colors are the theme's colors: changing them
 A deck's colors are a `colors` block in the brief (or in a theme), one role a line. Every role
 colors its things by itself: you do not color anything, the roles do.
 
+To choose them, ask `kakiwari_palette`. With nothing given it lists the presets (their ground,
+their eight colors, the themes that use them). Given the colors that must stay (a brand color as
+`emphasis`, a dark `background` for a dim room), it makes the rest go with them and returns the
+whole block, the contrast of every pair that must read, what to do when a given color does not
+carry words (the same hue deep enough), and a picture of sample slides. Paste the block under
+`deck` with kakiwari_proposeDeck. A deck without a `colors` block takes its theme's palette.
+
 | role | what takes it |
 |---|---|
 | `background` | the slide |

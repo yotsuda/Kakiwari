@@ -304,8 +304,9 @@ public sealed record Theme(string Name, Rgb Bg, Rgb Bg2, Rgb Fg, Rgb Muted, Rgb 
                 var h = candidates.FirstOrDefault(c => fixedHues.Concat(made).All(f => Apart(c, f) >= 25), double.NaN);
                 if (double.IsNaN(h)) h = (h0 + 37 * (made.Count + 1)) % 360;
                 made.Add(h);
+                // Made to stand on the ground (3:1, as lines and areas need); the emphasis also to carry words.
                 var color = Rgb.FromHsl(h, sat, lit);
-                if (slot == "emphasis") color = Readable(color, t.Bg);
+                color = slot == "emphasis" ? Readable(color, t.Bg) : ReadableOn(color, t.Bg, 3.0);
                 newAreas[slot] = color;
             }
             t = t with { Hues = t.Hues with { Colors = newAreas, Areas = newAreas } };
@@ -429,6 +430,24 @@ public sealed record Hues(string Name, IReadOnlyDictionary<string, Rgb> Colors, 
 {
     /// <summary>The preset color sets the editor offers for a <c>colors</c> block; `paper` is what a deck has without one.</summary>
     public static readonly IReadOnlyList<string> Names = ["calm", "classic", "dusk", "ember", "field", "ink", "night", "ocean", "paper", "sakura", "slate", "vivid"];
+
+    /// <summary>What each preset is: its ground and its five, in English (the editor shows it in its language).</summary>
+    public static string Describe(string name) => name switch
+    {
+        "paper" => "warm light (the default): red, blue, green, yellow, orange",
+        "field" => "cool light: green, blue, orange, red, yellow",
+        "classic" => "neutral light: blue, orange, green, red, yellow",
+        "calm" => "soft light: blue, orange, green, red, teal",
+        "vivid" => "white, saturated: blue, orange, green, red, yellow",
+        "ocean" => "cool light, sea and sand: blue, teal, yellow, orange, red",
+        "slate" => "quiet light, business: blue, teal, orange, green, red",
+        "dusk" => "warm light, evening: pink, orange, yellow, blue, red",
+        "sakura" => "pale light, pastel: pink, blue, green, yellow, purple",
+        "ember" => "dark, warm: orange, yellow, red, blue, green",
+        "night" => "dark, cool: blue, orange, green, red, yellow",
+        "ink" => "dark: orange, blue, green, red, yellow",
+        _ => "",
+    };
 
     /// <summary>
     /// A preset as the lines of a <c>colors</c> block: eight colors, as a PowerPoint theme shows them, the background,

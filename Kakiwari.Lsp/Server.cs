@@ -234,26 +234,7 @@ public sealed class Server(JsonRpc rpc)
 
     /// <summary>The presets the editor offers over a `colors` line, with what each looks like.</summary>
     [JsonRpcMethod("kakiwari/presets")]
-    public object Presets(JsonElement _) => Hues.Names.Select(n => new
-    {
-        name = n,
-        description = n switch
-        {
-            "paper" => _words["warm light (the default): red, blue, green, yellow, orange"],
-            "field" => _words["cool light: green, blue, orange, red, yellow"],
-            "classic" => _words["neutral light: blue, orange, green, red, yellow"],
-            "calm" => _words["soft light: blue, orange, green, red, teal"],
-            "vivid" => _words["white, saturated: blue, orange, green, red, yellow"],
-            "ocean" => _words["cool light, sea and sand: blue, teal, yellow, orange, red"],
-            "slate" => _words["quiet light, business: blue, teal, orange, green, red"],
-            "dusk" => _words["warm light, evening: pink, orange, yellow, blue, red"],
-            "sakura" => _words["pale light, pastel: pink, blue, green, yellow, purple"],
-            "ember" => _words["dark, warm: orange, yellow, red, blue, green"],
-            "night" => _words["dark, cool: blue, orange, green, red, yellow"],
-            "ink" => _words["dark: orange, blue, green, red, yellow"],
-            _ => "",
-        },
-    }).ToArray();
+    public object Presets(JsonElement _) => Hues.Names.Select(n => new { name = n, description = _words[Hues.Describe(n)] }).ToArray();
 
     /// <summary>A preset's `colors` block as a new deck takes it (indented under `deck`): its lines, `colors` first.</summary>
     [JsonRpcMethod("kakiwari/presetLines")]

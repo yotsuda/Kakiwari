@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Text;
+using Kakiwari.Language;
 using Kakiwari.Render;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
@@ -18,6 +19,11 @@ public sealed record DeckSlideOp(
     [property: Description("The slide number as kakiwari_readDeck's story shows it. For `insert`, the new slides go after it (0: before the first).")] int Slide,
     [property: Description("For `replace` and `insert`: one or more whole slides (`slide ...` with its lines), or a `section` with its slides.")] string? Text = null,
     [property: Description("For `move`: the number the slide will have afterwards.")] int To = 0);
+
+/// <summary>A color a palette must keep as it is; see <see cref="DeckTools.Palette"/>.</summary>
+public sealed record PaletteColor(
+    [property: Description("The role: `background`, `text`, `emphasis`, `inv-emphasis` (the emphasis on an inverse page), or `color2` … `color5`.")] string Role,
+    [property: Description("`#RRGGBB`.")] string Color);
 
 /// <summary>
 /// The tools an AI writes decks with. Writing goes through <see cref="ProposeDeck"/>, which compiles
@@ -44,6 +50,7 @@ public static class DeckTools
         + "(a Kakiwari deck is a file the user keeps, and exports to PowerPoint, one HTML page, or PDF). "
         + "Read kakiwari_readGuide (part `write`, then `kinds`) once before writing the first deck. Write and change decks only with kakiwari_proposeDeck, "
         + "which checks the deck and writes it only if it has no errors; read one with kakiwari_readDeck. "
+        + "kakiwari_palette chooses its colors: the presets, or a whole palette made around a brand's color, with its contrast checked. "
         + "kakiwari_export hands the deck on: an editable PowerPoint file, one HTML file to open in any browser, or a PDF.";
 
     [McpServerTool(Name = "kakiwari_readGuide", ReadOnly = true, Idempotent = true)]
@@ -226,6 +233,89 @@ public static class DeckTools
         {
             return false;
         }
+    }
+
+    private static readonly string[] PaletteRoles = ["background", "text", "emphasis", "inv-emphasis", "color2", "color3", "color4", "color5"];
+
+    [McpServerTool(Name = "kakiwari_palette", ReadOnly = true, Idempotent = true)]
+    [Description("Chooses a deck's colors. With nothing given: the preset palettes, each with its ground, its eight colors and the themes "
+        + "that use it. With `colors` (the ones that must stay: a brand's, a subject's) and/or `from` (a preset): a whole `colors` block, the "
+        + "given colors kept (`@fixed`) and the rest made to go with them as the editor does, with the contrast of every pair that must read "
+        + "and a picture of sample slides in it. Put the block under `deck` (replacing a `colors` there) with kakiwari_proposeDeck. "
+        + "Choose the theme first (kakiwari_readGuide): its palette is the usual start.")]
+    public static IEnumerable<ContentBlock> Palette(
+        [Description("Colors that must be as they are, by role. Usually one or two: the brand color as `emphasis`, a dark `background` for a dim room.")] PaletteColor[]? colors = null,
+        [Description("The preset the rest is made from (a theme's palette, or one from the list). Default: the preset nearest the colors given, light or dark as their background.")] string? from = null,
+        [Description("Return a picture of sample slides in the palette (default true).")] bool sheet = true)
+    {
+        if ((colors is null || colors.Length == 0) && from is null)
+        {
+            var list = new StringBuilder("## The preset palettes\n\nEach: its ground and five, the themes whose palette it is, and its `colors` block.\n");
+            foreach (var name in Hues.Names)
+            {
+                var themes = Looks.Names.Where(n => Looks.Get(n)!.Palette == name).ToList();
+                list.Append($"\n### {name}: {Hues.Describe(name)}\n");
+                if (themes.Count > 0) list.Append($"Themes: {string.Join(", ", themes)}\n");
+                list.Append(string.Concat(Hues.Preset(name)!.Select(l => $"    {l.Role} {l.Color}\n")));
+            }
+            return [Text(list.ToString())];
+        }
+
+        // The colors given, checked.
+        var given = new List<(string Role, Rgb Color)>();
+        foreach (var c in colors ?? [])
+        {
+            if (!PaletteRoles.Contains(c.Role)) return [Text($"`{c.Role}` is not a role of a palette: {string.Join(", ", PaletteRoles.Select(r => $"`{r}`"))}.")];
+            if (!Rgb.TryParse(c.Color, out var rgb)) return [Text($"`{c.Color}` is not a color: write `#RRGGBB`.")];
+            given.Add((c.Role, rgb));
+        }
+        if (from is not null && !Hues.Names.Contains(from)) return [Text($"`{from}` is not a preset: {string.Join(", ", Hues.Names)}.")];
+
+        // The preset the rest is made from: as asked, else the nearest to what is given (dark among the dark when the background is).
+        var start = from ?? Hues.Names
+            .Where(n => given.FirstOrDefault(g => g.Role == "background") is not { Role: not null } bg || (Hues.Get(n)!.Bg.Luminance < 0.2) == (bg.Color.Luminance < 0.2))
+            .MinBy(n => given.Sum(g => Hues.Preset(n)!.FirstOrDefault(l => l.Role == g.Role) is { Role: not null } l ? Rgb.Distance(l.Color, g.Color) : 0))!;
+        var written = "deck d\n  colors\n" + string.Concat(given.Select(g => $"    {g.Role} {g.Color} @fixed\n"));
+        if (ColorsEditor.Preset(written, 1, start) is not var (_, _, body)) return [Text("The palette could not be made.")];
+        var block = "  colors\n" + body;
+
+        // The block in a few sample slides: its ground and words, the five side by side, an inverse page.
+        var sample = "deck Sample\n" + block + "\n"
+            + "slide deck/cover\n  point The palette on a cover\n  sub Its subtext, quieter\n\n"
+            + "slide list/cards\n  point The five, side by side, and **strong words**\n  - Emphasis\n  - Color 2\n  - Color 3\n  - Color 4\n\n"
+            + "slide text/statement\n  tone inverse\n  point An inverse page, its **inv-emphasis**\n";
+        var compilation = Compilation.Create(sample);
+        var theme = compilation.Deck.Theme;
+        var report = new StringBuilder($"## The `colors` block (from `{start}`{(given.Count > 0 ? ", the given colors @fixed" : "")})\n\n```kakiwari\n{block}```\n\n## Contrast\n\n");
+        void Pair(string what, Rgb fore, Rgb back, double floor)
+        {
+            var ratio = Rgb.Contrast(fore, back);
+            report.Append($"- {what}: {ratio:0.0}:1 {(ratio >= floor ? "✓" : $"✗ below {floor:0.#}:1")}\n");
+        }
+        Pair("text on the background", theme.Fg, theme.Bg, 4.5);
+        Pair("subtext on the background", theme.Muted, theme.Bg, 4.5);
+        Pair("emphasis (words, lines) on the background", theme.Accent, theme.Bg, 3);
+        Pair("words on the emphasis", theme.OnAccent, theme.Accent, 4.5);
+        Pair("inv-emphasis on an inverse page (the text color)", theme.InvAccent, theme.Fg, 3);
+        foreach (var slot in Hues.SlotNames.Skip(1))
+            if (theme.Hues.Area(slot) is { } area) Pair($"{slot} (areas, lines) on the background", area, theme.Bg, 3);
+        // A given emphasis that does not carry words here: the same hue that does, and the ways to keep the brand color.
+        if (given.FirstOrDefault(g => g.Role == "emphasis") is { Role: not null } brand
+            && (Rgb.Contrast(theme.Accent, theme.Bg) < 3 || Rgb.Contrast(theme.OnAccent, theme.Accent) < 4.5))
+        {
+            var readable = Theme.Readable(brand.Color, theme.Bg);
+            report.Append($"\n## Next\n\nThe emphasis as given, {brand.Color}, does not carry words on {theme.Bg}. Either give {readable} as `emphasis` (the same hue, deep enough), "
+                + $"with {brand.Color} as `color2` if it must show (areas, the first series); or give a `background` it reads on (a dark one for a light brand color).\n");
+        }
+        var findings = compilation.Diagnostics.Where(d => d.Severity != Severity.Info && d.Code is "KW205" or "KW215").ToList();
+        if (findings.Count > 0)
+        {
+            report.Append("\n## What the slides report\n\n");
+            foreach (var d in findings) report.Append($"- {d.Code}: {d.Message}{(d.Hint is null ? "" : " → " + d.Hint)}\n");
+        }
+        var result = new List<ContentBlock> { Text(report.ToString()) };
+        if (sheet) result.Add(Image(SkiaRenderer.ContactSheet(compilation.Slides, compilation.Fonts, columns: 3, thumb: 0.25f)));
+        return result;
     }
 
     [McpServerTool(Name = "kakiwari_renderSlides", ReadOnly = true, Idempotent = true)]
