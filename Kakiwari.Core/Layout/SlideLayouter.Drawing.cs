@@ -121,6 +121,23 @@ public sealed partial class SlideLayouter
         return edge * s.Opacity >= 0.3f;
     }
 
+    /// <summary>Whether two edges of a closed outline, not next to each other, cross.</summary>
+    private static bool CrossesItself(List<(float X, float Y)> p)
+    {
+        var n = p.Count;
+        if (n < 4) return false;
+        static float Cross((float X, float Y) o, (float X, float Y) a, (float X, float Y) b) => (a.X - o.X) * (b.Y - o.Y) - (a.Y - o.Y) * (b.X - o.X);
+        static bool Meet((float X, float Y) a, (float X, float Y) b, (float X, float Y) c, (float X, float Y) d) =>
+            Cross(a, b, c) * Cross(a, b, d) < 0 && Cross(c, d, a) * Cross(c, d, b) < 0;
+        for (var i = 0; i < n; i++)
+            for (var j = i + 2; j < n; j++)
+            {
+                if (i == 0 && j == n - 1) continue;   // the first and the last edge meet at the first corner
+                if (Meet(p[i], p[(i + 1) % n], p[j], p[(j + 1) % n])) return true;
+            }
+        return false;
+    }
+
     /// <summary>The fence read as SVG, or the reason it cannot be, at its line.</summary>
     private static XElement? ParseSvg(CodeListing code, List<Diagnostic> diagnostics)
     {
@@ -230,6 +247,10 @@ public sealed partial class SlideLayouter
                 var pts = Enumerable.Range(0, v.Count / 2).Select(i => (v[2 * i], v[2 * i + 1])).ToList();
                 if (pts.Count >= 2)
                     Shape(pts, name == "polygon", m, name == "polyline" ? paint with { Stroke = paint.Stroke ?? "text" } : paint, span, state, defaultFill: name == "polygon");
+                // Points out of order around the shape make a bow tie: valid SVG, never what was meant.
+                if (name == "polygon" && CrossesItself(pts))
+                    _out.Diagnostics.Add(Diagnostic.Warning("KW326", "This polygon crosses itself (a bow tie): its points are not in order around its outline.", span,
+                        "List the corners in order going round the shape, clockwise or not; swapping the last two often does it."));
                 return;
             }
 

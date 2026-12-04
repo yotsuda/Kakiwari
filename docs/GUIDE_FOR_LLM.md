@@ -278,7 +278,7 @@ slide picture/drawing
 - Kakiwari checks the drawing as it checks slides, and names the line: a label past the
   viewBox, or a shape past it (KW320: a browser would cut it off there, Kakiwari does not), labels on each other, a line through a label or a label across the edge of a
   filled shape (KW321), a label under
-  20 px on the slide (KW322), a label that does not stand out from what it sits on (KW323).
+  20 px on the slide (KW322), a label that does not stand out from what it sits on (KW323), a polygon whose corners are out of order and cross (KW326).
   It does not check that shapes are where you meant: look at it once (`renderSlides`).
 - Under `@build`, each top-level `<g>` is a step, in the order written, or `data-step="n"`.
 - Every shape becomes a shape in PowerPoint, and every label a text box: the drawing stays

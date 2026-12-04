@@ -211,6 +211,27 @@ public class DrawingTests
     }
 
     [Fact]
+    public void On_a_handout_slide_the_quieted_bars_fade_half_as_far()
+    {
+        // trials8: on the printed supplement the bars beside the key were too faint to read.
+        const string chart = "slide chart/bar\n  point p\n  - Blue 9.4 @key @color(blue)\n  - Green 2.6 @color(green)\n";
+        Rgb Bar(string marks) => Compilation.Create(chart.Replace("chart/bar", "chart/bar" + marks)).Slides[0].Elements.OfType<RectElement>()
+            .Where(r => r.W > 40 && r.H > 10).OrderBy(r => r.Y).Last().Fill;
+        var bg = Theme.Get("paper").Bg;
+        Assert.True(Rgb.Contrast(Bar(" @handout"), bg) > Rgb.Contrast(Bar(""), bg));
+    }
+
+    [Fact]
+    public void A_polygon_that_crosses_itself_is_reported()
+    {
+        // trials8: a beam of light drawn with its corners out of order came out as a bow tie.
+        var bow = Drawing("<svg viewBox=\"0 0 400 200\">\n<polygon points=\"40,80 360,40 40,120 360,160\" fill=\"orange\"/>\n</svg>");
+        Assert.Contains(bow.Diagnostics, d => d.Code == "KW326");
+        var beam = Drawing("<svg viewBox=\"0 0 400 200\">\n<polygon points=\"40,80 360,40 360,160 40,120\" fill=\"orange\"/>\n</svg>");
+        Assert.DoesNotContain(beam.Diagnostics, d => d.Code == "KW326");
+    }
+
+    [Fact]
     public void A_line_breaks_before_an_arrow_not_inside_the_phrase_after_it()
     {
         // trials8: 「青い光をよく散らす→昼の空は青い」 broke as 「…散らす→昼の／空は青い」.

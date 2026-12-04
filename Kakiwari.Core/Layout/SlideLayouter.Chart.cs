@@ -78,7 +78,7 @@ public sealed partial class SlideLayouter
         // by thin lines, and read as one group against the grey rest.
         var anyKey = points.Any(p => E(p) == Emphasis.Key);
         Rgb Color(int i) => E(points[i]) != Emphasis.Key && (anyKey || E(points[i]) == Emphasis.Muted)
-                ? (points[i].Color is { } faded ? Faded(ColorOf(faded, _p.Accent)) : _p.Muted.Mix(_p.Bg, Math.Min(0.8f, 0.25f + 0.12f * i)))
+                ? (points[i].Color is { } faded ? Faded(ColorOf(faded, _p.Accent)) : _p.Muted.Mix(_p.Bg, Math.Min(0.8f, 0.25f + 0.12f * i) * Fade))
             : points[i].Color is { } own ? ColorOf(own, _p.Accent)
             : E(points[i]) == Emphasis.Key ? _p.Accent
             : _p.Hue(i);

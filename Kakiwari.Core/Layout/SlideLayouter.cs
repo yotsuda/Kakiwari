@@ -410,7 +410,13 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
     private bool AnyKey => Shown(_slide.Items).Any(i => E(i) == Emphasis.Key);
 
     /// <summary>The quiet tone of what is not the point: what `@muted` draws, and the others beside a key.</summary>
-    private Rgb Quiet => _p.Muted.Mix(_p.Bg, 0.45f);
+    private Rgb Quiet => _p.Muted.Mix(_p.Bg, 0.45f * Fade);
+
+    /// <summary>
+    /// How far what is quieted beside the key fades: on a slide for the handout, half as far, since a printed page
+    /// loses the faint tints a screen shows.
+    /// </summary>
+    private float Fade => _slide.Handout ? 0.5f : 1f;
 
     /// <summary>The accent of an item's mark (its dot, its bar, its number): the accent, unless another item is key or it is muted.</summary>
     /// <remarks>
@@ -428,7 +434,7 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
         };
 
     /// <summary>A color that means something, quieted beside the key: still itself, but faded toward the ground.</summary>
-    private Rgb Faded(Rgb c) => c.Mix(_p.Bg, 0.6f);
+    private Rgb Faded(Rgb c) => c.Mix(_p.Bg, 0.6f * Fade);
 
     /// <summary>What reads best on <paramref name="fill"/>: the light or the dark of the slide.</summary>
     private Rgb InkOn(Rgb fill) => new[] { _p.OnAccent, _p.Fg, _p.Bg }.MaxBy(c => Rgb.Contrast(c, fill));
