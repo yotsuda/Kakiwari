@@ -43,8 +43,12 @@ Kakiwari, against 5.9–6.6 minutes and 490k–563k tokens with Marp, Slidev or 
 
 - **The compiler** (C#, .NET 10): a red-green syntax tree parsed again only round an edit, a
   layout engine that measures with SkiaSharp, and writers for SVG, PNG, PDF, PowerPoint and HTML.
-- **The VS Code extension** (`editors/vscode`): a preview beside the editor that lays out again
-  only the slide you changed, completion, quick fixes, color tools, presenting, and export.
+- **The language server** (`Kakiwari.Lsp`, `kakiwari-lsp`): findings as you type, completion,
+  hovers, quick fixes, the outline, and the slides for the preview — over the Language Server
+  Protocol, so any editor that speaks it can use it.
+- **The VS Code extension** (`editors/vscode`): carries the language server and the MCP server,
+  and adds a preview beside the editor that lays out again only the slide you changed, color
+  tools, presenting, and export.
 - **The MCP server** (`Kakiwari.Mcp`): lets an AI read the guide, write and check decks, see
   the slides, and export them — from Claude Code, VS Code's chat, or any MCP client.
 - **The command line** (`Kakiwari.Cli`):
