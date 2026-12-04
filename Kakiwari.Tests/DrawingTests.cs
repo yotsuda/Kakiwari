@@ -15,7 +15,7 @@ public class DrawingTests
         Assert.DoesNotContain(c.Diagnostics, d => d.Severity is Severity.Error or Severity.Warning);
         var shapes = c.Slides[0].Elements.OfType<ShapeElement>().ToList();
         var theme = c.Deck.Theme;
-        Assert.Equal(theme.Hues.On(theme.Bg, theme.Fg).Color("blue"), shapes[0].Fill);
+        Assert.Equal(theme.Hues.Color("blue"), shapes[0].Fill);
         Assert.True(shapes[1].ArrowEnd && shapes[1].Stroke == theme.Accent);
         var box = shapes[0].Box;
         Assert.InRange(box.W, 600, 900);                 // scaled: half of a drawing as wide as the slide allows
@@ -74,7 +74,6 @@ public class DrawingTests
         Assert.True(shapes[1].Gradient!.Radial && shapes[1].Gradient!.Stops[^1].Alpha == 0);
         var hues = c.Deck.Theme.Hues;
         Assert.Equal(hues.Area("yellow"), shapes[2].Fill);          // a sunny yellow, not darkened as a line would be
-        Assert.NotEqual(hues.On(c.Deck.Theme.Bg, c.Deck.Theme.Fg).Color("yellow"), shapes[2].Fill);
         Assert.Equal(hues.Area("green")!.Value.Mix(new Rgb(255, 255, 255), 0.45), shapes[3].Fill);
         Assert.Contains("radialGradient", Kakiwari.Render.SvgRenderer.Render(c.Slides[0], c.Fonts));
     }
@@ -152,9 +151,9 @@ public class DrawingTests
         var c = Compilation.Create("slide chart/column\n  point p\n  - violet 9 @color(purple)\n  - blue 6 @color(blue) @key\n  - plain 3\n");
         var bars = c.Slides[0].Elements.OfType<RectElement>().Where(r => r.W > 40 && r.H > 10).ToList();
         var theme = c.Deck.Theme;
-        var purple = theme.Hues.On(theme.Bg, theme.Fg).Color("purple")!.Value;
+        var purple = theme.Hues.Color("purple")!.Value;
         Assert.Equal(purple.Mix(theme.Bg, 0.6), bars[0].Fill);              // faded, still purple
-        Assert.Equal(theme.Hues.On(theme.Bg, theme.Fg).Color("blue"), bars[1].Fill);
+        Assert.Equal(theme.Hues.Color("blue"), bars[1].Fill);
         Assert.Equal(theme.Muted.Mix(theme.Bg, 0.45), bars[2].Fill);       // nothing to keep: grey
     }
 
@@ -209,6 +208,6 @@ public class DrawingTests
         var steps = c.Slides[0].Steps.Select(s => s.OfType<ShapeElement>().Count()).ToList();
         Assert.Equal([0, 1, 2, 3], steps);
         var second = c.Slides[0].Steps[2].OfType<ShapeElement>().Select(s => s.Fill).ToList();
-        Assert.Contains(c.Deck.Theme.Hues.On(c.Deck.Theme.Bg, c.Deck.Theme.Fg).Color("red"), second);   // data-step 2 before 3
+        Assert.Contains(c.Deck.Theme.Hues.Color("red"), second);   // data-step 2 before 3
     }
 }

@@ -25,7 +25,7 @@ public class PaletteTests
         var teal = Compilation.Create(Block("classic") + "\nslide list/cards\n  point p\n  - A @color(teal)\n  - B @color(color2)\n");
         Assert.DoesNotContain(teal.Diagnostics, d => d.Code == "KW206");
         var bar = teal.Slides[0].Elements.OfType<RectElement>().First(r => r.H <= 10 && r.W > 100);
-        Assert.Equal(teal.Deck.Theme.Hues.On(teal.Deck.Theme.Bg, teal.Deck.Theme.Fg).Color("teal"), bar.Fill);
+        Assert.Equal(teal.Deck.Theme.Hues.Color("teal"), bar.Fill);
         Assert.Equal(6, Hues.Get("classic")!.OrderNames.Count);
         // `@fixed` is the editor's: the deck reads the color as written.
         Assert.DoesNotContain(Compilation.Create("deck d\n  colors\n    emphasis #1B3A6B @fixed\n\nslide text/statement\n  point p\n").Diagnostics, d => d.Severity == Severity.Error);
@@ -53,7 +53,7 @@ public class PaletteTests
         var c = Compilation.Create("slide chart/column\n  point p\n  - x 1 @color(#123456)\n  - y 2\n");
         Assert.Contains(Rects(c), r => r.Fill == Rgb.Parse("#123456"));
         var cards = Compilation.Create("slide list/cards\n  point p\n  - A @color(red)\n  - B\n");
-        Assert.Contains(Rects(cards), r => r.Fill == cards.Deck.Theme.Hues.On(cards.Deck.Theme.Bg, cards.Deck.Theme.Fg).Color("red"));
+        Assert.Contains(Rects(cards), r => r.Fill == cards.Deck.Theme.Hues.Color("red"));
         Assert.Contains(Compilation.Create("slide list/cards\n  point p\n  - A @color(sky)\n").Diagnostics, d => d.Code == "KW206");
     }
 

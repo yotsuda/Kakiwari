@@ -148,11 +148,11 @@ public sealed class Binder
                 var ratio = Rgb.Contrast(text, on);
                 if (ratio < need)
                 {
-                    // Both colors are fixed (a color not fixed would have given way): only the author can part them.
+                    // Both colors are written, and written colors are drawn as written: only the author (or the editor) can part them.
                     var roles = what.Split(" on ");
                     var (lighter, darker) = text.Luminance > on.Luminance ? (roles[0], roles[1]) : (roles[1], roles[0]);
                     _diagnostics.Add(Diagnostic.Warning("KW205", $"`{roles[0]}` on `{roles[1]}` reads poorly: {text} on {on} is {ratio:0.0}:1, {need:0.0}:1 is the floor.", span,
-                        $"Both are kept as written (`@fixed`, or a role that cannot give way). Lighten `{lighter}` or darken `{darker}`, or take `@fixed` off one of them: it then gives way and is made to read on the other."));
+                        $"Written colors are drawn as written. Lighten `{lighter}` or darken `{darker}`, or leave one of them out: it is then made to read on the other. In the editor, changing a color rewrites the lines not marked `@fixed` to go with it."));
                 }
             }
         }
@@ -228,12 +228,10 @@ public sealed class Binder
     {
         var written = new List<(string Key, Rgb Color, string? Name)>();
         var spans = new Dictionary<string, TextSpan>();
-        var fixedKeys = new HashSet<string>();
         foreach (var (key, raw, span) in SubLines(child))
         {
-            var isFixed = raw.EndsWith("@fixed", StringComparison.Ordinal);
-            if (isFixed) fixedKeys.Add(key);
-            var rest = isFixed ? raw[..^6].TrimEnd() : raw;
+            // `@fixed` is for the editor (it does not touch the line); the deck draws every written color as written.
+            var rest = raw.EndsWith("@fixed", StringComparison.Ordinal) ? raw[..^6].TrimEnd() : raw;
             if (!Theme.ColorNames.Contains(key))
             {
                 var s = Spec.Suggest(key, Theme.ColorNames);
@@ -251,7 +249,8 @@ public sealed class Binder
         // `emphasis orange`: a color by its name, in its standard tone; `#RRGGBB` as written.
         static Rgb? ColorValue(string value) =>
             Rgb.TryParse(value, out var rgb) ? rgb : Hues.Reference.TryGetValue(value, out var named) ? named : null;
-        var (authored, missing) = theme.WithAuthored(written, fixedKeys);
+        // What is written is drawn as written: the editor, not the deck, makes the other lines go with a change.
+        var (authored, missing) = theme.WithAuthored(written, written.Select(w => w.Key).ToHashSet());
         foreach (var key in missing)
             report(Diagnostic.Error("KW206", $"These colors have no `{key}`: `mono` has one color, its `emphasis`.", spans[key]));
         if (written.Count > missing.Count) colorsSpan ??= external ?? child.Span;

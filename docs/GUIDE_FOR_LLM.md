@@ -47,10 +47,10 @@ brown, gray). Write only what you need, and what is not written is made to go wi
 corporate color as `emphasis`, and the other five are made around the color wheel (its complement
 first); any of the grounds and text (`background`, `surface`, `text`, …), and the others are made so
 that the text and subtext read on both grounds (a dark surface makes a dark deck with light text).
-A written color still gives way where it cannot read with the rest (the text before the grounds),
-unless it is `@fixed`; only fixed colors that cannot read together are reported (KW205). Each of the six answers to the color name it is nearest (`@color(orange)`
-is whichever of the six is most orange). `@fixed` at the end of a line keeps that color as written:
-it never gives way, and the editor does not touch it when a person changes another color.
+Written colors are drawn as written, on every slide: Kakiwari never changes them where it draws.
+Colors that cannot read together are reported (KW205); the fix goes into `colors` itself. In the
+editor, changing one color rewrites the other lines to go with it; `@fixed` at the end of a line
+keeps that line as it is when the editor does so.
 
 ```kakiwari
 deck Quarterly review
@@ -67,9 +67,9 @@ and the text on the emphasis are made from them.
 |---|---|---|---|
 | `paper` (the default) | #F5F2EA | #1F1D1A | #C0502A (red), #3E6E9E (blue), #5F8A3E (green), #E8B33F (yellow), #7D5A8C (purple), #E07B2E (orange) |
 | `field` | #EEF1EC | #16231C | #2A7A5E (green), #3B78A8 (blue), #E08A35 (orange), #C9503F (red), #7A5FA6 (purple), #EBC43F (yellow) |
-| `classic` | #FAFAF8 | #1C1C1C | #3D7DD8 (blue), #F58C2B (orange), #43A65A (green), #E04A3F (red), #8E63C9 (purple), #F7C631 (yellow) |
-| `calm` | #F4F3EF | #2A2A28 | #6E93B8 (blue), #D9A06A (orange), #7BA582 (green), #C97570 (red), #9F8DBA (purple), #6AAAA5 (teal) |
-| `vivid` | #FFFFFF | #111418 | #2477FF (blue), #FF7A1A (orange), #1DB954 (green), #FF3B2F (red), #8A4DFF (purple), #FFD21F (yellow) |
+| `classic` | #FAFAF8 | #1C1C1C | #3976CB (blue), #F58C2B (orange), #43A65A (green), #E04A3F (red), #8E63C9 (purple), #F7C631 (yellow) |
+| `calm` | #F4F3EF | #2A2A28 | #597795 (blue), #D9A06A (orange), #7BA582 (green), #C97570 (red), #9F8DBA (purple), #6AAAA5 (teal) |
+| `vivid` | #FFFFFF | #111418 | #2270F0 (blue), #FF7A1A (orange), #1DB954 (green), #FF3B2F (red), #8A4DFF (purple), #FFD21F (yellow) |
 | `ink` (dark) | #15181D | #ECE9E2 | #F0A43A (orange), #5B9BE6 (blue), #5CC08A (green), #EF6B5B (red), #A68BEB (purple), #F2D04A (yellow) |
 
 ```kakiwari
@@ -93,7 +93,9 @@ light and red light, the red team, the green path), name another: `@color(blue)`
 data point, a series or a table row, and `**words**{blue}` for strong words in a line. Name one of
 the six (`blue`, or its role, `color2`), another role (`subtext`), a tint for an area
 (`blue-light`, `blue-pale`), or `#RRGGBB` for the one color that must stand apart (a wavelength, a
-logo). A color name the six lack is its standard tone, as `#RRGGBB` would be.
+logo). A color name is one of the six only when one of them is that color (`green` in a deck of
+greens is the greenest; `blue` there is the standard blue); otherwise it is its standard tone, as
+`#RRGGBB` would be. To mean a color of the six whatever it is, write its role (`color3`).
 
 If the deck has to wear an organization's look, it comes from a theme, never from the slides.
 `template acme.kwt` in the brief loads a theme file; a `theme` block in the deck does the same
@@ -230,9 +232,8 @@ slide picture/drawing
   stroke is drawn in the text color.
 - Colors as on slides: the six's names, the roles (`text`, `subtext`, `emphasis`, `color2` …
   `color6`, `background`, `surface`), `-light` and `-pale` tints, `#RRGGBB`. A shape with no fill and
-  a word with no color take `text`, as text on a slide does. One of the six filling an area keeps its true tone (`yellow` is a
-  sunny yellow); as a line or a word it is darkened (on a dark ground, lightened) until it stands
-  out. Text is set in the deck's faces; `**bold**{red}` works inside it.
+  a word with no color take `text`, as text on a slide does. The six are drawn as defined everywhere, area, line or word, on
+  every slide, a `tone dark` one too. Text is set in the deck's faces; `**bold**{red}` works inside it.
 - The viewBox is fitted under the headline. Under a one-line headline the room is about
   1660 × 660 px (wider than 5:2): a viewBox of 1000 × 420 is drawn at about 1.57×, so
   `font-size="13"` just makes the 20 px floor, and 24 to 30 reads well. Draw at that shape;

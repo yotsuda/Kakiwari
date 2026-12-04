@@ -103,8 +103,14 @@ public static class ColorsEditor
         var anchors = all.Where(e => e.Fixed || e == changed || OfTheSix(e.Role) != OfTheSix(changed.Role)).Select(e => (e.Role, e.Color, e.Name)).ToList();
         // The changed color and the fixed ones stay; the rest of the group gives way to them.
         var theme = now.WithAuthored(anchors, all.Where(e => e.Fixed || e == changed).Select(e => e.Role).ToHashSet()).Theme;
-        var body = string.Join("\n", all.Select(e =>
-            e.Fixed || e == changed || OfTheSix(e.Role) != OfTheSix(changed.Role) ? Format(indent, e, e.Fixed) : Format(indent, e.Role, theme)));
+        // A ground changed so far that the emphasis no longer stands on it: the emphasis (unless fixed) is
+        // deepened in the definition too, so that it reads on every slide.
+        var emphasis = all.FirstOrDefault(e => e.Role == "emphasis");
+        var redo = emphasis is { Fixed: false } && emphasis != changed && !OfTheSix(changed.Role)
+            && (Rgb.Contrast(theme.Accent, theme.Bg) < 3.0 || Rgb.Contrast(theme.OnAccent, theme.Accent) < 4.5);
+        if (redo) theme = theme.WithColor("emphasis", Theme.Readable(theme.Accent, theme.Bg))!;
+        bool Keep(Entry e) => e.Fixed || e == changed || (OfTheSix(e.Role) != OfTheSix(changed.Role) && !(redo && e == emphasis));
+        var body = string.Join("\n", all.Select(e => Keep(e) ? Format(indent, e, e.Fixed) : Format(indent, e.Role, theme)));
         var old = string.Join("\n", text.Split('\n').Skip(start).Take(end - start).Select(l => l.TrimEnd('\r')));
         return body == old ? null : (start, end, body + "\n");
     }

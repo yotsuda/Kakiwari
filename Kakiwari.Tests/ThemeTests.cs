@@ -64,9 +64,34 @@ public class ThemeTests : IDisposable
         Assert.Equal(Rgb.Parse("#EEF1EC"), corporate.Deck.Theme.Bg);
         Assert.Equal(Rgb.Parse("#0B5394"), corporate.Deck.Theme.Accent);   // dark enough to stand as it is
         Assert.Equal(Hues.Reference["yellow"], corporate.Deck.Theme.Hues.Area("yellow"));   // a color by name, in its standard tone
-        Assert.Equal("yellow", corporate.Deck.Theme.Hues.OrderNames[1]);
-        Assert.Equal(6, corporate.Deck.Theme.Hues.OrderNames.Distinct().Count());   // the other four made to go with them, each its own name
+        Assert.Equal(Hues.Reference["yellow"], corporate.Deck.Theme.Hues.Area("color2"));
+        Assert.Equal(6, Hues.SlotNames.Select(s => corporate.Deck.Theme.Hues.Area(s)).Distinct().Count());   // the other four made to go with them
         Assert.DoesNotContain(corporate.Diagnostics, d => d.Code == "KW206");
+    }
+
+    [Fact]
+    public void A_name_is_a_color_of_the_six_only_if_one_is_that_color()
+    {
+        // Six greens: `green` is the greenest of them; `blue` is no green renamed, but the standard blue.
+        var greens = Compile("deck d\n  colors\n    emphasis #1E6B3A\n    color2 #2E8B57\n    color3 #3CB371\n    color4 #6B8E23\n    color5 #228B22\n    color6 #8FBC8F\n\nslide text/statement\n  point p");
+        var hues = greens.Deck.Theme.Hues;
+        Assert.Contains(hues.Area("green")!.Value, Hues.SlotNames.Select(s => hues.Area(s)!.Value));
+        Assert.Equal(Hues.Reference["blue"], hues.Area("blue"));
+        Assert.Equal(Hues.Reference["red"], hues.Color("red"));   // lines and words take the same color as areas
+        // A role is always its own color.
+        Assert.Equal(Rgb.Parse("#2E8B57"), hues.Area("color2"));
+    }
+
+    [Fact]
+    public void The_six_are_the_same_on_every_slide_whatever_its_tone()
+    {
+        var c = Compile("deck d\n  colors\n    emphasis #C0502A\n    color4 #E8B33F\n\nslide text/statement\n  point p\n\nslide text/statement\n  tone dark\n  point q");
+        var t = c.Deck.Theme;
+        foreach (var tone in new[] { "base", "surface", "dark" })
+        {
+            Assert.Equal(Rgb.Parse("#C0502A"), t.For(tone).Accent);
+            Assert.Equal(Rgb.Parse("#E8B33F"), t.For(tone).Hues.Color("color4"));
+        }
     }
 
     [Fact]
@@ -76,11 +101,11 @@ public class ThemeTests : IDisposable
         var one = Compile("theme\n  colors\n    emphasis #1B3A6B\n\nslide text/statement\n  point p");
         var hues = one.Deck.Theme.Hues;
         Assert.Equal(Rgb.Parse("#1B3A6B"), one.Deck.Theme.Accent);
-        Assert.Equal(6, hues.OrderNames.Distinct().Count());
+        Assert.Equal(6, Hues.SlotNames.Select(s => hues.Area(s)).Distinct().Count());
         var navy = Rgb.Parse("#1B3A6B").ToHsl().H;
         var second = hues.Area(hues.OrderNames[1])!.Value.ToHsl().H;
         Assert.True(Math.Abs(((second - navy) % 360 + 540) % 360 - 180) >= 175);   // 180° away: the complement
-        Assert.Equal("blue", hues.OrderNames[0]);   // the navy is called what it is, not the name of the color it replaced
+        Assert.Equal(Rgb.Parse("#1B3A6B"), hues.Area("blue"));   // the navy answers to blue, the color it is
         Assert.DoesNotContain(one.Diagnostics, d => d.Severity != Severity.Info && d.Code != "KW401");
 
         // A dark ground alone: the text turns light, the muted text and the second ground follow, all readable.

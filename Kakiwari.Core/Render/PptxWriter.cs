@@ -553,7 +553,7 @@ public static class PptxWriter
         string C(string name, Rgb c) => $"<a:{name}><a:srgbClr val=\"{Hex(c)}\"/></a:{name}>";
         // The palette's six colors are PowerPoint's six accents, the deck's accent first, so what is added in
         // PowerPoint keeps to them; `mono` fills them with tints of its one color.
-        var hues = t.Hues.On(t.Bg, t.Fg);
+        var hues = t.Hues;
         var Accents = hues.OrderNames.Count > 0
             ? hues.OrderNames.Select((n, i) => i == 0 ? t.Accent : hues.Area(n)!.Value).ToList()
             : Enumerable.Range(0, 6).Select(i => t.Accent.Mix(t.Bg, 0.14 * i)).ToList();
