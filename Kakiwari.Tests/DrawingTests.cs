@@ -9,6 +9,15 @@ public class DrawingTests
         Compilation.Create($"deck d\n  lang en\n\nslide picture/drawing{marks}\n  point p\n  ```svg\n" + string.Join("\n", svg.Split('\n').Select(l => "  " + l)) + "\n  ```\n");
 
     [Fact]
+    public void A_built_drawing_s_steps_are_named_by_the_words_its_labels_show()
+    {
+        var c = Drawing("<svg viewBox=\"0 0 400 200\">\n<g><rect x=\"0\" y=\"0\" width=\"100\" height=\"100\"/></g>\n<g><text x=\"200\" y=\"100\" font-size=\"24\">**3 次**{red}：ちょうどよい</text></g>\n</svg>", " @build");
+        var story = Report.Story(c);
+        Assert.Contains("1 group 1 · 2 3 次：ちょうどよい", story);
+        Assert.DoesNotContain("**", story);
+    }
+
+    [Fact]
     public void Shapes_and_words_are_fitted_under_the_headline_in_the_deck_s_colors()
     {
         var c = Drawing("<svg viewBox=\"0 0 100 50\">\n<rect x=\"0\" y=\"0\" width=\"50\" height=\"50\" fill=\"blue\"/>\n<line x1=\"50\" y1=\"25\" x2=\"100\" y2=\"25\" stroke=\"emphasis\" stroke-width=\"2\" marker-end=\"url(#a)\"/>\n<text x=\"75\" y=\"45\" font-size=\"6\" text-anchor=\"middle\">Light</text>\n</svg>");

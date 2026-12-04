@@ -189,7 +189,10 @@ public sealed partial class SlideLayouter
         return svg.Elements().Where(e => e.Name.LocalName == "g").Select((g, i) =>
         {
             var step = int.TryParse(g.Attribute("data-step")?.Value, out var n) && n >= 0 ? n : i + 1;
-            var label = g.Attribute("id")?.Value ?? g.Descendants().FirstOrDefault(d => d.Name.LocalName == "text")?.Value.Trim() ?? $"group {i + 1}";
+            // A label's words as the audience reads them: `**3 次**{red}` is "3 次".
+            var label = g.Attribute("id")?.Value
+                ?? (g.Descendants().FirstOrDefault(d => d.Name.LocalName == "text")?.Value.Trim() is { Length: > 0 } words ? Binder.ParsePara(words, default).Plain : null)
+                ?? $"group {i + 1}";
             return (SpanOf(g, code), step, false, label);
         }).ToList();
     }
