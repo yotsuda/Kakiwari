@@ -55,6 +55,7 @@ export class Preview {
         onAlternatives: (slide: number, uri: string) => Promise<Alternative[]>,
         onSetKind: (slide: number, kind: string, uri: string) => void,
         onExport: (uri: string) => void,
+        onPresent: (uri: string, slide: number) => void,
         fontsDir?: string) {
         this.panel = vscode.window.createWebviewPanel('kakiwari.preview', 'Kakiwari', {
             viewColumn: vscode.ViewColumn.Beside,
@@ -75,6 +76,7 @@ export class Preview {
             }
             if (m.type === 'setKind' && this.uri) onSetKind(m.slide, m.kind, this.uri);
             if (m.type === 'export' && this.uri) onExport(this.uri);
+            if (m.type === 'present' && this.uri) onPresent(this.uri, m.slide);
         }, undefined, context.subscriptions);
     }
 
@@ -137,6 +139,8 @@ function texts(): Record<string, string> {
         galleryHelp: t('The same content laid out as other kinds. Choosing one changes one word of the slide line (Ctrl+Z undoes it).'),
         close: t('Close (Esc)'),
         export: t('Export…'),
+        present: t('Present'),
+        presentTitle: t('Present from the slide at the cursor, or the first one in view (F5)'),
         exportTitle: t('Export the deck: PowerPoint, HTML or PDF, written beside it'),
         galleryTitle: t('Kinds for slide {0}', '{0}'),
         current: t(' (current)'),
@@ -254,7 +258,8 @@ ${faces}
 <body>
 <header>
   <span class="group">
-    <button id="export" class="primary" title="${say('exportTitle')}"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 9.5v4h11v-4"/><path d="M8 2v8.5"/><path d="M4.8 5.2 8 2l3.2 3.2"/></svg><span>${say('export')}</span></button>
+    <button id="present" class="primary" title="${say('presentTitle')}"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M4.4 2.6c0-.5.5-.8.9-.5l8.2 5.4c.4.3.4.8 0 1.1l-8.2 5.4c-.4.3-.9 0-.9-.5z"/></svg><span>${say('present')}</span></button>
+    <button id="export" title="${say('exportTitle')}"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 9.5v4h11v-4"/><path d="M8 2v8.5"/><path d="M4.8 5.2 8 2l3.2 3.2"/></svg><span>${say('export')}</span></button>
   </span>
   <span class="sep"></span>
   <span class="group">
@@ -287,6 +292,13 @@ ${faces}
   let clickedAt = 0;
 
   document.getElementById('export').addEventListener('click', () => vscode.postMessage({ type: 'export' }));
+  // Present: from the slide at the cursor (framed here), else from the first one in view.
+  document.getElementById('present').addEventListener('click', () => {
+    const els = Array.from(main.children);
+    let at = els.findIndex(el => el.classList.contains('current'));
+    if (at < 0) at = Math.max(0, els.findIndex(el => el.getBoundingClientRect().bottom > 60));
+    vscode.postMessage({ type: 'present', slide: at });
+  });
 
   const overlaysButton = document.getElementById('overlays');
   overlaysButton.addEventListener('click', () => {

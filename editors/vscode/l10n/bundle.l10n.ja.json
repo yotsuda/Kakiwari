@@ -58,5 +58,7 @@
   "Kakiwari: the deck could not be made into a page.": "Kakiwari: デッキをページにできませんでした。",
   "Kakiwari: {0} is as light or dark as it goes": "Kakiwari: {0} はこれ以上明るく（暗く）できません",
   "Kakiwari: {0} is as vivid or dull as it goes": "Kakiwari: {0} はこれ以上鮮やかに（くすんだ色に）できません",
-  "Kakiwari: {0} · lightness {1}% · saturation {2}%": "Kakiwari: {0} · 明るさ {1}% · 鮮やかさ {2}%"
+  "Kakiwari: {0} · lightness {1}% · saturation {2}%": "Kakiwari: {0} · 明るさ {1}% · 鮮やかさ {2}%",
+  "Present": "発表する",
+  "Present from the slide at the cursor, or the first one in view (F5)": "カーソルのある枚から発表する。なければ、いま見えている最初の枚から（F5）"
 }

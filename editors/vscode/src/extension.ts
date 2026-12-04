@@ -426,6 +426,7 @@ function openPreview(context: vscode.ExtensionContext): void {
             (slide, target) => client!.sendRequest<Alternative[]>('kakiwari/alternatives', { uri: target, slide }),
             (slide, kind, target) => setKind(target, slide, kind),
             target => chooseExport(target),
+            (target, slide) => present(context, { uri: target, at: slide }),
             fontsDir);
         preview.onDispose(() => { preview = undefined; });
     }
@@ -552,13 +553,19 @@ function serverPath(context: vscode.ExtensionContext): string | undefined {
 let fontsDir: string | undefined;
 
 /** Presents the deck: its HTML player, served from this machine and opened in the browser, from the slide the cursor is on. */
-async function present(context: vscode.ExtensionContext): Promise<void> {
-    const editor = vscode.window.activeTextEditor;
-    if (!editor || editor.document.languageId !== 'kakiwari' || !client) return;
-    const uri = editor.document.uri.toString();
-    const line = editor.selection.active.line;
-    const slides = latest.get(uri)?.slides ?? [];
-    const at = Math.max(0, slides.findIndex(s => line >= s.startLine && line <= s.endLine));
+/** The deck presented: the active editor's from the slide at its cursor (F5, the editor's button), or the preview's from a slide it names. */
+async function present(context: vscode.ExtensionContext, from?: { uri: string; at: number }): Promise<void> {
+    if (!client) return;
+    let uri: string, at: number;
+    if (from) ({ uri, at } = from);
+    else {
+        const editor = vscode.window.activeTextEditor;
+        if (!editor || editor.document.languageId !== 'kakiwari') return;
+        uri = editor.document.uri.toString();
+        const line = editor.selection.active.line;
+        const slides = latest.get(uri)?.slides ?? [];
+        at = Math.max(0, slides.findIndex(s => line >= s.startLine && line <= s.endLine));
+    }
     if (!presenter) {
         // The presentation browser's profile: Kakiwari's own, kept with the extension's other data.
         const profile = path.join(context.globalStorageUri.fsPath, 'presentation-browser');
