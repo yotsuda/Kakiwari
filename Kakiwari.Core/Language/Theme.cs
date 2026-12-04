@@ -207,9 +207,16 @@ public sealed record Theme(string Name, Rgb Bg, Rgb Bg2, Rgb Fg, Rgb Muted, Rgb 
                 var darkSurface = t.Bg2.Luminance < 0.2;
                 t = t.WithColor("background", t.Bg2.Mix(darkSurface ? new Rgb(0, 0, 0) : new Rgb(255, 255, 255), darkSurface ? 0.3 : 0.55))!;
             }
-            // Text without its ground: a ground it reads on.
+            // Text without its ground: a ground it reads on, a faint tint of the emphasis if that reads well (7:1),
+            // else white (or, for light text, near black), whichever reads better than the ground there now.
             if (keys.Contains("text") && !keys.Contains("background") && !keys.Contains("surface") && Rgb.Contrast(t.Fg, t.Bg) < 7)
-                t = t.WithColor("background", t.Fg.Luminance > 0.4 ? Rgb.FromHsl(hue, 0.15, 0.09) : Rgb.FromHsl(hue, 0.08, 0.97))!;
+            {
+                var lightText = t.Fg.Luminance > 0.4;
+                var tint = lightText ? Rgb.FromHsl(hue, 0.15, 0.09) : Rgb.FromHsl(hue, 0.08, 0.97);
+                var plain = lightText ? new Rgb(14, 15, 18) : new Rgb(255, 255, 255);
+                var ground = Rgb.Contrast(t.Fg, tint) >= 7 ? tint : plain;
+                if (Rgb.Contrast(t.Fg, ground) > Rgb.Contrast(t.Fg, t.Bg)) t = t.WithColor("background", ground)!;
+            }
             var light = t.Bg.Luminance > 0.2;
             if (!keys.Contains("surface") && (keys.Contains("background") || keys.Contains("text") || Rgb.Contrast(t.Fg, t.Bg2) < 4.5))
                 t = t.WithColor("surface", Hues.SurfaceFor(t.Bg, t.Fg))!;
@@ -487,15 +494,34 @@ public sealed record Hues(string Name, IReadOnlyDictionary<string, Rgb> Colors, 
         return new Hues(name, colors, order) { Areas = colors, Bg = bg, Bg2 = bg2, Fg = fg, Muted = SubtextFor(bg, bg2, fg) };
     }
 
-    /// <summary>The surface a background and text make: the background a shade toward the text.</summary>
-    public static Rgb SurfaceFor(Rgb bg, Rgb fg) => bg.Mix(fg, bg.Luminance > 0.2 ? 0.07 : 0.08);
+    /// <summary>
+    /// The surface a background and text make: the background a shade toward the text, or, where that would
+    /// leave the text hard to read on it (a colored text), a neutral shade; the background itself if none reads.
+    /// </summary>
+    public static Rgb SurfaceFor(Rgb bg, Rgb fg)
+    {
+        var amount = bg.Luminance > 0.2 ? 0.07 : 0.08;
+        var toward = bg.Mix(fg, amount);
+        if (Rgb.Contrast(fg, toward) >= 4.5 || Rgb.Contrast(fg, bg) < 4.5) return toward;
+        var neutral = bg.Luminance > 0.2 ? new Rgb(0, 0, 0) : new Rgb(255, 255, 255);
+        for (var a = 0.05; a > 0.005; a -= 0.01)
+            if (bg.Mix(neutral, a) is var s && Rgb.Contrast(fg, s) >= 4.5) return s;
+        return bg;
+    }
 
     /// <summary>The subtext: between the text and the background, as near the background as still reads on both grounds (4.5:1).</summary>
     public static Rgb SubtextFor(Rgb bg, Rgb bg2, Rgb fg)
     {
+        bool Reads(Rgb c) => Rgb.Contrast(c, bg) >= 4.6 && Rgb.Contrast(c, bg2) >= 4.6;
         var muted = fg.Mix(bg, 0.42);
-        for (var i = 0; i < 12 && (Rgb.Contrast(muted, bg) < 4.6 || Rgb.Contrast(muted, bg2) < 4.6); i++) muted = muted.Mix(fg, 0.1);
-        return muted;
+        for (var i = 0; i < 12 && !Reads(muted); i++) muted = muted.Mix(fg, 0.1);
+        if (Reads(muted)) return muted;
+        // A text that only just reads (a colored one) leaves no room between it and the ground: a neutral gray instead,
+        // from the ground toward black (on a dark ground, white) until it reads.
+        var toward = bg.Luminance > 0.2 ? new Rgb(0, 0, 0) : new Rgb(255, 255, 255);
+        var gray = bg;
+        for (var i = 0; i < 40 && !Reads(gray); i++) gray = gray.Mix(toward, 0.04);
+        return gray;
     }
 
     /// <summary>What each color name stands for, to find the nearest color of a palette that lacks it, and to name a color made.</summary>

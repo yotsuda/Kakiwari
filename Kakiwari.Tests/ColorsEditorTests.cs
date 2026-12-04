@@ -102,6 +102,31 @@ public class ColorsEditorTests
     }
 
     [Fact]
+    public void A_text_no_ground_can_carry_is_deepened_in_its_hue_and_the_grounds_kept_plain()
+    {
+        // The report: vivid, text changed to #1976F1 (4.3:1 even on white). The background was tinted toward it
+        // and read worse; now the background stays white, and the text is deepened, still blue, until it reads.
+        var deck = "deck d\n  colors\n\nslide text/statement\n  point p\n";
+        var text = Apply(deck, ColorsEditor.Preset(deck, 1, "vivid")!.Value).Replace("text #111418", "text #1976F1");
+        var textLine = text.Split('\n').ToList().FindIndex(l => l.Contains("text #1976F1"));
+        var adjusted = Apply(text, ColorsEditor.Adjust(text, textLine)!.Value);
+        var c = Compilation.Create(adjusted);
+        Assert.DoesNotContain(c.Diagnostics, d => d.Code == "KW205");
+        Assert.Contains("background #FFFFFF", adjusted);
+        var fg = c.Deck.Theme.Fg;
+        Assert.InRange(fg.ToHsl().H, 205, 225);                     // still the blue chosen
+        Assert.True(Rgb.Distance(fg, Rgb.Parse("#1976F1")) < 40);   // deepened only a little
+    }
+
+    private static string Apply(string text, (int Start, int End, string Text) edit)
+    {
+        var lines = text.Split('\n').ToList();
+        lines.RemoveRange(edit.Start, edit.End - edit.Start);
+        lines.Insert(edit.Start, edit.Text.TrimEnd('\n'));
+        return string.Join("\n", lines);
+    }
+
+    [Fact]
     public void The_guide_lists_the_presets_as_they_are()
     {
         var guide = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "docs", "GUIDE_FOR_LLM.md"));

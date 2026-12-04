@@ -95,6 +95,13 @@ public static class ColorsEditor
         if (BlockOf(text, changedLine) is not { } colorsLine) return null;
         var (all, indent, start, end) = Read(text, colorsLine);
         if (all.FirstOrDefault(e => e.Line == changedLine) is not { Fixed: false } changed) return null;
+        // Text or subtext no ground can make readable (a mid blue on a light deck): the color itself is deepened, in
+        // its hue, as little as reads, and the line rewritten; then the rest goes with that.
+        if (changed.Role is "text" or "subtext" && Deepened(changed.Color, all) is { } deeper)
+        {
+            all = all.Select(e => e == changed ? e with { Color = deeper, Written = null } : e).ToList();
+            changed = all.First(e => e.Line == changedLine);
+        }
         // Where things stand now, every line written; then what the change and the fixed lines say, the rest made again.
         var now = Theme.Get("paper").WithAuthored(all.Select(e => (e.Role, e.Color, e.Name)).ToList(), all.Where(e => e.Fixed || e == changed).Select(e => e.Role).ToHashSet()).Theme;
         // Only the changed color's own group goes with it: a ground changed, the grounds and text are made again
@@ -113,6 +120,22 @@ public static class ColorsEditor
         var body = string.Join("\n", all.Select(e => Keep(e) ? Format(indent, e, e.Fixed) : Format(indent, e.Role, theme)));
         var old = string.Join("\n", text.Split('\n').Skip(start).Take(end - start).Select(l => l.TrimEnd('\r')));
         return body == old ? null : (start, end, body + "\n");
+    }
+
+    /// <summary>
+    /// A text color that cannot read (4.5:1) even on the best ground of its kind (white for dark text, near black
+    /// for light), deepened toward that kind's far end until it does; null when it reads, or could with the grounds made for it.
+    /// </summary>
+    private static Rgb? Deepened(Rgb c, List<Entry> all)
+    {
+        var bg = all.FirstOrDefault(e => e.Role == "background")?.Color ?? new Rgb(255, 255, 255);
+        var lightDeck = bg.Luminance > 0.2;
+        var best = lightDeck ? new Rgb(255, 255, 255) : new Rgb(14, 15, 18);
+        if (Rgb.Contrast(c, best) >= 4.75) return null;
+        var toward = lightDeck ? new Rgb(0, 0, 0) : new Rgb(255, 255, 255);
+        // A little past the floor, so that a surface a shade off the background still carries it.
+        for (var i = 0; i < 40 && Rgb.Contrast(c, best) < 4.75; i++) c = c.Mix(toward, 0.03);
+        return c;
     }
 
     private static (List<Entry> All, string Indent, int Start, int End) Read(string text, int colorsLine)
