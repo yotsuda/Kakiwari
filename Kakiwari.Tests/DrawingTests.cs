@@ -265,6 +265,26 @@ public class DrawingTests
     }
 
     [Fact]
+    public void Words_on_every_sample_are_clicked_where_they_are_drawn()
+    {
+        // A body moved after it was drawn (a short diagram set a little above the middle) moves what a click lands on with it.
+        var samples = Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "samples");
+        var deck = "slide relation/compare\n  point Short and long\n  - Blue\n    short waves\n    quick\n  - Red\n    long waves\n    slow\n";
+        foreach (var (name, text, path) in Directory.GetFiles(samples, "*.kwr", SearchOption.AllDirectories).Select(f => (Path.GetFileName(f), File.ReadAllText(f), (string?)f)).Append(("compare", deck, null)))
+        {
+            var c = Compilation.Create(text, path);
+            for (var i = 0; i < c.Slides.Count; i++)
+            {
+                var boxes = c.Slides[i].Elements.OfType<TextBox>().ToList();
+                foreach (var hit in c.Slides[i].Hits.Where(h => h.Points is null))
+                    Assert.True(boxes.Any(b => MathF.Abs(b.X - hit.X) < 1 && MathF.Abs(b.Y - hit.Y) < 1),
+                        $"{name} slide {i + 1}: the words of line {c.Tree.Text.GetLinePosition(hit.Span.Start).Line + 1} are clicked at y {hit.Y:0}, drawn elsewhere");
+            }
+        }
+    }
+
+
+    [Fact]
     public void A_click_on_the_slide_lands_on_the_source_of_what_is_there()
     {
         // Several elements on one line, as an AI often writes them; a diagonal line whose box is mostly empty.

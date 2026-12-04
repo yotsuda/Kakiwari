@@ -1473,11 +1473,11 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
     /// <summary>Where the body starts, under the headline: what <see cref="CenterBody"/> may move.</summary>
     private float BodyStarts(float top)
     {
-        (_bodyStart, _bodyRegions, _bodyTop) = (_out.Elements.Count, _out.Regions.Count, top);
+        (_bodyStart, _bodyRegions, _bodyHits, _bodyTop) = (_out.Elements.Count, _out.Regions.Count, _out.Hits.Count, top);
         return top;
     }
 
-    private int _bodyStart = -1, _bodyRegions;
+    private int _bodyStart = -1, _bodyRegions, _bodyHits;
     private float _bodyTop;
 
     /// <summary>The kinds whose diagram stands in the middle of the body when it does not fill it (text keeps to the top).</summary>
@@ -1500,6 +1500,12 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
         if (dy < 24) return;
         for (var i = _bodyStart; i < _out.Elements.Count; i++) _out.Elements[i] = _out.Elements[i].Lowered(dy);
         for (var i = _bodyRegions; i < _out.Regions.Count; i++) _out.Regions[i] = _out.Regions[i] with { Y = _out.Regions[i].Y + dy };
+        // What a click lands on moves with what is drawn.
+        for (var i = _bodyHits; i < _out.Hits.Count; i++)
+        {
+            var hit = _out.Hits[i];
+            _out.Hits[i] = hit with { Y = hit.Y + dy, Points = hit.Points?.Select(p => (p.X, p.Y + dy)).ToList() };
+        }
     }
 
     /// <summary>The parts of a <c>kicker</c> or <c>tags</c> line: split at <c>|</c>, each keeping its inline styles.</summary>
