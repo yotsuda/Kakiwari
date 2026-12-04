@@ -139,6 +139,42 @@ public class DiagramTests
     }
 
     [Fact]
+    public void A_long_edge_label_widens_its_own_gap_and_never_starves_the_boxes()
+    {
+        // Five layers, a fork, one long label, and an edge back from the upper box of the last layer.
+        const string flow = """
+            slide process/flow
+              point p
+              - 取締役会で承認 #approve
+              - 北米拠点の立ち上げ #launch
+              - 四半期レビュー #review
+              - 計画どおり #ok
+              - 計画を下回る #ng
+              - 投資を継続 #continue
+              - 配分を国内へ戻す #revert
+              edge approve -> launch
+              edge launch -> review
+              edge review -> ok
+              edge review -> ng
+              edge ok -> continue
+              edge ng -> revert 2 四半期続けて未達なら
+              edge continue -> review 次の四半期
+            """;
+        var c = Compile(flow);
+        Assert.DoesNotContain(c.Diagnostics, d => d.Severity == Severity.Error || d.Code is "KW307" or "KW315");
+        var boxes = c.Slides[0].Elements.OfType<RectElement>().Where(r => r.Radius >= 10).ToList();
+        Assert.All(boxes, b => Assert.True(b.W > 180, $"a box {b.W:0} px wide"));
+        // The gap the label is on is wider than the others.
+        var columns = boxes.Select(b => b.X).Distinct().Order().ToList();
+        var gaps = columns.Zip(columns.Skip(1), (a, b) => b - a - boxes[0].W).ToList();
+        Assert.Equal(gaps.Max(), gaps[^1], 1);
+        Assert.True(gaps[^1] > gaps[0] + 40);
+        // The edge back runs above the flow: the box under its start is not crossed.
+        var highest = c.Slides[0].Elements.OfType<LineElement>().Min(l => MathF.Min(l.Y1, l.Y2));
+        Assert.True(highest < boxes.Min(b => b.Y));
+    }
+
+    [Fact]
     public void Flow_edges_must_name_nodes_that_exist()
     {
         var c = Compile("slide process/flow\n  point p\n  - API #api\n  - DB #db\n  edge api -> dbb\n  edge api db");

@@ -42,22 +42,34 @@ public sealed partial class SlideLayouter
         // A fan (one box to six) stacked in one column runs off the slide; spread across, it fits.
         var down = direction == "down" || (direction is null && layers.Max(l => l.Count) >= 4 && layers.Max(l => l.Count) > layers.Count);
 
-        // Measure. The gap between layers is wide enough for the longest edge label.
+        // Measure.
         const float pad = 20;
+        var labelStyle = Body with { Bold = true, Leading = 1.35f };
+        var textStyle = Small with { Leading = 1.45f };
         var labelW = _slide.Edges.Where(e => e.Label is not null)
             .Select(e => TextLayout.NaturalWidth(e.Label!, Small, fonts)).DefaultIfEmpty(0).Max();
         var hasLabels = labelW > 0;
-        var gapAcross = down
-            ? (hasLabels ? Small.LineHeight + 72 : 72f)                       // between rows
-            : MathF.Min(AreaWidth * 0.22f, MathF.Max(80, 2 * labelW + 48)); // between columns: a label fits the half after the fork
+        // The gaps between layers, one each. Running down, a label sits beside its arrow, so every gap is
+        // one line taller. Running right, a label sits on the half of the gap after the fork, so that gap is
+        // as wide as its labels need, and only that one; but the boxes keep room for words (about five
+        // characters), and where the labels would take it they wrap instead.
+        var gaps = Enumerable.Repeat(down ? (hasLabels ? Small.LineHeight + 72 : 72f) : 80f, layers.Count - 1).ToArray();
+        if (!down && gaps.Length > 0)
+        {
+            var extra = new float[gaps.Length];
+            foreach (var (from, to, edge) in edges)
+                if (edge.Label is { } label && layerOf[to] > layerOf[from])
+                    extra[layerOf[from]] = MathF.Max(extra[layerOf[from]], 2 * TextLayout.NaturalWidth(label, Small, fonts) + 48 - 80);
+            var room = AreaWidth - layers.Count * MathF.Min(340, labelStyle.Size * 5 + 2 * pad) - gaps.Sum();
+            var scale = extra.Sum() > MathF.Max(0, room) ? MathF.Max(0, room) / extra.Sum() : 1;
+            for (var g = 0; g < gaps.Length; g++) gaps[g] += extra[g] * scale;
+        }
         var gapAlong = down ? 32f : 28f;   // between boxes in one layer
         var widest = layers.Max(l => l.Count);
         var boxW = down
             ? MathF.Min(340, (AreaWidth - gapAlong * (widest - 1)) / widest)
-            : MathF.Min(340, (AreaWidth - gapAcross * (layers.Count - 1)) / layers.Count);
+            : MathF.Min(340, (AreaWidth - gaps.Sum()) / layers.Count);
         var inner = boxW - 2 * pad;
-        var labelStyle = Body with { Bold = true, Leading = 1.35f };
-        var textStyle = Small with { Leading = 1.45f };
         if (inner < labelStyle.Size * 3)
         {
             _out.Diagnostics.Add(Diagnostic.Warning("KW307",
@@ -78,7 +90,7 @@ public sealed partial class SlideLayouter
         if (down)
         {
             var rowH = layers.Select(l => l.Max(n => blocks[n].h)).ToList();
-            var total = rowH.Sum() + gapAcross * (layers.Count - 1);
+            var total = rowH.Sum() + gaps.Sum();
             var y = top + MathF.Max(0, (available - total) / 2);
             for (var l = 0; l < layers.Count; l++)
             {
@@ -89,15 +101,16 @@ public sealed partial class SlideLayouter
                     boxes[n] = (x, y + (rowH[l] - blocks[n].h) / 2, boxW, blocks[n].h);
                     x += boxW + gapAlong;
                 }
-                y += rowH[l] + gapAcross;
+                y += rowH[l] + (l < gaps.Length ? gaps[l] : 0);
             }
         }
         else
         {
-            var totalW = layers.Count * boxW + (layers.Count - 1) * gapAcross;
+            var totalW = layers.Count * boxW + gaps.Sum();
             var x = AreaLeft + (AreaWidth - totalW) / 2;
-            foreach (var layer in layers)
+            for (var l = 0; l < layers.Count; l++)
             {
+                var layer = layers[l];
                 var columnH = layer.Sum(n => blocks[n].h) + gapAlong * (layer.Count - 1);
                 var y = top + MathF.Max(0, (available - columnH) / 2);
                 foreach (var n in layer)
@@ -105,7 +118,7 @@ public sealed partial class SlideLayouter
                     boxes[n] = (x, y, boxW, blocks[n].h);
                     y += blocks[n].h + gapAlong;
                 }
-                x += boxW + gapAcross;
+                x += boxW + (l < gaps.Length ? gaps[l] : 0);
             }
         }
 
@@ -126,9 +139,23 @@ public sealed partial class SlideLayouter
             }
             else
             {
-                var yOut = boxes.Max(r => r.Y + r.H) + 40 + 28 * (outside - 1);
+                // Below the flow, unless a box lies under either end and none over both: then above, so the
+                // arrow never runs through a box of its own column.
+                bool Top(int n) => layers[layerOf[n]][0] == n;
+                bool Bottom(int n) => layers[layerOf[n]][^1] == n;
                 var (ax, bx) = (a.X + a.W / 2, b.X + b.W / 2);
-                path = [(ax, a.Y + a.H), (ax, yOut), (bx, yOut), (bx, b.Y + b.H + 4)];
+                if (!(Bottom(from) && Bottom(to)) && Top(from) && Top(to))
+                {
+                    var yOut = boxes.Min(r => r.Y) - 40 - 28 * (outside - 1);
+                    path = [(ax, a.Y), (ax, yOut), (bx, yOut), (bx, b.Y - 4)];
+                    if (yOut < top) _out.Diagnostics.Add(Diagnostic.Warning("KW307", "This edge runs back over the flow, into the headline.", edge.Span,
+                        "Fewer edges that run back, or `direction down`."));
+                }
+                else
+                {
+                    var yOut = boxes.Max(r => r.Y + r.H) + 40 + 28 * (outside - 1);
+                    path = [(ax, a.Y + a.H), (ax, yOut), (bx, yOut), (bx, b.Y + b.H + 4)];
+                }
             }
             for (var k = 0; k < path.Length - 1; k++)
                 _out.Elements.Add(new LineElement(path[k].X, path[k].Y, path[k + 1].X, path[k + 1].Y, _p.Muted, 3) { Arrow = k == path.Length - 2 });
@@ -149,25 +176,27 @@ public sealed partial class SlideLayouter
             // Elbow connectors: out of the box, half-way across the gap, along to the target's line, in.
             // Edges leaving one box share their first stretch, so a fork reads as a fork.
             var (a, b) = (boxes[from], boxes[to]);
+            var gap = gaps[layerOf[from]];
             (float X, float Y)[] path;
             if (down)
             {
                 var (x1, y1, x2, y2) = (a.X + a.W / 2, a.Y + a.H + 6, b.X + b.W / 2, b.Y - 6);
-                var ym = a.Y + a.H + gapAcross / 2;
+                var ym = a.Y + a.H + gap / 2;
                 path = MathF.Abs(x1 - x2) < 1 ? [(x1, y1), (x2, y2)] : [(x1, y1), (x1, ym), (x2, ym), (x2, y2)];
             }
             else
             {
                 var (x1, y1, x2, y2) = (a.X + a.W + 6, a.Y + a.H / 2, b.X - 6, b.Y + b.H / 2);
-                var xm = a.X + a.W + gapAcross / 2;
+                var xm = a.X + a.W + gap / 2;
                 path = MathF.Abs(y1 - y2) < 1 ? [(x1, y1), (x2, y2)] : [(x1, y1), (xm, y1), (xm, y2), (x2, y2)];
             }
             for (var k = 0; k < path.Length - 1; k++)
                 _out.Elements.Add(new LineElement(path[k].X, path[k].Y, path[k + 1].X, path[k + 1].Y, _p.Muted, 3) { Arrow = k == path.Length - 2 });
             if (edge.Label is { } text)
             {
-                // Beside the last stretch, the one that belongs to this edge alone.
-                var block = TextLayout.Typeset(text, Small, MathF.Max(labelW + 1, 120), Wrap.Balance, fonts);
+                // Beside the last stretch, the one that belongs to this edge alone: running right, within the
+                // half of the gap after the fork, wrapped if the gap could not be made wide enough.
+                var block = TextLayout.Typeset(text, Small, down ? MathF.Max(labelW + 1, 120) : MathF.Max(72, gap / 2 - 24), Wrap.Balance, fonts);
                 var (p, q) = (path[^2], path[^1]);
                 var (lx, ly) = down
                     ? (p.X + 10, (p.Y + q.Y) / 2 - block.Height / 2)
