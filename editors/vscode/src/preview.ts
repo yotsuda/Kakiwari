@@ -212,7 +212,8 @@ ${faces}
   header .badge.clean { cursor: default; background: color-mix(in srgb, var(--vscode-testing-iconPassed, #73c991) 16%, transparent); color: var(--vscode-testing-iconPassed, #73c991); }
   header .badge.error:hover, header .badge.warning:hover { filter: brightness(1.15); }
   main { display: grid; gap: 16px; padding: 16px; grid-template-columns: repeat(var(--columns, 1), minmax(0, 1fr)); }
-  .slide { position: relative; cursor: pointer; }
+  /* Scrolled into view (a double click, a badge, the cursor), a slide stands clear of the sticky header. */
+  .slide { position: relative; cursor: pointer; scroll-margin-top: 64px; }
   .slide .label { display: flex; gap: 8px; margin-bottom: 4px; opacity: .75; }
   .slide .error { color: var(--vscode-errorForeground); }
   .slide .warning { color: var(--vscode-editorWarning-foreground); }
@@ -490,6 +491,12 @@ ${faces}
           if (!svg || main.dataset.columns !== '1') { vscode.postMessage({ type: 'reveal', line: start }); return; }
           const r = svg.getBoundingClientRect();
           vscode.postMessage({ type: 'hit', slide: Number(el.dataset.index), x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height, line: start });
+        });
+        // Two or three to a row, a double click shows the slide alone: one to a row, scrolled to it.
+        el.addEventListener('dblclick', e => {
+          if (main.dataset.columns === '1' || e.shiftKey || e.ctrlKey || e.metaKey) return;
+          document.querySelector('header button[data-columns="1"]').click();
+          requestAnimationFrame(() => el.scrollIntoView({ block: 'start' }));
         });
         makeDraggable(el);
         main.appendChild(el);
