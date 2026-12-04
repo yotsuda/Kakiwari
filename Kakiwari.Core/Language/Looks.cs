@@ -12,8 +12,7 @@ namespace Kakiwari.Language;
 /// ground that the text and the subtext read on it as on the surface. Tests hold every look, with every
 /// palette, to that.
 /// </remarks>
-/// <param name="Ja">The description in Japanese, for the editor.</param>
-public sealed record Look(string Name, string Palette, string Description, string Ja, IReadOnlyDictionary<string, string> Backdrops)
+public sealed record Look(string Name, string Palette, string Description, IReadOnlyDictionary<string, string> Backdrops)
 {
     /// <summary>Where each kind of slide lays out its content (base, cover, divider, closing); a role not given has the default.</summary>
     public IReadOnlyDictionary<string, Frame> Frames { get; init; } = new Dictionary<string, Frame>();
@@ -53,40 +52,40 @@ public static class Looks
 
     public static Look? Get(string name) => name switch
     {
-        "plain" => new("plain", "paper", "No backdrop: the slide's ground alone. For anything.", "背景の飾りなし。どんな内容にも", new Dictionary<string, string>()),
-        "horizon" => new("horizon", "ocean", "A soft horizon along the bottom, a sun rising on the cover. Lectures, science, explaining.", "下に柔らかな地平線、表紙に昇る太陽。講義・理科・解説に", Horizon) { Frames = new Dictionary<string, Frame> { ["closing"] = Frame.Default with { Right = 1120 } } },
-        "studio" => new("studio", "slate", "A bar down the left edge and small squares at the right. Reports, proposals, business.", "左端の帯と右上の小さな四角。報告・提案・ビジネスに", Studio) { Frames = new Dictionary<string, Frame> { ["closing"] = Frame.Default with { Right = 1300 } } },
-        "ribbon" => new("ribbon", "dusk", "Slanted ribbons in the corners. Talks, events, stories.", "四隅に斜めのリボン。講演・イベント・物語に", Ribbon) { Frames = new Dictionary<string, Frame> { ["closing"] = Frame.Default with { Right = 1440 } } },
-        "arc" => new("arc", "field", "A great circle in a corner, its quarter on the cover. Ideas, science, plans.", "隅に大きな円、表紙には大きな四分円。アイデア・理科・計画に", Arc)
+        "plain" => new("plain", "paper", "No backdrop: the slide's ground alone. For anything.", new Dictionary<string, string>()),
+        "horizon" => new("horizon", "ocean", "A soft horizon along the bottom, a sun rising on the cover. Lectures, science, explaining.", Horizon) { Frames = new Dictionary<string, Frame> { ["closing"] = Frame.Default with { Right = 1120 } } },
+        "studio" => new("studio", "slate", "A bar down the left edge and small squares at the right. Reports, proposals, business.", Studio) { Frames = new Dictionary<string, Frame> { ["closing"] = Frame.Default with { Right = 1300 } } },
+        "ribbon" => new("ribbon", "dusk", "Slanted ribbons in the corners. Talks, events, stories.", Ribbon) { Frames = new Dictionary<string, Frame> { ["closing"] = Frame.Default with { Right = 1440 } } },
+        "arc" => new("arc", "field", "A great circle in a corner, its quarter on the cover. Ideas, science, plans.", Arc)
         {
             // The circle may stand a little into the frame's corner: the content keeps the whole width.
             Frames = new Dictionary<string, Frame> { ["cover"] = Frame.Default with { Right = 1150 }, ["divider"] = Frame.Default with { Left = 600 }, ["closing"] = Frame.Default with { Right = 1320 } },
         },
-        "band" => new("band", "classic", "A band of the emphasis down the left, the headline on it in white. Reports, lessons, anything with a clear point per slide.", "左に強調色の太い帯、見出しはその上に白で。報告・授業など、1 枚に 1 つの主張がはっきりした内容に", Band)
+        "band" => new("band", "classic", "A band of the emphasis down the left, the headline on it in white. Reports, lessons, anything with a clear point per slide.", Band)
         {
             Frames = new Dictionary<string, Frame> { ["base"] = Frame.Default with { Left = 96 }, ["cover"] = Frame.Default with { Left = 320 }, ["divider"] = Frame.Default with { Left = 712 }, ["closing"] = Frame.Default with { Left = 220 } },
             Headline = new Headline("side", 616, "emphasis"),
         },
-        "bold" => new("bold", "ember", "A great slanted plane of color on the cover and the dividers, a dark ground. Keynotes, launches, pitches.", "表紙と章の扉に大きな斜めの色面、暗い地。基調講演・発表会・提案に", Bold)
+        "bold" => new("bold", "ember", "A great slanted plane of color on the cover and the dividers, a dark ground. Keynotes, launches, pitches.", Bold)
         {
             Frames = new Dictionary<string, Frame> { ["cover"] = Frame.Default with { Right = 940 }, ["divider"] = Frame.Default with { Left = 740 }, ["closing"] = Frame.Default with { Left = 700 } },
         },
-        "column" => new("column", "night", "A thin column of color at the left, the headline beside it, a dark ground. Talks in a dim room, tech, night skies.", "左に細い色の柱、見出しはその横の列に、暗い地。暗い会場・技術・夜空の話に", Column)
+        "column" => new("column", "night", "A thin column of color at the left, the headline beside it, a dark ground. Talks in a dim room, tech, night skies.", Column)
         {
             Frames = new Dictionary<string, Frame> { ["closing"] = Frame.Default with { Left = 200, Right = 1580 } },
             Headline = new Headline("side", 560),
         },
-        "frame" => new("frame", "paper", "A fine frame round the slide with squares at its corners. Formal talks, history, culture.", "スライドを囲む細い額縁と四隅の角飾り。改まった発表・歴史・文化に", FrameLook),
-        "notebook" => new("notebook", "sakura", "Ruled lines, a margin line and punched holes, like a notebook. Classes, study notes, children.", "罫線と余白線と綴じ穴のノート風。授業・学習・子ども向けに", Notebook)
+        "frame" => new("frame", "paper", "A fine frame round the slide with squares at its corners. Formal talks, history, culture.", FrameLook),
+        "notebook" => new("notebook", "sakura", "Ruled lines, a margin line and punched holes, like a notebook. Classes, study notes, children.", Notebook)
         {
             Frames = new Dictionary<string, Frame> { ["base"] = Frame.Default with { Left = 176 }, ["cover"] = Frame.Default with { Left = 176 }, ["divider"] = Frame.Default with { Left = 176 }, ["closing"] = Frame.Default with { Left = 176 } },
         },
-        "panel" => new("panel", "calm", "A pale panel down the left holding the headline, the content beside it. Explaining, comparing, reading slides.", "左に淡い面、見出しはその上に、中身はその横。解説・比較・読ませるスライドに", Panel)
+        "panel" => new("panel", "calm", "A pale panel down the left holding the headline, the content beside it. Explaining, comparing, reading slides.", Panel)
         {
             Frames = new Dictionary<string, Frame> { ["base"] = Frame.Default with { Left = 96 }, ["cover"] = Frame.Default with { Right = 1040 }, ["divider"] = Frame.Default with { Right = 1040 }, ["closing"] = Frame.Default with { Left = 780 } },
             Headline = new Headline("side", 676, "surface"),
         },
-        "stage" => new("stage", "vivid", "A slanted bar of color across the top, a deep one on the cover. Events, products, announcements.", "上端に斜めの色の帯、表紙には大きく。イベント・製品・お知らせに", Stage)
+        "stage" => new("stage", "vivid", "A slanted bar of color across the top, a deep one on the cover. Events, products, announcements.", Stage)
         {
             Frames = new Dictionary<string, Frame> { ["base"] = Frame.Default with { Top = 176 }, ["cover"] = Frame.Default with { Top = 470 }, ["divider"] = Frame.Default with { Top = 470 }, ["closing"] = Frame.Default with { Top = 470 } },
         },

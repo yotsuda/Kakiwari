@@ -11,6 +11,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- The editor's words in other languages (Words.cs): English → translation, one file a language. -->
+    <EmbeddedResource Include="l10n\*.json" LogicalName="l10n/%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\Kakiwari.Core\Kakiwari.Core.csproj" />
   </ItemGroup>
 

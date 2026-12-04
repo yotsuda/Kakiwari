@@ -89,17 +89,15 @@ public sealed class Server(JsonRpc rpc)
     // ---- lifecycle --------------------------------------------------------------------------------
 
     /// <summary>
-    /// The client's display language (LSP's <c>locale</c>, such as <c>ja</c> or <c>en-US</c>), for the few
-    /// words the server shows people directly (code lenses). Diagnostics stay English: they are read by AI authors too.
+    /// The words the server shows people (code lenses, completion notes, the presets' and themes' descriptions), in
+    /// the client's display language (LSP's <c>locale</c>). Diagnostics stay English: they are read by AI authors too.
     /// </summary>
-    private string _locale = "en";
-
-    private string Say(string english, string japanese) => _locale.StartsWith("ja", StringComparison.OrdinalIgnoreCase) ? japanese : english;
+    private Words _words = Words.English;
 
     [JsonRpcMethod("initialize")]
     public object Initialize(JsonElement p)
     {
-        if (p.ValueKind == JsonValueKind.Object && p.TryGetProperty("locale", out var locale) && locale.GetString() is { Length: > 0 } l) _locale = l;
+        if (p.ValueKind == JsonValueKind.Object && p.TryGetProperty("locale", out var locale) && locale.GetString() is { Length: > 0 } l) _words = Words.For(l);
         return Capabilities();
     }
 
@@ -241,18 +239,18 @@ public sealed class Server(JsonRpc rpc)
         name = n,
         description = n switch
         {
-            "paper" => Say("warm light (the default): red, blue, green, yellow, orange", "暖かい明るい地（既定）: 赤、青、緑、黄、橙"),
-            "field" => Say("cool light: green, blue, orange, red, yellow", "涼しい明るい地: 緑、青、橙、赤、黄"),
-            "classic" => Say("neutral light: blue, orange, green, red, yellow", "中間の明るい地: 青、橙、緑、赤、黄"),
-            "calm" => Say("soft light: blue, orange, green, red, teal", "柔らかい明るい地: 青、橙、緑、赤、ティール"),
-            "vivid" => Say("white, saturated: blue, orange, green, red, yellow", "白、鮮やか: 青、橙、緑、赤、黄"),
-            "ocean" => Say("cool light, sea and sand: blue, teal, yellow, orange, red", "涼しい明るい地、海と砂: 青、ティール、黄、橙、赤"),
-            "slate" => Say("quiet light, business: blue, teal, orange, green, red", "落ち着いた明るい地、ビジネス: 青、ティール、橙、緑、赤"),
-            "dusk" => Say("warm light, evening: pink, orange, yellow, blue, red", "暖かい明るい地、夕暮れ: 桃、橙、黄、青、赤"),
-            "sakura" => Say("pale light, pastel: pink, blue, green, yellow, purple", "淡い明るい地、パステル: 桃、青、緑、黄、紫"),
-            "ember" => Say("dark, warm: orange, yellow, red, blue, green", "暗い地、暖かい: 橙、黄、赤、青、緑"),
-            "night" => Say("dark, cool: blue, orange, green, red, yellow", "暗い地、涼しい: 青、橙、緑、赤、黄"),
-            "ink" => Say("dark: orange, blue, green, red, yellow", "暗い地: 橙、青、緑、赤、黄"),
+            "paper" => _words["warm light (the default): red, blue, green, yellow, orange"],
+            "field" => _words["cool light: green, blue, orange, red, yellow"],
+            "classic" => _words["neutral light: blue, orange, green, red, yellow"],
+            "calm" => _words["soft light: blue, orange, green, red, teal"],
+            "vivid" => _words["white, saturated: blue, orange, green, red, yellow"],
+            "ocean" => _words["cool light, sea and sand: blue, teal, yellow, orange, red"],
+            "slate" => _words["quiet light, business: blue, teal, orange, green, red"],
+            "dusk" => _words["warm light, evening: pink, orange, yellow, blue, red"],
+            "sakura" => _words["pale light, pastel: pink, blue, green, yellow, purple"],
+            "ember" => _words["dark, warm: orange, yellow, red, blue, green"],
+            "night" => _words["dark, cool: blue, orange, green, red, yellow"],
+            "ink" => _words["dark: orange, blue, green, red, yellow"],
             _ => "",
         },
     }).ToArray();
@@ -278,7 +276,7 @@ public sealed class Server(JsonRpc rpc)
     /// <summary>The preset themes, in the order Ctrl+Shift+Up/Down steps through them, each with what it is for.</summary>
     [JsonRpcMethod("kakiwari/themes")]
     public object Themes(JsonElement _) =>
-        Looks.Names.Select(n => Looks.Get(n)!).Select(l => new { name = l.Name, description = Say(l.Description, l.Ja), palette = l.Palette }).ToList();
+        Looks.Names.Select(n => Looks.Get(n)!).Select(l => new { name = l.Name, description = _words[l.Description], palette = l.Palette }).ToList();
 
     [JsonRpcMethod("kakiwari/stepPreset")]
     public async Task<object> StepPreset(JsonElement p)
@@ -619,8 +617,7 @@ public sealed class Server(JsonRpc rpc)
         if (indent > 0 && words.Length >= 3 && (words[^1] == "" || words[^1].StartsWith('@')) && ParentWord(text, lp.Line) == "colors")
         {
             // At the end of a line of `colors`: the one mark it takes.
-            items = [("@fixed", Say("**@fixed** — keep this color as written: a preset chosen, or another color changed, remakes the others but not this one.",
-                "**@fixed** — この色は書いたまま残す。プリセットを選んだり、ほかの色を変えたりしたとき、ほかの色は作り直されるが、この行は変わらない。"))];
+            items = [("@fixed", _words["**@fixed** — keep this color as written: a preset chosen, or another color changed, remakes the others but not this one."])];
             kindWord = new TextSpan(position - words[^1].Length, words[^1].Length);
         }
         else if (words.Length > 1 && words[^1].StartsWith('@'))
@@ -683,7 +680,7 @@ public sealed class Server(JsonRpc rpc)
                     "direction" => new[] { ("right", "Arrows run left to right."), ("down", "Arrows run top to bottom.") },
                     "tone" => Spec.Tones.Select(t => (t, "A tone.")),
                     "theme" when headerWord == "deck" => Looks.Names.Select(n => Looks.Get(n)!)
-                        .Select(l => (l.Name, Say(l.Description, l.Ja) + Say($" Palette: `{l.Palette}`.", $" パレット: `{l.Palette}`"))),
+                        .Select(l => (l.Name, _words[l.Description] + _words.Format(" Palette: `{0}`.", l.Palette))),
                     _ => [],
                 };
             }
@@ -760,8 +757,8 @@ public sealed class Server(JsonRpc rpc)
             var lenses = new List<object>();
             foreach (var slide in c.Deck.Slides)
             {
-                var title = slide.Handout ? $"p. {++page} / {pages} · " + Say("handout only · not presented", "配布資料のみ · 発表しない")
-                    : slide.Skipped ? Say("skipped · not presented", "skip · 発表しない")
+                var title = slide.Handout ? $"p. {++page} / {pages} · " + _words["handout only · not presented"]
+                    : slide.Skipped ? _words["skipped · not presented"]
                     : $"p. {++page} / {pages}";
                 lenses.Add(new { range = Range(text, slide.HeaderSpan), command = new { title, command = "" } });
             }
@@ -769,13 +766,13 @@ public sealed class Server(JsonRpc rpc)
             if (c.Deck.Brief.TryGetValue("theme", out var themeValue) && Looks.Get(themeValue.Plain.Trim()) is { } look)
             {
                 var line = text.GetLinePosition(themeValue.Span.Start).Line;
-                var colorsWin = c.Deck.Brief.ContainsKey("colors") ? Say(" (its colors: the deck's `colors`)", "（色は deck の colors が優先）") : "";
+                var colorsWin = c.Deck.Brief.ContainsKey("colors") ? _words[" (its colors: the deck's `colors`)"] : "";
                 lenses.Add(new
                 {
                     range = Range(text, new TextSpan(text.LineStart(line), 0)),
                     command = new
                     {
-                        title = Say($"Theme: {look.Name}{colorsWin} · Ctrl+Shift+↑/↓ to change · choose…", $"テーマ: {look.Name}{colorsWin} · Ctrl+Shift+↑/↓ で切り替え · 一覧から選ぶ…"),
+                        title = _words.Format("Theme: {0}{1} · Ctrl+Shift+↑/↓ to change · choose…", look.Name, colorsWin),
                         command = "kakiwari.chooseTheme",
                         arguments = new object[] { uri, line },
                     },
@@ -807,8 +804,8 @@ public sealed class Server(JsonRpc rpc)
     {
         var (name, exact) = ColorsEditor.PresetOf(text, line, unwritten);
         return exact
-            ? Say($"Colors: {name} · Ctrl+Shift+↑/↓ to change · choose…", $"色: {name} · Ctrl+Shift+↑/↓ で切り替え · 一覧から選ぶ…")
-            : Say($"Colors: adjusted, nearest {name} · Ctrl+Shift+↑/↓ to a preset · choose…", $"色: 調整済み（{name} に近い） · Ctrl+Shift+↑/↓ でプリセットへ · 一覧から選ぶ…");
+            ? _words.Format("Colors: {0} · Ctrl+Shift+↑/↓ to change · choose…", name)
+            : _words.Format("Colors: adjusted, nearest {0} · Ctrl+Shift+↑/↓ to a preset · choose…", name);
     }
 
     [JsonRpcMethod("textDocument/documentSymbol")]
