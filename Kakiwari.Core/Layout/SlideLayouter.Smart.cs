@@ -54,10 +54,11 @@ public sealed partial class SlideLayouter
     }
 
     /// <summary>
-    /// Two or three translucent circles that overlap. Each set's label sits in the part of its circle that
-    /// is its own; the <c>center</c> field, what they share, sits where all of them meet. The circles are
-    /// drawn as far apart as the shared words allow, so the overlap is as small as its words: from barely
-    /// overlapping, the circles move closer step by step until the words fit, down to a limit (0.36 r apart).
+    /// Two or three translucent circles that overlap. Each set's name and words sit in the part of its circle that
+    /// is its own, as wide as that part is across; the <c>center</c> field, what they share, stands in the middle of
+    /// where all of them meet. The circles are drawn as far apart as the shared words allow: those may reach past
+    /// the overlap as far as the sets' words reach past their circles (and stay <see cref="SharedInset"/> inside
+    /// when those do not), so all the words sit alike and the overlap is no larger than its words.
     /// </summary>
     private void Venn()
     {
@@ -79,14 +80,13 @@ public sealed partial class SlideLayouter
         }
 
         var center = _slide.Field("center");
-        // The shared words are the point of the diagram: their size comes first. At each size the circles
-        // move closer until the words fit; only when the closest circles cannot hold them is the size lowered.
-        // The smallest size is the last resort, and is pointed out.
-        // From circles barely meeting to circles well inside one another: the first spread whose overlap holds the
-        // words is the one drawn, so the shared part is as small as its words, no larger. Without them, the usual spread.
+        // The shared words are the point of the diagram: their size comes first, then their lines (as few as fit),
+        // then the circles, tried from barely overlapping inward; the first that holds the words is drawn. Only when
+        // the closest circles cannot hold them is the size lowered; the smallest size is pointed out.
         const float usual = 0.62f;
         var spreads = Enumerable.Range(0, 30).Select(i => 0.94f - 0.02f * i).ToArray();
         var (radius, centers) = Geometry(usual);
+        var sets = PlaceSets(items, radius, centers);
         (List<TextBlock> Blocks, float Y)? shared = null;
         var lastResort = false;
         if (center is not null)
@@ -94,17 +94,24 @@ public sealed partial class SlideLayouter
             var sizes = new[] { Sub with { Bold = true, Leading = 1.25f }, Body with { Bold = true, Leading = 1.25f }, Small with { Bold = true, Leading = 1.25f } };
             foreach (var style in sizes)
             {
-                foreach (var s in spreads)
+                foreach (var across in new[] { 1.2f, 0.9f, 0.7f, 0.5f })
                 {
-                    (radius, centers) = Geometry(s);
-                    if (FitShared(center, centers, radius, cx, style) is { } fit) { shared = fit; break; }
+                    foreach (var s in spreads)
+                    {
+                        (radius, centers) = Geometry(s);
+                        sets = PlaceSets(items, radius, centers);
+                        if (FitShared(center, centers, radius, style, radius * across, MathF.Max(sets.Over, -SharedInset)) is { } fit) { shared = fit; break; }
+                    }
+                    if (shared is not null) break;
                 }
                 if (shared is not null) { lastResort = style.Size == Small.Size; break; }
             }
-            if (shared is null) (radius, centers) = Geometry(usual);
+            if (shared is null)
+            {
+                (radius, centers) = Geometry(usual);
+                sets = PlaceSets(items, radius, centers);
+            }
         }
-        var gx = centers.Average(c => c.X);
-        var gy = centers.Average(c => c.Y);
 
         for (var k = 0; k < items.Count; k++)
         {
@@ -117,39 +124,16 @@ public sealed partial class SlideLayouter
             Check(centers[k].Y + radius, items[k].Span);
         }
 
-        // The sets' names at one size, the largest at which each fits its circle whole: in two lines at most,
-        // no word broken inside (バリア|ンス). The center's words step down the same way.
-        var room = radius * 0.9f;
-        var labelStyle = new[] { Sub, Body }.Select(s => s with { Bold = true, Leading = 1.25f })
-            .FirstOrDefault(s => items.All(i => TextLayout.Typeset(i.Head, s, room, Wrap.Balance, fonts) is { Broken: false, Lines.Count: <= 2 }))
-            ?? Body with { Bold = true, Leading = 1.25f };
-        for (var k = 0; k < items.Count; k++)
+        for (var k = 0; k < sets.Placed.Count; k++)
         {
-            using var part = Part(items[k].Span);
-            // In the middle of the part of the circle that belongs to this set alone: along the line out from
-            // the middle of the diagram, between where it leaves the other circles and this circle's edge.
-            var (dx, dy) = (centers[k].X - gx, centers[k].Y - gy);
-            var d = MathF.Max(1, MathF.Sqrt(dx * dx + dy * dy));
-            var (ux, uy) = (dx / d, dy / d);
-            var own = 0f;
-            for (var t = 0f; t <= radius; t += 2)
-            {
-                var (px, py) = (centers[k].X + ux * t, centers[k].Y + uy * t);
-                var inOther = centers.Where((_, j) => j != k).Any(c => (px - c.X) * (px - c.X) + (py - c.Y) * (py - c.Y) < radius * radius);
-                if (!inOther) { own = t; break; }
-            }
-            var at = (own + radius) / 2;
-            var (lx, ly) = (centers[k].X + ux * at, centers[k].Y + uy * at);
-            var label = TextLayout.Typeset(items[k].Head, labelStyle, room, Wrap.Balance, fonts);
-            var body = items[k].Body.Select(p => TextLayout.Typeset(p, Small, room, Wrap.Pretty, fonts)).ToList();
-            var h = label.Height + (body.Count > 0 ? 8 + ParasHeight(items[k].Body, body) : 0);
-            var y = ly - h / 2;
-            y = Draw(label, lx - room / 2, y, _p.Fg, items[k].Head.Span, centerIn: room);
-            foreach (var (block, para) in body.Zip(items[k].Body))
+            var (item, label, body, lx, ly, room) = sets.Placed[k];
+            using var part = Part(item.Span);
+            var y = Draw(label, lx - room / 2, ly, _p.Fg, item.Head.Span, centerIn: room);
+            foreach (var (block, para) in body.Zip(item.Body))
                 y = Draw(block, lx - room / 2, y + 8, _p.Muted, para.Span, centerIn: room);
             if (label.Lines.Count > 2 || label.Broken)
-                _out.Diagnostics.Add(Diagnostic.Warning("KW307", "This label does not fit in its circle.", items[k].Head.Span, "Shorten it to a word or two."));
-            Region(items[k].Span, centers[k].X - radius, centers[k].Y - radius, 2 * radius, 2 * radius);
+                _out.Diagnostics.Add(Diagnostic.Warning("KW307", "This label does not fit in its circle.", item.Head.Span, "Shorten it to a word or two."));
+            Region(item.Span, centers[k].X - radius, centers[k].Y - radius, 2 * radius, 2 * radius);
         }
 
         if (center is not null)
@@ -166,72 +150,99 @@ public sealed partial class SlideLayouter
                 _out.Diagnostics.Add(Diagnostic.Warning("KW307", "What the sets share does not fit where the circles overlap.", center.Span,
                     "Shorten `center` to a word or two."));
                 var fallback = center.Lines.Select(p => TextLayout.Typeset(p, Small with { Bold = true }, radius * 0.6f, Wrap.Balance, fonts)).ToList();
-                DrawCentered(fallback, cx, gy - fallback.Sum(b => b.Height) / 2, center.Span);
+                DrawCentered(fallback, cx, centers.Average(c => c.Y) - fallback.Sum(b => b.Height) / 2, center.Span);
             }
         }
     }
 
-    /// <summary>
-    /// The shared words laid out inside the region where every circle overlaps, or nothing if they do not
-    /// fit. The region is measured: at each height the room across is what lies inside all the circles, and
-    /// every line must fit the room at its own top and bottom. The words stand in the middle of the region's
-    /// height (on the vertical through <paramref name="gx"/>), in the given size; they may take more lines.
-    /// </summary>
-    private (List<TextBlock> Blocks, float Y)? FitShared(TextValue center, (float X, float Y)[] centers, float r, float gx, TextStyle style)
-    {
-        const float inset = 10;
-        (float Left, float Right) Across(float y)
-        {
-            var (left, right) = (float.MinValue, float.MaxValue);
-            foreach (var (x, cy) in centers)
-            {
-                var dy = y - cy;
-                if (MathF.Abs(dy) >= r) return (0, -1);
-                var half = MathF.Sqrt(r * r - dy * dy);
-                left = MathF.Max(left, x - half);
-                right = MathF.Min(right, x + half);
-            }
-            return (left + inset, right - inset);
-        }
+    /// <summary>How far inside the overlap the shared words keep when the sets' words keep inside their circles.</summary>
+    private const float SharedInset = 10;
 
+    /// <summary>
+    /// The sets' names and words for the given circles: where each stands, and how far the words reach past their
+    /// own circle at most (negative: how far inside they all keep). Each stands in the middle of the part of its
+    /// circle that belongs to it alone, along the line out from the middle of the diagram (between where it leaves
+    /// the other circles and its own edge), as wide as that part is across there, never narrower than 0.9 r. The
+    /// names share one size, the largest at which each fits whole: two lines at most, no word broken (バリア|ンス).
+    /// </summary>
+    private (List<(Item Item, TextBlock Label, List<TextBlock> Body, float X, float Y, float Room)> Placed, float Over) PlaceSets(
+        List<Item> items, float radius, (float X, float Y)[] centers)
+    {
+        const float margin = 16;
+        var gx = centers.Average(c => c.X);
+        var gy = centers.Average(c => c.Y);
+        bool In((float X, float Y) c, float x, float y) => (x - c.X) * (x - c.X) + (y - c.Y) * (y - c.Y) < radius * radius;
+        bool Own(int k, float x, float y) => In(centers[k], x, y) && !centers.Where((_, j) => j != k).Any(c => In(c, x, y));
+        var least = radius * 0.9f;
+        var labelStyle = new[] { Sub, Body }.Select(s => s with { Bold = true, Leading = 1.25f })
+            .FirstOrDefault(s => items.All(i => TextLayout.Typeset(i.Head, s, least, Wrap.Balance, fonts) is { Broken: false, Lines.Count: <= 2 }))
+            ?? Body with { Bold = true, Leading = 1.25f };
+
+        var placed = new List<(Item, TextBlock, List<TextBlock>, float, float, float)>();
+        var over = float.MinValue;
+        for (var k = 0; k < items.Count; k++)
+        {
+            var (dx, dy) = (centers[k].X - gx, centers[k].Y - gy);
+            var d = MathF.Max(1, MathF.Sqrt(dx * dx + dy * dy));
+            var (ux, uy) = (dx / d, dy / d);
+            var own = 0f;
+            for (var t = 0f; t <= radius; t += 2)
+                if (Own(k, centers[k].X + ux * t, centers[k].Y + uy * t)) { own = t; break; }
+            var at = (own + radius) / 2;
+            var (lx, ly) = (centers[k].X + ux * at, centers[k].Y + uy * at);
+            // As wide as the set's own part is across at its words: the top circle's part is wide, a side's narrow.
+            var (left, right) = (lx, lx);
+            while (left > lx - 2 * radius && Own(k, left - 2, ly)) left -= 2;
+            while (right < lx + 2 * radius && Own(k, right + 2, ly)) right += 2;
+            var room = MathF.Max(least, 2 * (MathF.Min(lx - left, right - lx) - margin));
+            var label = TextLayout.Typeset(items[k].Head, labelStyle, room, Wrap.Balance, fonts);
+            var body = items[k].Body.Select(p => TextLayout.Typeset(p, Small, room, Wrap.Pretty, fonts)).ToList();
+            var h = label.Height + body.Sum(b => 8 + b.Height);
+            var y = ly - h / 2;
+            placed.Add((items[k], label, body, lx, y, room));
+            // How far the words reach past the circle: the farthest corner of each line's letters.
+            var yy = y;
+            foreach (var (block, gap) in body.Select(b => (b, 8f)).Prepend((label, 0f)))
+            {
+                yy += gap;
+                var lead = (block.Style.LineHeight - block.Style.Size) / 2;
+                foreach (var line in block.Lines)
+                {
+                    over = MathF.Max(over, Reach(centers[k], radius, lx - line.Width / 2, yy + lead, lx + line.Width / 2, yy + block.Style.LineHeight - lead));
+                    yy += block.Style.LineHeight;
+                }
+            }
+        }
+        return (placed, over);
+    }
+
+    /// <summary>How far a box reaches past a circle: its farthest corner's distance from the center, less the radius.</summary>
+    private static float Reach((float X, float Y) c, float r, float x0, float y0, float x1, float y1)
+    {
+        var dx = MathF.Max(MathF.Abs(x0 - c.X), MathF.Abs(x1 - c.X));
+        var dy = MathF.Max(MathF.Abs(y0 - c.Y), MathF.Abs(y1 - c.Y));
+        return MathF.Sqrt(dx * dx + dy * dy) - r;
+    }
+
+    /// <summary>
+    /// The shared words set <paramref name="width"/> wide, in the middle of where every circle overlaps (on the
+    /// vertical through the circles' middle, halfway down the overlap), or nothing if their letters reach past
+    /// any circle farther than <paramref name="allowed"/> (negative: if they do not keep that far inside).
+    /// </summary>
+    private (List<TextBlock> Blocks, float Y)? FitShared(TextValue center, (float X, float Y)[] centers, float r, TextStyle style, float width, float allowed)
+    {
+        var gx = centers.Average(c => c.X);
         var top = centers.Max(c => c.Y - MathF.Sqrt(MathF.Max(0, r * r - (gx - c.X) * (gx - c.X))));
         var bottom = centers.Min(c => c.Y + MathF.Sqrt(MathF.Max(0, r * r - (gx - c.X) * (gx - c.X))));
-        var middle = (top + bottom) / 2;
-
-        // The words' own height, without the leading above and below them: the overlap is measured against the
-        // letters, so it can be as small as they are.
+        if (bottom <= top) return null;
+        var blocks = center.Lines.Select(p => TextLayout.Typeset(p, style, width, Wrap.Balance, fonts)).ToList();
+        if (blocks.Any(b => b.Broken)) return null;
+        var lines = blocks.SelectMany(b => b.Lines).ToList();
+        var y0 = (top + bottom) / 2 - blocks.Sum(b => b.Height) / 2;
         var lead = (style.LineHeight - style.Size) / 2;
-        bool Fits(List<LaidLine> lines, float y0)
-        {
-            for (var i = 0; i < lines.Count; i++)
-            {
-                var (a1, b1) = Across(y0 + i * style.LineHeight + lead);
-                var (a2, b2) = Across(y0 + (i + 1) * style.LineHeight - lead);
-                // The line stands centered on gx: it needs half its width on either side of gx.
-                var half = lines[i].Width / 2;
-                if (gx - half < MathF.Max(a1, a2) || gx + half > MathF.Min(b1, b2)) return false;
-            }
-            return true;
-        }
-
-        // Three circles meet in a curved triangle, widest away from its middle: the words may stand at any height
-        // in it, as near its middle as they fit.
-        var widest = 0f;
-        for (var y = top; y <= bottom; y += 2) widest = MathF.Max(widest, Across(y).Right - Across(y).Left);
-        var width = widest;
-        for (var attempt = 0; attempt < 6 && width > style.Size; attempt++, width *= 0.8f)
-        {
-            var blocks = center.Lines.Select(p => TextLayout.Typeset(p, style, width, Wrap.Balance, fonts)).ToList();
-            if (blocks.Any(b => b.Broken)) continue;
-            var height = blocks.Sum(b => b.Height);
-            if (height - 2 * lead > bottom - top) continue;
-            var lines = blocks.SelectMany(b => b.Lines).ToList();
-            var mid = middle - height / 2;
-            for (var off = 0f; off <= (bottom - top) / 2; off += 2)
-                foreach (var y0 in new[] { mid - off, mid + off })
-                    if (y0 + lead >= top + inset && y0 + height - lead <= bottom - inset && Fits(lines, y0)) return (blocks, y0);
-        }
-        return null;
+        var reach = lines.Select((l, i) => centers.Max(c => Reach(c, r, gx - l.Width / 2, y0 + i * style.LineHeight + lead,
+            gx + l.Width / 2, y0 + (i + 1) * style.LineHeight - lead))).Max();
+        return reach <= allowed ? (blocks, y0) : null;
     }
 
     /// <summary>Blocks whose every line stands in the middle, on <paramref name="cx"/>.</summary>

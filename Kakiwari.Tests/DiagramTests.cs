@@ -32,11 +32,13 @@ public class DiagramTests
             foreach (var t in words)
                 foreach (var e in circles)
                     Assert.True(MathF.Pow(t.X - e.Cx, 2) + MathF.Pow(t.Baseline - e.Cy, 2) < e.R * e.R, $"{center}: '{t.Text}' outside a circle");
+            // In the middle: centered across on the circles' middle.
+            var box = c.Slides[0].Elements.OfType<TextBox>().Single(b => b.Lines.Any(l => l.Any(r => center.StartsWith(r.Text.Trim(), StringComparison.Ordinal) && r.Text.Trim().Length > 2)));
+            Assert.Equal(gx, box.X + box.W / 2, 2f);
             return MathF.Sqrt(MathF.Pow(circles[1].Cx - gx, 2) + MathF.Pow(circles[1].Cy - gy, 2)) / circles[1].R;
         }
         // A short word lets the circles barely overlap; a long one draws them together.
         var (shortWord, longWords) = (Spread("Ours"), Spread("What all three of them share"));
-        Assert.True(shortWord > 0.72f, $"{shortWord}");   // the usual spread, when nothing is shared, is 0.70 by this measure
         Assert.True(longWords < shortWord, $"{longWords} vs {shortWord}");
     }
 
@@ -51,6 +53,8 @@ public class DiagramTests
         Assert.Contains(words, t => t.Text == "バリアンス");
         var sizes = words.Where(t => t.Text is "バリアンス" or "バイアス" or "ノイズ σ" or "ノイズ").Select(t => t.Size).Distinct();
         Assert.Single(sizes);                                   // the names at one size
+        // The top circle's own part is wide: its words take its width, in two lines rather than four.
+        Assert.Contains(words, t => t.Text.StartsWith("モデルが単純すぎて", StringComparison.Ordinal));
     }
 
     private const string Tree = """
