@@ -17,7 +17,7 @@
   hierarchy/{tree,pyramid}, chart/{column,bar,line,stacked,waterfall,pie,table}, picture/{image,figure,photo,drawing}, layout/split
 - すべての型が同じ中身（point, sub, body, `- 項目` の木, 表の行, コード, edge）を読む。描けない中身はエラーにせず KW211（情報）
 - layout/split: 1 枚を 2〜3 列に分け、各列に好きな型（panel）を置く
-- 型名の上で Ctrl+Shift+↑/↓ で全型を順に（端で止まる）、Ctrl+Shift+PgUp/PgDn で分類の先頭へ。プレビューの「⇄ 型」ギャラリーは分類の見出しつき
+- 型名の上で Ctrl+Shift+↑/↓ で全型を順に（端で止まる）。`palette`・`look`（theme の `base`）の値の上でも同じキーで順に（端で止まる）、Ctrl+Shift+PgUp/PgDn で分類の先頭へ。プレビューの「⇄ 型」ギャラリーは分類の見出しつき
 - スライド単位の編集（DeckEditor、MCP の proposeDeck の `slides`）
 - 編集できる PPTX の書き出し（CLI の build、VS Code の「Export to PowerPoint」）。VS Code のプレビューの見出しの「Export…」で PowerPoint・HTML・PDF を選んで書き出す
 - テーマ: `theme` ブロック / `.kwt` テンプレート。色、書体、ロゴ（反転版も）、フッター、章名

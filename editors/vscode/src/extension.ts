@@ -61,11 +61,14 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
 
 let onKind = false;
 
-/** The kind word of a `slide` or `panel` line, when the cursor is on it (or just after it). */
+/**
+ * The word the stepping keys change, when the cursor is on it (or just after it): the kind of a `slide`
+ * or `panel` line, or the value of a `palette`, `look` or `base` line (indented, under `deck` or `theme`).
+ */
 function kindAt(editor: vscode.TextEditor): { keyword: string; kind: string; range: vscode.Range } | undefined {
     if (editor.document.languageId !== 'kakiwari' || !editor.selection.isEmpty) return undefined;
     const pos = editor.selection.active;
-    const m = /^(\s*)(slide|panel)( +)(\S+)/.exec(editor.document.lineAt(pos.line).text);
+    const m = /^(\s*)(slide|panel|palette|look|base)( +)(\S+)/.exec(editor.document.lineAt(pos.line).text);
     if (!m || (m[2] === 'slide') !== (m[1].length === 0)) return undefined;
     const start = m[1].length + m[2].length + m[3].length;
     const end = start + m[4].length;
@@ -97,7 +100,13 @@ async function stepKind(step: number, by: 'kind' | 'category'): Promise<void> {
     // Pressed again before the server saw the last change: the answer is for a word no longer there.
     if (answer.from !== at.kind || editor.document.version !== version) return;
     if (answer.end) {
-        vscode.window.setStatusBarMessage(answer.end === 'first' ? vscode.l10n.t('Kakiwari: {0} is the first kind', at.kind) : vscode.l10n.t('Kakiwari: {0} is the last kind', at.kind), 2000);
+        const first = answer.end === 'first';
+        const message = at.keyword === 'palette'
+            ? (first ? vscode.l10n.t('Kakiwari: {0} is the first palette', at.kind) : vscode.l10n.t('Kakiwari: {0} is the last palette', at.kind))
+            : at.keyword === 'look' || at.keyword === 'base'
+                ? (first ? vscode.l10n.t('Kakiwari: {0} is the first look', at.kind) : vscode.l10n.t('Kakiwari: {0} is the last look', at.kind))
+                : (first ? vscode.l10n.t('Kakiwari: {0} is the first kind', at.kind) : vscode.l10n.t('Kakiwari: {0} is the last kind', at.kind));
+        vscode.window.setStatusBarMessage(message, 2000);
         return;
     }
     const next = answer.kind;

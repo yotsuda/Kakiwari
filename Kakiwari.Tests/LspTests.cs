@@ -221,6 +221,23 @@ public class LspTests
         Assert.Equal("first", EndOf(await StepFrom("deck/cover", -1, "category")));
         Assert.Equal("last", EndOf(await StepFrom("layout/split", 1, "category")));
 
+        // `palette` and `look` (and a theme's `base`) step through their values, with ends; PgUp/PgDn do nothing there.
+        async Task<JsonElement> StepValue(string line, int step, string by = "kind")
+        {
+            await rpc.NotifyWithParameterObjectAsync("textDocument/didChange",
+                new { textDocument = new { uri = cyclingUri, version }, contentChanges = new[] { new { text = $"deck d\n  {line}\n\nslide text/statement\n  point p\n" } } });
+            version++;
+            Take(client.Diagnostics);
+            Take(client.Previews);
+            return await rpc.InvokeWithParameterObjectAsync<JsonElement>("kakiwari/nextKind", new { uri = cyclingUri, line = 1, step, by });
+        }
+        Assert.Equal("vivid", KindOf(await StepValue("palette classic", 1)));
+        Assert.Equal("first", EndOf(await StepValue("palette classic", -1)));
+        Assert.Equal("last", EndOf(await StepValue("palette mono", 1)));
+        Assert.Equal("ink", KindOf(await StepValue("look paper", 1)));
+        Assert.Equal("last", EndOf(await StepValue("look field", 1)));
+        Assert.Null(KindOf(await StepValue("palette classic", 1, "category")));
+
         var symbols = await rpc.InvokeWithParameterObjectAsync<JsonElement>("textDocument/documentSymbol",
             new { textDocument = new { uri = Uri } });
         Assert.Equal("2. two, edited", symbols[1].GetProperty("name").GetString());

@@ -135,7 +135,8 @@ public sealed class Server(JsonRpc rpc)
     /// (Ctrl+Shift+PgUp/PgDn: the head of the next category; back, the head of this one, or of the one
     /// before when already there). The list has ends: past them there is no kind, and the answer says
     /// which end. Every kind reads the same content, so a step changes only how it is drawn. Answers
-    /// also the word it was computed from (the client checks it is still there).
+    /// also the word it was computed from (the client checks it is still there). On a `palette`, `look`
+    /// or `base` line the same keys step through the palettes or the looks, with ends as well.
     /// </summary>
     [JsonRpcMethod("kakiwari/nextKind")]
     public object NextKind(JsonElement p)
@@ -143,6 +144,20 @@ public sealed class Server(JsonRpc rpc)
         if (!_documents.TryGetValue(p.GetProperty("uri").GetString()!, out var doc) || doc.Compilation is not { } c)
             return new { };
         var lineText = LineText(c.Tree.Text, p.GetProperty("line").GetInt32());
+        // `palette vivid`, `look ink`, `base paper`: the same keys step through the values, which have ends too.
+        var value = System.Text.RegularExpressions.Regex.Match(lineText, @"^\s+(palette|look|base) +(\S+)");
+        if (value.Success)
+        {
+            if (p.TryGetProperty("by", out var valueBy) && valueBy.GetString() == "category") return new { };
+            var values = value.Groups[1].Value == "palette" ? Hues.Names : Spec.Looks;
+            var now = value.Groups[2].Value;
+            var i = values.ToList().IndexOf(now);
+            if (i < 0) return new { };
+            var next = i + (p.GetProperty("step").GetInt32() > 0 ? 1 : -1);
+            return next >= 0 && next < values.Count
+                ? new { kind = values[next], from = now }
+                : new { end = next < 0 ? "first" : "last", from = now };
+        }
         var m = System.Text.RegularExpressions.Regex.Match(lineText, @"^\s*(slide|panel) +(\S+)");
         if (!m.Success || Spec.Kind(m.Groups[2].Value) is not { } current) return new { };
         var list = Spec.Kinds.Where(k => m.Groups[1].Value == "slide" || k.Panel).ToList();
