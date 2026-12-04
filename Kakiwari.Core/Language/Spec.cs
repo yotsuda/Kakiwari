@@ -69,7 +69,8 @@ public sealed record KindSpec(
     /// <summary>The fields of this kind only (not the shared ones).</summary>
     public IReadOnlyList<FieldSpec> Fields => Own ?? [];
 
-    public bool Draws(Shows part) => (Shows & part) == part;
+    /// <remarks>A kind with its headline at the top draws `sub` too, as the line under it.</remarks>
+    public bool Draws(Shows part) => (Shows & part) == part || (part == Shows.Sub && HeadlineAtTop);
 
     /// <summary>Whether the point is set as a headline at the top (with its kicker over it and its tags under it).</summary>
     public bool HeadlineAtTop => Category != "deck" && Name is not ("statement" or "quote" or "photo");
@@ -89,7 +90,7 @@ public static class Spec
     public static readonly IReadOnlyList<FieldSpec> ContentFields =
     [
         Point,
-        new("sub", "A smaller line under the point (statement, closing, cover, photo)."),
+        new("sub", "A smaller line under the point: on a statement, a closing, a cover or a photo its second line; on any other slide one line of lead under the headline (what to look at, the step in the story)."),
         new("body", "Paragraphs, a line each (more lines indented under it): beside a picture, over a list."),
         new("kicker", "A small line over the headline, its parts split by ` | `: the slide's place in a series, dates, a size. One line (KW302 if wider)."),
         new("tags", "Labels under the headline, split by ` | `, each in a rounded box: `公式 | Web API | 現役 @key`. A label marked `@key` is filled with the accent."),

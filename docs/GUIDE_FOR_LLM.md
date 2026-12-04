@@ -230,9 +230,15 @@ slide list/cards
 Write `process/steps`, `process/chevron` or `relation/venn` in place of `list/cards` and the same
 items are drawn as steps, arrows or overlapping sets.
 
-Two small lines frame a headline: `kicker` over it (parts split by ` | `: the slide's place in a
-series, dates, a size) and `tags` under it (labels split by ` | `, each in a rounded box; one
-marked `@key` is filled with the accent).
+Small lines frame a headline: `kicker` over it (parts split by ` | `: the slide's place in a
+series, dates, a size), `sub` under it (one line of lead: what to look at, or the claim in other
+words), and `tags` under that (labels split by ` | `, each in a rounded box; one marked `@key` is
+filled with the accent).
+
+Use them as a designer would, the same way on every slide of a run: in a lesson or an argument
+told in steps, a `kicker` names the step (`① The sunlight`, `② The air`, `Summary`) so the audience
+always knows where it is, and a `sub` says in a plain line what the drawing or the chart shows.
+A deck where every slide has a kicker and a lead reads as one design.
 
 ```kakiwari
 slide layout/split

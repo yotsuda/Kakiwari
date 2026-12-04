@@ -169,6 +169,20 @@ public class DrawingTests
     }
 
     [Fact]
+    public void A_lead_line_stands_under_any_headline_and_short_cards_stand_tall()
+    {
+        var c = Compilation.Create("slide list/cards\n  point The point\n  sub The lead\n  - A\n    a\n  - B\n    b\n");
+        Assert.DoesNotContain(c.Diagnostics, d => d.Code == "KW211");
+        var texts = c.Slides[0].Elements.OfType<TextElement>().ToList();
+        var head = texts.First(t => t.Text.StartsWith("The point", StringComparison.Ordinal));
+        var lead = texts.First(t => t.Text == "The lead");
+        Assert.True(lead.Baseline > head.Baseline && lead.Size < head.Size);
+        var card = c.Slides[0].Elements.OfType<RectElement>().First(r => r.W > 300);
+        Assert.True(card.H > 400);   // two one-line cards stand tall, not a thin strip
+        Assert.Contains(Compilation.Create("slide text/quote\n  point q\n  sub s\n").Diagnostics, d => d.Code == "KW211");   // a quote has no lead
+    }
+
+    [Fact]
     public void A_dark_tone_turns_one_slide_of_a_light_deck_dark()
     {
         var c = Compilation.Create("slide text/statement\n  tone dark\n  point A claim\n\nslide text/statement\n  point Another\n");

@@ -79,6 +79,9 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
     /// <summary>How much of the body the last pass used, and how much there was.</summary>
     private (float Used, float Room)? _use;
 
+    /// <summary>What a kind that stretches its boxes (cards) would take unstretched: what <see cref="_use"/> measures.</summary>
+    private float? _naturalHeight;
+
     public SlideLayout Layout(Slide slide)
     {
         _grow = 1;
@@ -292,9 +295,10 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
 
         _bodyStart = -1;
         _use = null;
+        _naturalHeight = null;
         LayoutKind(slide.Kind.Name);
         if (_bodyStart >= 0 && !_inPanel && _out.Elements.Skip(_bodyStart).Select(e => e.Box).Where(b => b.W > 0 || b.H > 0).ToList() is { Count: > 0 } drawn)
-            _use = (drawn.Max(b => b.Y + b.H) - drawn.Min(b => b.Y), AreaBottom - _bodyTop);
+            _use = (_naturalHeight ?? drawn.Max(b => b.Y + b.H) - drawn.Min(b => b.Y), AreaBottom - _bodyTop);
         if (Centered.Contains(slide.Kind.Name)) CenterBody();
 
         Frame();
@@ -593,7 +597,12 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
             return (item, head, body, height: head.Height + (body.Count > 0 ? 20 + ParasHeight(item.Body, body) : 0));
         }).ToList();
 
-        var cardH = laid.Max(c => c.height) + 2 * pad + bar;
+        // Cards stand as tall as the room allows (four fifths of it, at most twice and a bit their content), the
+        // words in the middle, so a row of short cards does not sit as a thin strip over an empty slide.
+        var natural = laid.Max(c => c.height) + 2 * pad + bar;
+        var cardH = _inPanel ? natural : MathF.Max(natural, MathF.Min((AreaBottom - top) * 0.8f, natural * 2.2f));
+        _naturalHeight = natural;
+        var inset = MathF.Round((cardH - natural) / 2);
         for (var i = 0; i < laid.Count; i++)
         {
             var (item, head, body, _) = laid[i];
@@ -608,7 +617,7 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
             _out.Elements.Add(new RectElement(x, top, colW, cardH, key ? _p.Accent : tinted ? hue.Mix(_p.Bg, 0.86f) : _p.Surface, 6));
             if (!key) _out.Elements.Add(new RectElement(x, top, colW, bar, hue));
             var ink = key ? _p.OnAccent : TextOf(item, _p.Fg);
-            var y = Draw(head, x + pad, top + bar + pad, ink, item.Head.Span);
+            var y = Draw(head, x + pad, top + bar + pad + inset, ink, item.Head.Span);
             DrawParas(item.Body, body, x + pad, y + 20, inner, ink);
             Region(item.Span, x, top, colW, cardH);
         }
@@ -1373,6 +1382,12 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
                 "A point is one sentence that fits two lines: cut words, or move the detail into the slide."));
         }
         var bottom = Draw(blocks, Margin, top, _p.Fg, point.Span);
+        // `sub`: one line of lead under the headline, quieter, before the tags and the body.
+        if (_slide.Field("sub") is { } sub)
+        {
+            var lead = Typeset(sub, BaseSub with { Size = 32, Leading = 1.4f }, ContentWidth, Wrap.Balance);
+            bottom = Draw(lead, Margin, bottom + 8, _p.Muted, sub.Span);
+        }
         return BodyStarts(Tags(bottom + 24, bottom + 56));
     }
 

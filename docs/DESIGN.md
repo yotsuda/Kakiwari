@@ -380,6 +380,18 @@ trials5 で残った 2 つ: まとめの `process/steps` が小さく、スラ�
 - **線のグラデーション**: `stroke="url(#id)"`（`ShapeElement.StrokeGradient`）。高さの無い線でも、Kakiwari はスライドの座標に直すので効く（SVG の objectBoundingBox では消える所）。
   PPTX は `a:ln` の中の `gradFill`。矢じりは最後の stop の色。
 
+### 5.3p 何も使えない環境の Opus との比べ: 見出しの型、縦いっぱいのカード（2026-12-04）
+
+同じ t2 を、Kakiwari も Slidev も無い環境の Opus が artifacts の Slides 形式（HTML/CSS）で書いた（`C:\Users\ytsud\Documents\Slides\artifacts`）。
+図の出来は trials6 と同じくらい。デザインのそろい方は Opus が上: どのページにも見出しの上の小さなラベル（「① 太陽の光」）と下の一行、
+まとめのカードは縦いっぱい。Kakiwari が勝つのは手間（7 回と 50 回あまり）、編集できる PPTX（Opus の図は画像）、図の文字の検査、`@handout`、確かめられること。
+
+- **`sub` をすべての型に**: 見出しが上に立つ型（`HeadlineAtTop`）は、`sub` を見出しの下の一行（32px、muted）として描く。`KindSpec.Draws(Shows.Sub)` がそれらで真。
+  statement・closing・cover・photo はこれまでどおり自分の 2 行目として、quote には無い（KW211）。
+- **ガイド**: kicker と sub をデザイナーのように、連なるスライドで同じように使う（kicker で今どの段か、sub で図が何を見せるか）。
+- **cards は縦に伸びる**: 空間の 4/5（中身の 2.2 倍まで）の高さに立て、中身を縦の中央に（見出しの高さはカード間で揃う）。
+  大きく組む判断（5.3n）が伸ばした高さで止まらないよう、測るのは伸ばす前の高さ（`_naturalHeight`）。
+
 ### 5.4 編集できる PPTX
 
 - レイアウトの要素をそのまま PowerPoint の図形に写す（`Render/PptxWriter.cs`）。矩形・角丸・楕円は既定の図形、
