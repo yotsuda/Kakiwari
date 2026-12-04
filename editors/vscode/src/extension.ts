@@ -163,7 +163,14 @@ async function stepColor(editor: vscode.TextEditor, range: vscode.Range, step: n
     }
     lastColor = { key, hex: next, hsl: [h, s, l] };
     const caret = editor.selection.active;
-    const ok = await editor.edit(b => b.replace(range, next), { undoStopBefore: true, undoStopAfter: true });
+    // Only the digits that change are replaced, the `#` kept: VS Code's color swatch hangs on the color's text,
+    // and replaced whole it goes until VS Code asks for the colors again (a second or more).
+    const old = hex.toUpperCase();
+    let from = 1, to = 7;
+    while (from < to && old[from] === next[from]) from++;
+    while (to > from && old[to - 1] === next[to - 1]) to--;
+    const digits = new vscode.Range(range.start.translate(0, from), range.start.translate(0, to));
+    const ok = await editor.edit(b => b.replace(digits, next.slice(from, to)), { undoStopBefore: true, undoStopAfter: true });
     if (ok) editor.selection = new vscode.Selection(caret, caret);
     vscode.window.setStatusBarMessage(vscode.l10n.t('Kakiwari: {0} · lightness {1}% · saturation {2}%', next, Math.round(l2), Math.round(s2)), 2000);
 }
@@ -234,9 +241,24 @@ async function replaceLines(uri: string, answer: { start?: number; end?: number;
     const document = vscode.workspace.textDocuments.find(d => d.uri.toString() === uri);
     if (!document) return;
     const edit = new vscode.WorkspaceEdit();
-    const end = answer.end < document.lineCount ? new vscode.Position(answer.end, 0) : document.lineAt(document.lineCount - 1).range.end;
-    const text = answer.end < document.lineCount ? answer.text : answer.text.replace(/\n$/, '');
-    edit.replace(document.uri, new vscode.Range(new vscode.Position(answer.start, 0), end), text);
+    const lines = answer.text.replace(/\n$/, '').split('\n');
+    if (answer.end <= document.lineCount && lines.length === answer.end - answer.start) {
+        // As many lines as before: in each line that changed, only the characters that changed, so the color
+        // swatches VS Code hangs on the colors' text stay (replaced whole, they go for a second or more).
+        lines.forEach((line, i) => {
+            const old = document.lineAt(answer.start! + i).text;
+            if (old === line) return;
+            let from = 0, oldTo = old.length, newTo = line.length;
+            while (from < oldTo && from < newTo && old[from] === line[from]) from++;
+            while (oldTo > from && newTo > from && old[oldTo - 1] === line[newTo - 1]) { oldTo--; newTo--; }
+            edit.replace(document.uri, new vscode.Range(answer.start! + i, from, answer.start! + i, oldTo), line.slice(from, newTo));
+        });
+    } else {
+        const end = answer.end < document.lineCount ? new vscode.Position(answer.end, 0) : document.lineAt(document.lineCount - 1).range.end;
+        const text = answer.end < document.lineCount ? answer.text : answer.text.replace(/\n$/, '');
+        edit.replace(document.uri, new vscode.Range(new vscode.Position(answer.start, 0), end), text);
+    }
+    if (edit.size === 0) return;
     adjusting = true;
     try {
         await vscode.workspace.applyEdit(edit);
