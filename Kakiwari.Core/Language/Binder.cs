@@ -610,6 +610,7 @@ public sealed class Binder
         }
 
         if (slide.Edges.Count > 0) CheckEdges(slide);
+        if (kind.Category == "chart" && kind.Name != "table" && slide.Items.Count == 0 && slide.Rows.Count >= 2) RowsAsItems(slide);
         ReadData(slide, report: kind.Category == "chart" && kind.Name != "table");
         ReportNotShown(slide, kind);
 
@@ -981,6 +982,28 @@ public sealed class Binder
     }
 
     private static readonly System.Text.RegularExpressions.Regex ItemName = new(@"\s#(?<name>[\w-]+)$");
+
+    /// <summary>
+    /// A chart given a table instead of items reads the table as its data, as every kind reads the content it
+    /// can: the first row names the columns, each row after it is a category (its first cell) and its values.
+    /// Two columns are one series, <c>- label value</c> a row; more are a series per column after the first,
+    /// named by the header, its points the rows. A row's marks go to its points. The rows become those items.
+    /// </summary>
+    private static void RowsAsItems(Slide slide)
+    {
+        var header = slide.Rows[0];
+        var rows = slide.Rows.Skip(1).Select((cells, i) => (Cells: cells, Marks: slide.RowMarks[i + 1])).Where(r => r.Cells.Count >= 2).ToList();
+        static TextSpan SpanOf(List<Para> cells) => TextSpan.FromBounds(cells[0].Span.Start, cells[^1].Span.End);
+        Item Point(List<Para> cells, int column, IReadOnlyList<Mark> marks) =>
+            new(ParsePara($"{cells[0].Plain} {(column < cells.Count ? cells[column].Plain : "")}".TrimEnd(), SpanOf(cells)), [], SpanOf(cells)) { Marks = marks };
+        if (header.Count <= 2)
+            slide.Items.AddRange(rows.Select(r => Point(r.Cells, 1, r.Marks)));
+        else
+            for (var column = 1; column < header.Count; column++)
+                slide.Items.Add(new Item(header[column], [], header[column].Span) { Children = rows.Select(r => Point(r.Cells, column, r.Marks)).ToList() });
+        slide.Rows.Clear();
+        slide.RowMarks.Clear();
+    }
 
     /// <summary>
     /// The items read as data: <c>- label value</c>, the value the last word (a number, commas and a

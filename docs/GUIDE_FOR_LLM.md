@@ -483,7 +483,9 @@ slide hierarchy/tree
 ```
 
 Charts read the items as data: `- <label> <value>`, one per point. For several series, an item is
-a series and its points are bullets under it. `unit` names the unit; the point marked `@key` is in
+a series and its points are bullets under it. A table does as well: its first row names the columns,
+and each row after it is a category and its values (`| month | customers | tickets |`, then
+`| Jan | 100 | 100 |`), a series per column; a row's marks (`| Q4 | 6.4 | @key`) go to its points. `unit` names the unit; the point marked `@key` is in
 the accent color and the rest are muted, which is usually what the point is about.
 `chart/stacked` cuts columns into parts (a series per part, its points under it, the total written
 over each column). `chart/waterfall` builds a total step by step: each item a part added (below

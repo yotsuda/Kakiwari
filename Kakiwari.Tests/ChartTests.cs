@@ -8,6 +8,25 @@ public class ChartTests
     private static Compilation Compile(string text) => Compilation.Create(text);
 
     [Fact]
+    public void A_chart_given_a_table_reads_it_as_its_data()
+    {
+        // Two columns: one series, a point a row, the row's mark on its point.
+        var one = Compile("slide chart/column\n  point p\n  | year | sales |\n  | 2024 | 6.1 |\n  | 2025 | 8.4 |\n  | 2026 | 12.4 | @key\n");
+        Assert.DoesNotContain(one.Diagnostics, d => d.Code is "KW211" or "KW204" or "KW202");
+        var series = Assert.Single(one.Deck.Slides[0].Series);
+        Assert.Equal(["2024", "2025", "2026"], series.Points.Select(p => p.Label));
+        Assert.Equal(12.4, series.Points[2].Value);
+        Assert.Equal(Emphasis.Key, series.Points[2].Emphasis);
+        // More columns: a series per column after the first, named by the header.
+        var two = Compile("slide chart/line\n  point p\n  | month | customers | tickets |\n  | Jan | 100 | 100 |\n  | Feb | 104 | 109 |\n  | Mar | 109 | 1,210 |\n");
+        Assert.DoesNotContain(two.Diagnostics, d => d.Severity != Severity.Info && d.Code != "KW401");
+        Assert.Equal(["customers", "tickets"], two.Deck.Slides[0].Series.Select(s => s.Name.Plain));
+        Assert.Equal([100, 109, 1210], two.Deck.Slides[0].Series[1].Points.Select(p => p.Value));
+        // A table slide keeps its rows as a table.
+        Assert.Equal(4, Compile("slide chart/table\n  point p\n  | a | b |\n  | x | 1 |\n  | y | 2 |\n  | z | 3 |\n").Deck.Slides[0].Rows.Count);
+    }
+
+    [Fact]
     public void Charts_sample_is_clean()
     {
         var path = Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "samples", "charts.kwr");
