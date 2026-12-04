@@ -10,7 +10,7 @@
    リポジトリ（github.com/yotsuda/Kakiwari）を公開に切り替えるのはユーザー。
 5. リリースはタグ駆動（`docs/RELEASE.md`）。タグの push と Marketplace のトークンはユーザー。
 
-## 1. 現在地（2026-12-03）
+## 1. 現在地（2026-12-05）
 
 試作 0.2。動くもの:
 
@@ -42,7 +42,8 @@
 - 空きが多いと大きく組む（steps・cards・stats・compare・timeline・chevron・cycle・plain、最大 1.5 倍、見出しより大きくしない）。表紙の ```svg は右半分の絵（DESIGN 5.3n）
 - 上付き・下付き: `^4^`・`~2~`、書いた ⁴・₂ も同じに。`@key` の横で `@color` のある項目は淡くなるだけ。線のグラデーション（DESIGN 5.3o）
 - 見出しの下の一行 `sub` がすべての型に。cards は縦に伸びる（DESIGN 5.3p）
-- テスト 343 件
+- テスト 417 件（Windows と Ubuntu の CI で回る。`.github/workflows/ci.yml`）
+- リリースの準備は済み（0.1.0、CHANGELOG.md、8 つの VSIX と CLI をタグで作る `release.yml`、docs/RELEASE.md）。Marketplace に出すかはユーザーが決める
 - 印（`@key`, `@muted`, `@todo(…)`, `@build`, `@build(focus)`, `@step(n)`, `@skip`, `@handout`, `@was(…)`, `@callout(…)`, `@at(…)`）: 行の終わりに意味を書く（DESIGN 5.3i）。
   動きは HTML の再生で → で進み、PPTX ではクリックで表示するアニメーションになる。`@skip` は発表しない予備のスライド（PPTX では非表示スライド）。
   プレビューには、段の番号（部分を点線で囲んで何回目のクリックで出るか）と `@todo` のメモを重ねる（見出しの「段・メモ」で消せる。スライドには描かれない）
@@ -61,6 +62,21 @@
 - Kakiwari も Slidev も無い環境の Opus（artifacts の Slides、`~\Documents\Slides\artifacts`）: デザインのそろい方（見出しの上のラベル、下の一行、縦いっぱいのカード）が一枚上。
   呼び出しは 50 回あまり、PPTX の図は画像、配布用ページは手で止める、未確認が多い → DESIGN 5.3p。
 - 6 回目（docs/trials6、t2）: 表紙に夕焼けの絵が載った。報告から: `@key` が `@color` を消す（2 回目）、本文に上付き字がない、線のグラデーション → DESIGN 5.3o。
+- 文法の穴探し（2026-12-05）: 文字が多く複雑なデッキを 3 本書いた（`~\Documents\Slides\grammar-probe\` の midterm-review・incident-review・ml-lecture）。
+  直したこと（どれも DESIGN に理由つき）:
+  - flow の長い辺のラベルが全部の箱を細らせていた
+  - 隣に重なるはみ出し（コードの行 KW302、stats の数字 KW303）をエラーに
+  - stats でラベルと数字を 1 行に書いたものを見つけ、クイックフィックスで分ける
+  - 表のセルの中の印（KW203、行の後ろへ移す修正つき）
+  - sequence の握手が入らない・loop のラベルがはみ出す
+  - グラフが表をデータとして読む
+  - 罫線のある地（notebook）で、グラフ・表・線で描く図の下を地の色で塗る（`Lined`、`RectElement.Ground`）
+  - コードを 20px まで縮めて収める（「縮めない」の唯一の例外）、`widths` の無い split でコードの欄に幅を先に渡す
+  - text/plain の `body` を書いた順に置く
+  - 名前で書いた色の図のラベルを、同じ色合いのまま読める濃さに
+  - venn の集合名を、語の中で割らずに全部同じ大きさで下げる
+  - timeline の説明の折り返しを KW317 と誤って報告していた
+  デッキに残るエラー（midterm-review の stats の KW303 など）は、原稿の問題として意図して残してある。
 
 ## 2. コマンド
 
@@ -83,3 +99,4 @@ code --extensionDevelopmentPath=C:\MyProj\Kakiwari\editors\vscode C:\MyProj\Kaki
 ## 3. 次の一手の候補
 
 DESIGN.md §8。和文の分かち書き、VS Code の languageModelTools への登録、flow の長い辺が途中の箱を横切る問題。
+venn は見出しが 2 行だと円が小さく、上の円の名前と説明が縁からはみ出す（ml-lecture の 6 枚目）。説明の量に合わせて名前の位置を決め直す余地がある。
