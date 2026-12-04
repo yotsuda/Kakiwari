@@ -51,8 +51,6 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
     private (float Over, TextSpan Span)? _overflow;
     private float _maxRight;
     private readonly HashSet<int> _brokenReported = [];
-    /// <summary>The color names outside the palette already reported on this slide (`**word**{teal}`).</summary>
-    private readonly HashSet<string> _paletteReported = [];
 
     private Palette PaletteOf(Slide slide)
     {
@@ -292,7 +290,6 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
         _maxRight = 0;
         _brokenReported.Clear();
         _brokenAgain.Clear();
-        _paletteReported.Clear();
         _glyphsReported.Clear();
         (AreaLeft, AreaWidth, AreaTop, AreaBottom, _inPanel) = (Margin, ContentWidth, Margin, SafeBottom, false);
 
@@ -1678,8 +1675,6 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
                 var strong = run.Style.HasFlag(InlineStyle.Strong);
                 var face = TextLayout.FaceOf(run.Style, block.Style);
                 var fill = run.Color is { } own ? ColorOf(own, _p.Accent) : strong ? _p.Accent : color;
-                if (run.Color is { } named && span is { } at && _paletteReported.Add(named) && Binder.NotInPalette(named, deck.Theme.Hues, at) is { } outside)
-                    _out.Diagnostics.Add(outside);
                 // `^4^` and `~2~`: smaller, raised or lowered on the line.
                 var shift = run.Style.HasFlag(InlineStyle.Super) ? 1 : run.Style.HasFlag(InlineStyle.Sub) ? -1 : 0;
                 var size = shift == 0 ? block.Style.Size : block.Style.Size * TextLayout.ScriptScale;

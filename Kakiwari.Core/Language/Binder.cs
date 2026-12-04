@@ -98,35 +98,7 @@ public sealed class Binder
         }
 
         ComposeTheme();
-        CheckPaletteColors();
         CheckDeck(root, sawDeck);
-    }
-
-    // ---- the palette's colors ---------------------------------------------------------------------
-
-    /// <summary>The finding for a color name the deck's palette does not hold: drawn in the nearest one it does.</summary>
-    public static Diagnostic? NotInPalette(string name, Hues hues, TextSpan span)
-    {
-        var bare = name.EndsWith("-light", StringComparison.Ordinal) ? name[..^6] : name.EndsWith("-pale", StringComparison.Ordinal) ? name[..^5] : name;
-        if (!Hues.ColorNames.Contains(bare) || hues.Has(bare)) return null;
-        var have = string.Join(", ", hues.OrderNames.Select(n => $"`{n}`"));
-        return hues.Nearest(bare) is { } near
-            ? Diagnostic.Warning("KW206", $"The deck's six colors have no `{bare}`; it is drawn in their `{near}`.", span,
-                $"The six: {have}. Choose one, give `colors` one of your own, or write `#RRGGBB` for a color that must stand apart.")
-            : Diagnostic.Warning("KW206", $"The deck's colors have no `{bare}`; it is drawn in the emphasis.", span,
-                "Give `colors` the color, or write `#RRGGBB`.");
-    }
-
-    /// <summary>Every `@color` that names a color outside the deck's palette (six colors, as a PowerPoint theme has).</summary>
-    private void CheckPaletteColors()
-    {
-        var hues = _deck.Theme.Hues;
-        IEnumerable<Item> Flatten(IEnumerable<Item> items) => items.SelectMany(i => Flatten(i.Children).Prepend(i));
-        var marks = _deck.Slides.Concat(_deck.Slides.SelectMany(s => s.Panels))
-            .SelectMany(s => Flatten(s.Items).SelectMany(i => i.Marks).Concat(s.RowMarks.SelectMany(r => r)))
-            .Where(m => m.Name == "color" && m.Arg is not null);
-        foreach (var m in marks)
-            if (NotInPalette(m.Arg!.Trim(), hues, m.Span) is { } d) _diagnostics.Add(d);
     }
 
     // ---- the theme ------------------------------------------------------------------------------

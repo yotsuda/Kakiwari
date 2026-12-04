@@ -93,7 +93,7 @@ light and red light, the red team, the green path), name another: `@color(blue)`
 data point, a series or a table row, and `**words**{blue}` for strong words in a line. Name one of
 the six (`blue`, or its role, `color2`), another role (`subtext`), a tint for an area
 (`blue-light`, `blue-pale`), or `#RRGGBB` for the one color that must stand apart (a wavelength, a
-logo). A name the six lack is drawn in the nearest of them and reported (KW206).
+logo). A color name the six lack is its standard tone, as `#RRGGBB` would be.
 
 If the deck has to wear an organization's look, it comes from a theme, never from the slides.
 `template acme.kwt` in the brief loads a theme file; a `theme` block in the deck does the same

@@ -321,7 +321,7 @@ public static class Spec
             MarkPlace.Item, TakesArg: true, Example: "- 人が深く読む @at(tr)"),
         new("was", "On a `list/stats` figure: the value before, shown small above it (`107% →`), so the audience reads the change, not only where it stands.",
             MarkPlace.Item, TakesArg: true, Example: "- 118% @was(107%)"),
-        new("color", "The color of an item, a row, a series or a slice, where its role's color (a series takes the next of the six, a key the emphasis) is not what you mean, because the color means something (blue light, the red team): one of the palette's six by name (`blue`) or role (`color2`; a name it lacks is drawn in its nearest, KW206), a role (`subtext`, `text`) or `#RRGGBB` for the one color that must stand apart. Without it, parallel things take the palette's colors in order.",
+        new("color", "The color of an item, a row, a series or a slice, where its role's color (a series takes the next of the six, a key the emphasis) is not what you mean, because the color means something (blue light, the red team): one of the palette's six by name (`blue`) or role (`color2`), any other color name in its standard tone (`teal`), a role (`subtext`, `text`) or `#RRGGBB` for the one color that must stand apart. Without it, parallel things take the palette's colors in order.",
             MarkPlace.Item | MarkPlace.Row, TakesArg: true, Example: "- 青い光 @color(blue)"),
         new("handout", "For the printed handout only: left out of the talk (and of HTML), a hidden slide in PowerPoint, but kept in the PDF. Use it for supplements the audience reads afterwards; `@skip` is for spares you may show if asked.",
             MarkPlace.Slide, Example: "slide text/plain @handout"),

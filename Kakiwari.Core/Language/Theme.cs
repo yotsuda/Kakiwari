@@ -449,9 +449,11 @@ public sealed record Hues(string Name, IReadOnlyDictionary<string, Rgb> Colors, 
     /// <summary>The colors in their true tones, before <see cref="On"/> darkens or lightens them for lines and words.</summary>
     public IReadOnlyDictionary<string, Rgb> Areas { get; init; } = new Dictionary<string, Rgb>();
 
-    public Rgb? Color(string name) => Nearest(name) is { } n && Colors.TryGetValue(n, out var c) ? c : null;
+    /// <summary>A color for lines and words: one of the six, or a name they lack in its standard tone, made to stand out on the ground.</summary>
+    public Rgb? Color(string name) => Colors.TryGetValue(Nearest(name) ?? name, out var c) ? c : null;
 
-    public Rgb? Area(string name) => Nearest(name) is { } n && Areas.TryGetValue(n, out var c) ? c : null;
+    /// <summary>A color for an area: one of the six as it is, or a name they lack in its standard tone.</summary>
+    public Rgb? Area(string name) => Nearest(name) is { } n && Areas.TryGetValue(n, out var c) ? c : Reference.TryGetValue(name, out var standard) ? standard : null;
 
     /// <summary>The hue closest to <paramref name="c"/>: the one the accent already stands for.</summary>
     public Rgb? NearestTo(Rgb c) => Order.Count == 0 ? null
@@ -465,7 +467,9 @@ public sealed record Hues(string Name, IReadOnlyDictionary<string, Rgb> Colors, 
     {
         var dark = bg.Luminance < 0.2;
         var target = dark ? new Rgb(255, 255, 255) : new Rgb(0, 0, 0);
-        var colors = Colors.ToDictionary(kv => kv.Key, kv =>
+        // The six, and the standard tones of the names they lack, all made to stand out as words do.
+        var tones = Areas.Concat(Reference.Where(r => !Areas.ContainsKey(r.Key)));
+        var colors = tones.ToDictionary(kv => kv.Key, kv =>
         {
             var c = dark ? kv.Value.Mix(target, 0.18) : kv.Value;
             for (var i = 0; i < 10 && Rgb.Contrast(c, bg) < 3.0; i++) c = c.Mix(target, 0.12);
@@ -534,17 +538,11 @@ public sealed record Hues(string Name, IReadOnlyDictionary<string, Rgb> Colors, 
     };
 
     /// <summary>
-    /// The color of this palette a name stands for: itself if the palette has it, else the nearest of its six
-    /// (`teal` in `classic` is drawn blue, and reported); null for a palette with none (`mono`) or a word that is no color.
+    /// Which of the six a name stands for: the one by that name, or by its role (`color3`); null for a name the
+    /// six lack, which is then its standard tone (as `#RRGGBB` would be).
     /// </summary>
     public string? Nearest(string name) =>
         Areas.ContainsKey(name) ? name
-        : SlotOf(name) is { } slot
-            ? (slot < OrderNames.Count ? OrderNames[slot] : AccentName)
-        : Reference.TryGetValue(name, out var want) && Areas.Count > 0
-            ? Areas.MinBy(kv => Rgb.Distance(kv.Value, want)).Key
-            : null;
-
-    /// <summary>Whether the palette holds a color by this name (the base name of `blue-light` too).</summary>
-    public bool Has(string name) => Areas.ContainsKey(name.EndsWith("-light", StringComparison.Ordinal) ? name[..^6] : name.EndsWith("-pale", StringComparison.Ordinal) ? name[..^5] : name);
+        : SlotOf(name) is { } slot ? (slot < OrderNames.Count ? OrderNames[slot] : AccentName)
+        : null;
 }
