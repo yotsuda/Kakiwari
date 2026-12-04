@@ -20,9 +20,9 @@ public class DiagramTests
     }
 
     [Fact]
-    public void Two_circles_leave_the_six_gaps_across_alike()
+    public void Two_circles_leave_the_four_gaps_across_alike()
     {
-        // From the left edge: the left set's words, the overlap, the shared words, the overlap's end, the right set's words.
+        // From the left edge: the left set's words, the shared words, the right set's words, the right edge.
         var c = Compile("slide relation/venn\n  point p\n  center 汎化誤差\n  - バイアス^2^\n    モデルが単純すぎて、真の関数からずれる\n  - バリアンス\n    データが変わるたびに、予測が大きく揺れる\n");
         var circles = c.Slides[0].Elements.OfType<EllipseElement>().OrderBy(e => e.Cx).ToList();
         var r = circles[0].R;
@@ -35,12 +35,14 @@ public class DiagramTests
         var shared = words.Except(left).Except(right).ToList();
         float[] gaps =
         [
-            left.Min(w => w.Left) - outerLeft, overlapLeft - left.Max(w => w.Right),
-            shared.Min(w => w.Left) - overlapLeft, overlapRight - shared.Max(w => w.Right),
-            right.Min(w => w.Left) - overlapRight, outerRight - right.Max(w => w.Right),
+            left.Min(w => w.Left) - outerLeft, shared.Min(w => w.Left) - left.Max(w => w.Right),
+            right.Min(w => w.Left) - shared.Max(w => w.Right), outerRight - right.Max(w => w.Right),
         ];
         Assert.All(gaps, g => Assert.True(g >= 12, string.Join(", ", gaps)));
         Assert.True(gaps.Max() - gaps.Min() <= 16, string.Join(", ", gaps));
+        // The shared words keep their room inside the overlap, and no more: the sets' words stand as near their middles as that allows.
+        Assert.InRange(shared.Min(w => w.Left) - overlapLeft, 16, 32);
+        Assert.InRange(overlapRight - shared.Max(w => w.Right), 16, 32);
     }
 
     [Fact]

@@ -162,13 +162,18 @@ public sealed partial class SlideLayouter
         : item.Color is not null || _p.Hues.Order.Count > 0 ? AccentOf(item)
         : k == 0 ? _p.Accent : _p.Accent.Mix(_p.Muted, 0.35f + 0.3f * k);
 
+    /// <summary>The room the shared words keep on either side inside the overlap of two circles.</summary>
+    private const float Venn2Overlap = 24;
+
     /// <summary>
     /// Two circles side by side, their words in a row across the middle: the left set's, the shared, the right
-    /// set's. Across the row the six gaps are equal: from the left circle's edge to the left set's words, from those
-    /// to the overlap's edge, from there to the shared words, and the same on the right. The left circle's own part
-    /// (2sr across) holds its words and two gaps, the overlap (2r(1 − s)) the shared words and two gaps, which fixes
-    /// how far apart the circles stand. The sets' words share one width, the wider of the two, so both sides match.
-    /// The shared words keep their size first (40, 32, then 24 px), as long as every gap is at least 12 px.
+    /// set's. The four gaps across the row are equal: from the left circle's edge to the left set's words, from those
+    /// to the shared words, from those to the right set's words, and from those to the right circle's edge. The sets'
+    /// words stand as near their circles' middles as that allows: the circles stand as far apart as leaves the shared
+    /// words <see cref="Venn2Overlap"/> on either side inside the overlap (a set's words cannot stand at its circle's
+    /// middle with the gaps equal unless the circles do not meet; how far off they stand is half the shared words'
+    /// width and half that room, whatever their own width). The sets' words share one width, the wider of the two,
+    /// so both sides match. The shared words keep their size first (40, 32, then 24 px), as long as every gap is 12 px or more.
     /// </summary>
     private void Venn2(List<Item> items, TextValue? center, float top, float available)
     {
@@ -194,10 +199,10 @@ public sealed partial class SlideLayouter
                 var w = sets.Max(st => Widest(st.Item2.Prepend(st.Item1)));
                 var shared = center is null || sharedStyle is null ? [] : center.Lines.Select(p => TextLayout.Typeset(p, sharedStyle, r * 1.2f, Wrap.Balance, fonts)).ToList();
                 var wc = Widest(shared);
-                // 2sr = w + 2g and 2r(1 − s) = wc + 2g: the same gap g in the own parts and in the overlap.
-                s = Math.Clamp((2 * r - wc + w) / (4 * r), 0.2f, 0.94f);
+                // The overlap 2r(1 − s) holds the shared words and their room; the row 2r(1 + s) the three blocks and four gaps.
+                s = Math.Clamp(1 - (wc + 2 * Venn2Overlap) / (2 * r), 0.2f, 0.94f);
                 r = Radius(s);
-                var gap = MathF.Min((2 * s * r - w) / 2, (2 * r * (1 - s) - wc) / 2);
+                var gap = (2 * r * (1 + s) - 2 * w - wc) / 4;
                 laid = (s, r, gap, labelStyle, sets, w, shared);
             }
             return laid;
@@ -207,7 +212,7 @@ public sealed partial class SlideLayouter
         var chosen = sizes.Select(Lay).FirstOrDefault(l => l.Gap >= leastGap);
         var fits = chosen.Sets is not null;
         if (!fits) chosen = Lay(sizes[^1]);
-        var (spread, radius, _, _, laidSets, width, sharedBlocks) = chosen;
+        var (spread, radius, gap, _, laidSets, width, sharedBlocks) = chosen;
 
         float[] xs = [cx - spread * radius, cx + spread * radius];
         for (var k = 0; k < 2; k++)
@@ -220,8 +225,8 @@ public sealed partial class SlideLayouter
         {
             using var part = Part(items[k].Span);
             var (label, body) = laidSets[k];
-            // In the middle of the circle's own part: halfway between its outer edge and the overlap's edge.
-            var lx = k == 0 ? cx - radius : cx + radius;
+            // One gap in from the circle's outer edge.
+            var lx = k == 0 ? cx - spread * radius - radius + gap + width / 2 : cx + spread * radius + radius - gap - width / 2;
             var y = cy - (label.Height + body.Sum(b => 8 + b.Height)) / 2;
             y = Draw(label, lx - width / 2, y, _p.Fg, items[k].Head.Span, centerIn: width);
             foreach (var (block, para) in body.Zip(items[k].Body))
