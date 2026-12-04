@@ -231,7 +231,9 @@ public class LspTests
             Take(client.Previews);
         }
         var presets = await rpc.InvokeWithParameterObjectAsync<JsonElement>("kakiwari/presets", new { });
-        Assert.Equal("paper", presets[0].GetProperty("name").GetString());
+        var listed = presets.EnumerateArray().Select(p => p.GetProperty("name").GetString()!).ToList();
+        Assert.Equal(listed.Order(StringComparer.Ordinal), listed);                       // in alphabetical order
+        Assert.All(presets.EnumerateArray(), p => Assert.NotEqual("", p.GetProperty("description").GetString()));
         await Open("deck d\n  colors\n    emphasis #1B3A6B @fixed\n\nslide text/statement\n  point p\n");
         var preset = await rpc.InvokeWithParameterObjectAsync<JsonElement>("kakiwari/preset", new { uri = cyclingUri, line = 1, name = "ink" });
         Assert.Equal(2, preset.GetProperty("start").GetInt32());
