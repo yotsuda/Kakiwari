@@ -630,7 +630,7 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
                     ? Diagnostic.Error("KW303", $"\"{item.Head.Plain}\" is drawn as one figure, {value.Width - colW:0} px wider than its column.", item.Head.Span,
                         $"The item's line is the figure, and its label goes under it: `- {split.Groups[2].Value}`, then `{split.Groups[1].Value}` on the next line.")
                         with { Fixes = [new Fix($"Put \"{split.Groups[1].Value}\" under the figure",
-                            $@"(?m)^( *)- {System.Text.RegularExpressions.Regex.Escape(split.Groups[1].Value)}\s+({System.Text.RegularExpressions.Regex.Escape(split.Groups[2].Value)})([^\n]*)",
+                            $@"(?m)^( *)- {System.Text.RegularExpressions.Regex.Escape(split.Groups[1].Value)}\s+({System.Text.RegularExpressions.Regex.Escape(split.Groups[2].Value)})([^\r\n]*)",
                             $"$1- $2$3\n$1  {split.Groups[1].Value.Replace("$", "$$")}", Before: 400, After: 400)] }
                     : Diagnostic.Error("KW303", $"The figure is {value.Width - colW:0} px wider than its column.", item.Head.Span,
                         "Shorten the figure (move the unit into the label), or use fewer stats."));

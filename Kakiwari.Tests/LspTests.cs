@@ -106,6 +106,25 @@ public class LspTests
         Assert.Equal(Kakiwari.Language.Emphasis.Key, fixedDeck.Deck.Slides[0].Items[0].Emphasis);
     }
 
+    [Fact]
+    public void A_mark_written_inside_a_cell_is_said_and_moved_after_the_row()
+    {
+        var deck = "slide chart/table\n  point p\n  | a | b | c |\n  | y | 2 @key | note |\n  | z | 3 | – |\n";
+        var c = Compilation.Create(deck);
+        var found = Assert.Single(c.Diagnostics, d => d.Code == "KW203");
+        Assert.Equal("@key", deck.Substring(found.Span.Start, found.Span.Length));
+        var action = System.Text.Json.JsonSerializer.SerializeToElement(Server.Actions(c, 0, deck.Length, "file:///d.kwr").ToList())
+            .EnumerateArray().Single(a => a.GetProperty("diagnostics")[0].GetProperty("code").GetString() == "KW203");
+        var edit = action.GetProperty("edit").GetProperty("changes").GetProperty("file:///d.kwr")[0];
+        var range = edit.GetProperty("range");
+        int At(System.Text.Json.JsonElement e) => c.Tree.Text.GetPosition(new Kakiwari.Syntax.LinePosition(e.GetProperty("line").GetInt32(), e.GetProperty("character").GetInt32()));
+        var after = deck[..At(range.GetProperty("start"))] + edit.GetProperty("newText").GetString() + deck[At(range.GetProperty("end"))..];
+        Assert.Equal("slide chart/table\n  point p\n  | a | b | c |\n  | y | 2 | note | @key\n  | z | 3 | – |\n", after);
+        var fixedDeck = Compilation.Create(after);
+        Assert.DoesNotContain(fixedDeck.Diagnostics, d => d.Code == "KW203");
+        Assert.Equal(Kakiwari.Language.Emphasis.Key, Kakiwari.Language.MarkList.EmphasisOf(fixedDeck.Deck.Slides[0].RowMarks[1]));
+    }
+
 
     [Fact]
     public void A_mark_follows_a_space_or_Japanese_and_one_glued_to_a_word_is_reported()

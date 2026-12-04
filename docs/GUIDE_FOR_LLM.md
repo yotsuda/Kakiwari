@@ -387,7 +387,7 @@ decides how it is drawn. A mark follows a space, or comes straight after Japanes
 letter or digit it is text, as an address is (`word@todo`, reported: KW217). A line may end in several marks: `- Q4 6.4 @key @callout(…)`. A mark belongs to the line it marks: `@key` goes on the item's own
 `- label` line, not on the text under it (there it is reported, KW203).
 
-- `@key` on an item, a row or a tag: the one the point is about. A card is filled with the accent,
+- `@key` on an item, a row or a tag: the one the point is about (a table row's marks go after its last `|`: `| Q4 | 6.4 | @key`; inside a cell they are its text). A card is filled with the accent,
   a step's number, a figure of `list/stats`, a bar, a row, a slice or a level takes the accent and the
   others go quiet.
   Use one per slide: in a `layout/split`, a key in each panel paints both in the same color, which

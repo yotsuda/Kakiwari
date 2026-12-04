@@ -587,6 +587,20 @@ public sealed class Binder
                     slide.Rows.Add(SplitRow(rowText, rowToken.Span.Start));
                     slide.RowMarks.Add(rowMarks);
                     CheckMarks(rowMarks, MarkPlace.Row, "a table row");
+                    // `| 単価 | 3.9 万円 @key |`: a mark inside a cell is the cell's text, shown as written. A row's
+                    // marks go after its last bar; said, with the move as its fix.
+                    foreach (var cell in slide.Rows[^1])
+                    {
+                        var at = cell.Span.Start - rowToken.Span.Start;
+                        if (at < 0 || at + cell.Span.Length > rowToken.Text.Length) continue;
+                        foreach (var mark in Spec.SplitMarks(rowToken.Text.Substring(at, cell.Span.Length), cell.Span.Start).Marks.Where(m => Spec.Mark(m.Name) is not null))
+                        {
+                            var written = rowToken.Text.Substring(mark.Span.Start - rowToken.Span.Start, mark.Span.Length);
+                            _diagnostics.Add(Diagnostic.Warning("KW203", $"`{written}` inside a cell is shown as the cell's text, not read as a mark.", mark.Span,
+                                $"A row's marks go after its last `|`: `| … | {written}`.")
+                                with { Fixes = [new Fix("Move the mark after the row", $@"(?m)^([^\r\n]*?)[ \t]+{System.Text.RegularExpressions.Regex.Escape(written)}([ \t]*\|[^\r\n]*?)[ \t]*(?=\r?$)", $"$1$2 {written.Replace("$", "$$")}", Before: 400, After: 400)] });
+                        }
+                    }
                     break;
 
                 case SyntaxKind.CodeBlock:
