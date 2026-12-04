@@ -42,6 +42,26 @@ public class LspTests
     private const string Text = "deck T\n  goal g\n  audience a\n\nslide text/statement\n  point one\n\nslide text/statement\n  point two\n";
 
     [Fact]
+    public void A_mark_follows_a_space_or_Japanese_and_one_glued_to_a_word_is_reported()
+    {
+        // Straight after Japanese: a mark (no address has a kana before its @).
+        var japanese = Compilation.Create("slide list/cards\n  point 光の色\n  - 例を足す@todo(もう 1 つ)\n");
+        Assert.Contains(japanese.Diagnostics, d => d.Code == "KW212");
+        Assert.DoesNotContain(japanese.Diagnostics, d => d.Code == "KW217");
+        // After a letter: text, as an address is, and reported with the space as its fix.
+        var deck = "slide list/cards\n  point Light\n  - write to a@b.com\n  - one more example@todo\n";
+        var glued = Compilation.Create(deck);
+        Assert.DoesNotContain(glued.Diagnostics, d => d.Code == "KW212");
+        var report = Assert.Single(glued.Diagnostics, d => d.Code == "KW217");
+        Assert.Equal("@todo", deck.Substring(report.Span.Start, report.Span.Length));
+        var action = System.Text.Json.JsonSerializer.SerializeToElement(Server.Actions(glued, 0, deck.Length, "file:///d.kwr").ToList())[0];
+        Assert.Equal(" @", action.GetProperty("edit").GetProperty("changes").GetProperty("file:///d.kwr")[0].GetProperty("newText").GetString());
+        var fixedDeck = deck.Replace("example@todo", "example @todo");
+        Assert.Contains(Compilation.Create(fixedDeck).Diagnostics, d => d.Code == "KW212");
+    }
+
+
+    [Fact]
     public void A_quick_fix_settles_what_it_is_offered_for()
     {
         // A pale label and pale strong words on a light page; a label whose color comes from its group.

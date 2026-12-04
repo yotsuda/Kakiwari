@@ -722,6 +722,16 @@ public sealed class Binder
 
     private void CheckDeck(SyntaxNode root, bool sawDeck)
     {
+        // A mark glued to a word of letters (`word@todo`) reads as text, as an address does: said, with the space as its fix.
+        foreach (var token in root.DescendantTokens().Where(t => t.Kind is SyntaxKind.ValueToken or SyntaxKind.TextToken))
+        {
+            var glued = System.Text.RegularExpressions.Regex.Match(token.Text, @"(?<=[A-Za-z0-9._%+\-])@(?<name>[A-Za-z][\w-]*)(?:\([^)]*\))?\s*$");
+            if (glued.Success && Spec.Mark(glued.Groups["name"].Value) is not null)
+                _diagnostics.Add(Diagnostic.Warning("KW217", $"`@{glued.Groups["name"].Value}` right after a letter is read as text (an address looks so), not as a mark.",
+                    new TextSpan(token.Span.Start + glued.Index, glued.Length), $"Put a space before it: ` @{glued.Groups["name"].Value}`.")
+                    with { Fixes = [new Fix("Put a space before the mark", "^@", " @")] });
+        }
+
         var start = new TextSpan(0, 0);
         if (!sawDeck && _deck.Slides.Count > 0)
         {

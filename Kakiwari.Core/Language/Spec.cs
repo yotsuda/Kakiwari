@@ -334,11 +334,11 @@ public static class Spec
     public static MarkSpec? Mark(string name) => Marks.FirstOrDefault(m => m.Name == name);
 
     private static readonly System.Text.RegularExpressions.Regex TrailingMarks =
-        new(@"(?:\s+@(?<name>[A-Za-z][\w-]*)(?:\((?<arg>[^)]*)\))?)+\s*$");
+        new(@"(?:(?:\s+|(?<=[^\x00-\x7F]))@(?<name>[A-Za-z][\w-]*)(?:\((?<arg>[^)]*)\))?)+\s*$");
 
     /// <summary>
     /// The marks at the end of a line, and the line without them. A mark is <c>@name</c> or <c>@name(arg)</c>
-    /// after a space; `a@b.com` is text. <paramref name="start"/> is where <paramref name="text"/> starts in the source.
+    /// after a space, or right after a letter that no address has (Japanese: <c>例を足す@todo</c>); `a@b.com` is text. <paramref name="start"/> is where <paramref name="text"/> starts in the source.
     /// </summary>
     public static (string Text, List<Mark> Marks) SplitMarks(string text, int start)
     {

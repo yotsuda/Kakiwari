@@ -358,7 +358,8 @@ slide layout/split
 ```
 
 Marks go at the end of a line, `@name` or `@name(note)`, and say what the line means; the kind
-decides how it is drawn. A line may end in several marks: `- Q4 6.4 @key @callout(…)`. A mark belongs to the line it marks: `@key` goes on the item's own
+decides how it is drawn. A mark follows a space, or comes straight after Japanese (`例を足す@todo`); right after a
+letter or digit it is text, as an address is (`word@todo`, reported: KW217). A line may end in several marks: `- Q4 6.4 @key @callout(…)`. A mark belongs to the line it marks: `@key` goes on the item's own
 `- label` line, not on the text under it (there it is reported, KW203).
 
 - `@key` on an item, a row or a tag: the one the point is about. A card is filled with the accent,
