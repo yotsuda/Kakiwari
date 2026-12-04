@@ -237,32 +237,43 @@ public static class DeckTools
 
     private static readonly string[] PaletteRoles = ["background", "text", "emphasis", "inv-emphasis", "color2", "color3", "color4", "color5"];
 
-    [McpServerTool(Name = "kakiwari_palette", ReadOnly = true, Idempotent = true)]
-    [Description("Chooses a deck's colors. With nothing given: the preset palettes, each with its ground, its eight colors and the themes "
-        + "that use it. With `colors` (the ones that must stay: a brand's, a subject's) and/or `from` (a preset): a whole `colors` block, the "
+    [McpServerTool(Name = "kakiwari_palette", Destructive = false, Idempotent = true)]
+    [Description("Chooses a deck's colors. The colors are apart from the theme: the theme draws the shapes, the `colors` block colors them, "
+        + "and any palette goes with any theme, so to recolor a deck change its colors and leave its `theme` as it is. "
+        + "With nothing given: the preset palettes, each with its ground, its eight colors and the themes it is the default of. "
+        + "With `colors` (the ones that must stay: a brand's, a subject's) and/or `from` (a preset): a whole `colors` block, the "
         + "given colors kept (`@fixed`) and the rest made to go with them as the editor does, with the contrast of every pair that must read "
-        + "and a picture of sample slides in it. Put the block under `deck` (replacing a `colors` there) with kakiwari_proposeDeck. "
-        + "Choose the theme first (kakiwari_readGuide): its palette is the usual start.")]
+        + "and a picture of sample slides in it. With `path` too, the block goes into that deck in place of its colors (its theme and "
+        + "everything else as they are, its `@fixed` colors kept), checked as kakiwari_proposeDeck checks; without `path`, put the block "
+        + "under `deck` yourself.")]
     public static IEnumerable<ContentBlock> Palette(
         [Description("Colors that must be as they are, by role. Usually one or two: the brand color as `emphasis`, a dark `background` for a dim room.")] PaletteColor[]? colors = null,
         [Description("The preset the rest is made from (a theme's palette, or one from the list). Default: the preset nearest the colors given, light or dark as their background.")] string? from = null,
-        [Description("Return a picture of sample slides in the palette (default true).")] bool sheet = true)
+        [Description("Return a picture of sample slides in the palette (default true).")] bool sheet = true,
+        [Description("A deck (.kwr) to write the palette into: its `colors` replaced, its theme kept.")] string? path = null)
     {
         if ((colors is null || colors.Length == 0) && from is null)
         {
-            var list = new StringBuilder("## The preset palettes\n\nEach: its ground and five, the themes whose palette it is, and its `colors` block.\n");
+            var list = new StringBuilder("## The preset palettes\n\nEach: its ground and five, the themes it is the default of, and its `colors` block. "
+                + "Any palette goes with any theme: to recolor a deck, give `from` (and `path`) and leave its theme as it is.\n");
             foreach (var name in Hues.Names)
             {
                 var themes = Looks.Names.Where(n => Looks.Get(n)!.Palette == name).ToList();
                 list.Append($"\n### {name}: {Hues.Describe(name)}\n");
-                if (themes.Count > 0) list.Append($"Themes: {string.Join(", ", themes)}\n");
+                if (themes.Count > 0) list.Append($"The default palette of the theme{(themes.Count > 1 ? "s" : "")} {string.Join(", ", themes)} (it goes with any theme)\n");
                 list.Append(string.Concat(Hues.Preset(name)!.Select(l => $"    {l.Role} {l.Color}\n")));
             }
             return [Text(list.ToString())];
         }
 
-        // The colors given, checked.
+        // The colors given, checked; with a deck, its own @fixed colors kept too.
         var given = new List<(string Role, Rgb Color)>();
+        string? deckText = null;
+        if (path is not null)
+        {
+            if (!File.Exists(path)) return [Text($"No deck at {path}.")];
+            deckText = File.ReadAllText(path).Replace("\r\n", "\n");
+        }
         foreach (var c in colors ?? [])
         {
             if (!PaletteRoles.Contains(c.Role)) return [Text($"`{c.Role}` is not a role of a palette: {string.Join(", ", PaletteRoles.Select(r => $"`{r}`"))}.")];
@@ -270,6 +281,9 @@ public static class DeckTools
             given.Add((c.Role, rgb));
         }
         if (from is not null && !Hues.Names.Contains(from)) return [Text($"`{from}` is not a preset: {string.Join(", ", Hues.Names)}.")];
+        var brief = deckText is null ? null : BriefColors(deckText);
+        foreach (var (role, color) in brief?.Fixed ?? [])
+            if (!given.Any(g => g.Role == role)) given.Add((role, color));
 
         // The preset the rest is made from: as asked, else the nearest to what is given (dark among the dark when the background is).
         var start = from ?? Hues.Names
@@ -313,9 +327,50 @@ public static class DeckTools
             report.Append("\n## What the slides report\n\n");
             foreach (var d in findings) report.Append($"- {d.Code}: {d.Message}{(d.Hint is null ? "" : " → " + d.Hint)}\n");
         }
+        if (deckText is not null && brief is { } b)
+        {
+            // Into the deck: its colors block replaced (or put after the brief), nothing else touched, written as kakiwari_proposeDeck writes.
+            var lines = deckText.Split('\n').ToList();
+            var blockLines = block.TrimEnd('\n').Split('\n');
+            if (b.Start >= 0) { lines.RemoveRange(b.Start, b.End - b.Start); lines.InsertRange(b.Start, blockLines); }
+            else lines.InsertRange(b.End, blockLines);
+            var proposed = ProposeDeck(path!, string.Join("\n", lines), sheet: sheet).ToList();
+            var said = proposed.OfType<TextContentBlock>().FirstOrDefault()?.Text ?? "";
+            var head = said.StartsWith("Written", StringComparison.Ordinal)
+                ? $"Written into {path}: its `colors` (from `{start}`), its theme and everything else as they were.\n\n"
+                : "Nothing written into the deck:\n\n";
+            return [Text(head + report), .. proposed];
+        }
         var result = new List<ContentBlock> { Text(report.ToString()) };
         if (sheet) result.Add(Image(SkiaRenderer.ContactSheet(compilation.Slides, compilation.Fonts, columns: 3, thumb: 0.25f)));
         return result;
+    }
+
+    /// <summary>
+    /// The brief's `colors` block in a deck: its lines (<c>Start</c> to <c>End</c>, the line after its last; <c>Start</c> -1 when
+    /// there is none, <c>End</c> then the line after the brief, where one goes) and its colors marked `@fixed`.
+    /// </summary>
+    private static (int Start, int End, List<(string Role, Rgb Color)> Fixed)? BriefColors(string text)
+    {
+        var lines = text.Split('\n');
+        var deck = Array.FindIndex(lines, l => l.StartsWith("deck", StringComparison.Ordinal));
+        if (deck < 0) return null;
+        var briefEnd = deck + 1;
+        while (briefEnd < lines.Length && (lines[briefEnd].Length == 0 || lines[briefEnd][0] == ' ' || lines[briefEnd].TrimStart().StartsWith("//", StringComparison.Ordinal))) briefEnd++;
+        // Back over the blank lines at its end: the block goes right after its last line.
+        var last = briefEnd;
+        while (last > deck + 1 && lines[last - 1].Trim().Length == 0) last--;
+        var start = Array.FindIndex(lines, deck + 1, briefEnd - deck - 1, l => l.TrimEnd() == "  colors");
+        if (start < 0) return (-1, last, []);
+        var end = start + 1;
+        var fixedColors = new List<(string, Rgb)>();
+        while (end < briefEnd && (lines[end].StartsWith("    ", StringComparison.Ordinal) || lines[end].Trim().Length == 0 && end + 1 < briefEnd && lines[end + 1].StartsWith("    ", StringComparison.Ordinal)))
+        {
+            var m = System.Text.RegularExpressions.Regex.Match(lines[end], @"^\s+(\S+)\s+(#[0-9A-Fa-f]{6})\s+@fixed\s*$");
+            if (m.Success && Rgb.TryParse(m.Groups[2].Value, out var c)) fixedColors.Add((m.Groups[1].Value, c));
+            end++;
+        }
+        return (start, end, fixedColors);
     }
 
     [McpServerTool(Name = "kakiwari_renderSlides", ReadOnly = true, Idempotent = true)]

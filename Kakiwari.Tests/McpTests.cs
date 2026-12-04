@@ -17,12 +17,45 @@ public class McpTests : IDisposable
     private static string Text(IEnumerable<ContentBlock> blocks) => string.Join("\n", blocks.OfType<TextContentBlock>().Select(b => b.Text));
 
     [Fact]
+    public void A_palette_written_into_a_deck_changes_its_colors_and_not_its_theme()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "kw palette " + Guid.NewGuid().ToString("N")[..8]);
+        Directory.CreateDirectory(dir);
+        try
+        {
+            // A deck on horizon with colors of its own, one of them fixed: recolored as sakura.
+            var deck = Path.Combine(dir, "deck.kwr");
+            File.WriteAllText(deck, "deck d\n  theme horizon\n  colors\n    background #F1F5F8\n    text #102230\n    color2 #00A86B @fixed\n  time 5m\n\nslide text/statement\n  point p\n");
+            DeckTools.Palette(from: "sakura", path: deck, sheet: false).ToList();
+            var after = File.ReadAllText(deck);
+            Assert.Contains("  theme horizon\n", after);
+            Assert.Contains("    background #FBF6F7\n", after);   // sakura's
+            Assert.Contains("    color2 #00A86B @fixed\n", after);
+            Assert.Contains("  time 5m\n", after);
+            Assert.Single(System.Text.RegularExpressions.Regex.Matches(after, "^  colors$", System.Text.RegularExpressions.RegexOptions.Multiline));
+
+            // A deck with no colors: they go at the end of the brief.
+            var bare = Path.Combine(dir, "bare.kwr");
+            File.WriteAllText(bare, "deck d\n  theme arc\n\nslide text/statement\n  point p\n");
+            DeckTools.Palette(from: "night", path: bare, sheet: false).ToList();
+            var colored = File.ReadAllText(bare);
+            Assert.StartsWith("deck d\n  theme arc\n  colors\n    background #0F1726\n", colored);
+            Assert.Contains("\n\nslide text/statement", colored);
+        }
+        finally
+        {
+            try { Directory.Delete(dir, true); } catch { /* a moment later */ }
+        }
+    }
+
+
+    [Fact]
     public void The_palette_tool_lists_the_presets_and_builds_one_around_the_colors_given()
     {
         string Said(IEnumerable<ModelContextProtocol.Protocol.ContentBlock> blocks) => string.Concat(blocks.OfType<ModelContextProtocol.Protocol.TextContentBlock>().Select(b => b.Text));
         var list = Said(DeckTools.Palette());
         Assert.All(Kakiwari.Language.Hues.Names, n => Assert.Contains($"### {n}:", list));
-        Assert.Contains("Themes: horizon", list);
+        Assert.Contains("The default palette of the theme horizon (it goes with any theme)", list);
 
         // A brand color too light to carry words on a light ground: kept, reported, and a deeper one of its hue offered.
         var built = Said(DeckTools.Palette([new PaletteColor("emphasis", "#00A86B")], sheet: false));
