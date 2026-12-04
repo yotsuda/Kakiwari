@@ -42,6 +42,23 @@ public class LspTests
     private const string Text = "deck T\n  goal g\n  audience a\n\nslide text/statement\n  point one\n\nslide text/statement\n  point two\n";
 
     [Fact]
+    public void Changes_by_range_are_applied_in_the_order_of_their_versions()
+    {
+        static System.Text.Json.JsonElement Edits(string json) => System.Text.Json.JsonDocument.Parse(json).RootElement;
+        var text = "deck d\n\nslide text/statement\n  point one\n";
+        // A range replaced, then the whole text: as the editor sends them.
+        var once = Server.Apply(text, Edits("""[{"range":{"start":{"line":3,"character":8},"end":{"line":3,"character":11}},"text":"two"}]"""));
+        Assert.Equal("deck d\n\nslide text/statement\n  point two\n", once);
+        Assert.Equal("x", Server.Apply(once, Edits("""[{"text":"x"}]""")));
+        // Two changes in one version, the second seeing the first.
+        var both = Server.Apply(text, Edits("""[{"range":{"start":{"line":0,"character":5},"end":{"line":0,"character":6}},"text":"Deck"},{"range":{"start":{"line":0,"character":0},"end":{"line":0,"character":0}},"text":"// a note\n"}]"""));
+        Assert.Equal("// a note\ndeck Deck\n\nslide text/statement\n  point one\n", both);
+        // Japanese: columns are UTF-16 units.
+        Assert.Equal("deck 空の色\n", Server.Apply("deck 空\n", Edits("""[{"range":{"start":{"line":0,"character":6},"end":{"line":0,"character":6}},"text":"の色"}]""")));
+    }
+
+
+    [Fact]
     public async Task The_preview_gets_the_clicks_of_a_build_the_todos_and_what_is_skipped()
     {
         var (rpc, client) = Start();

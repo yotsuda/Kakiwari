@@ -20,6 +20,10 @@ public sealed class Server(JsonRpc rpc)
         public required string Uri { get; init; }
         public required string Path { get; init; }
         public int Version { get; set; }
+        /// <summary>The text as the editor has it, every change applied in the order of its version.</summary>
+        public string Text { get; set; } = "";
+        /// <summary>Changes that came before the one they follow: kept by version until it has come.</summary>
+        public SortedDictionary<int, JsonElement> Waiting { get; } = [];
         public Compilation? Compilation { get; set; }
         /// <summary>The SVG last sent for each slide, so an unchanged slide is not sent again.</summary>
         public List<string> Sent { get; } = [];
@@ -72,7 +76,7 @@ public sealed class Server(JsonRpc rpc)
     {
         capabilities = new
         {
-            textDocumentSync = new { openClose = true, change = 1 /* full */, save = true },
+            textDocumentSync = new { openClose = true, change = 2 /* incremental: what changed */, save = true },
             completionProvider = new { triggerCharacters = new[] { " " } },
             hoverProvider = true,
             documentSymbolProvider = true,
@@ -98,9 +102,9 @@ public sealed class Server(JsonRpc rpc)
     {
         var item = p.GetProperty("textDocument");
         var uri = item.GetProperty("uri").GetString()!;
-        var doc = new Document { Uri = uri, Path = PathOf(uri), Version = item.GetProperty("version").GetInt32() };
+        var doc = new Document { Uri = uri, Path = PathOf(uri), Version = item.GetProperty("version").GetInt32(), Text = item.GetProperty("text").GetString()! };
         _documents[uri] = doc;
-        return Update(doc, item.GetProperty("text").GetString()!);
+        return Update(doc, doc.Text);
     }
 
     [JsonRpcMethod("textDocument/didChange")]
@@ -108,10 +112,39 @@ public sealed class Server(JsonRpc rpc)
     {
         var id = p.GetProperty("textDocument");
         if (!_documents.TryGetValue(id.GetProperty("uri").GetString()!, out var doc)) return Task.CompletedTask;
-        doc.Version = id.GetProperty("version").GetInt32();
-        var changes = p.GetProperty("contentChanges");
-        var text = changes[changes.GetArrayLength() - 1].GetProperty("text").GetString()!;
-        return Update(doc, text, doc.Version);
+        // The editor sends what changed (a range and its new text), version after version: each is applied to the
+        // text in turn, one that comes early waiting for the ones before it.
+        string text;
+        int version;
+        lock (doc)
+        {
+            doc.Waiting[id.GetProperty("version").GetInt32()] = p.GetProperty("contentChanges").Clone();
+            // Ten waiting for one that never came: the editor skipped a number; go on in order.
+            if (doc.Waiting.Count > 10 && !doc.Waiting.ContainsKey(doc.Version + 1)) doc.Version = doc.Waiting.Keys.First() - 1;
+            while (doc.Waiting.Remove(doc.Version + 1, out var changes))
+            {
+                doc.Text = Apply(doc.Text, changes);
+                doc.Version++;
+            }
+            doc.Waiting.Keys.Where(v => v <= doc.Version).ToList().ForEach(v => doc.Waiting.Remove(v));
+            (text, version) = (doc.Text, doc.Version);
+        }
+        return Update(doc, text, version);
+    }
+
+    /// <summary>The changes of one version applied to the text: each a range (lines and UTF-16 columns) and its new text, or the whole text.</summary>
+    public static string Apply(string text, JsonElement changes)
+    {
+        foreach (var change in changes.EnumerateArray())
+        {
+            var replacement = change.GetProperty("text").GetString()!;
+            if (!change.TryGetProperty("range", out var range)) { text = replacement; continue; }
+            var source = new SourceText(text);
+            int At(JsonElement p) => source.GetPosition(new LinePosition(p.GetProperty("line").GetInt32(), p.GetProperty("character").GetInt32()));
+            var (start, end) = (At(range.GetProperty("start")), At(range.GetProperty("end")));
+            text = string.Concat(text.AsSpan(0, start), replacement, text.AsSpan(Math.Max(start, end)));
+        }
+        return text;
     }
 
     [JsonRpcMethod("textDocument/didSave")]
