@@ -409,8 +409,10 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
     }
 
     /// <summary>
-    /// Panels side by side under the headline, the width shared by <c>widths</c> (equal without it). Each
-    /// panel is laid out by its own kind in its own column, with its own overflow at the column's foot.
+    /// Panels side by side under the headline, the width shared by <c>widths</c>. Without it they share it
+    /// equally, except that a code panel first takes what its widest line needs (the others keep at least
+    /// <see cref="PanelLeast"/> each). Each panel is laid out by its own kind in its own column, with its own
+    /// overflow at the column's foot.
     /// </summary>
     private void Split()
     {
@@ -421,9 +423,10 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
         var weights = _slide.Field("widths")?.Plain.Split(' ', StringSplitOptions.RemoveEmptyEntries)
             .Select(p => float.TryParse(p, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var w) && w > 0 ? w : 1)
             .ToList() ?? [];
-        if (weights.Count != panels.Count) weights = panels.Select(_ => 1f).ToList();
         var room = AreaWidth - gap * (panels.Count - 1);
+        if (weights.Count != panels.Count) weights = CodeFirst(panels, room);
         var total = weights.Sum();
+        _panelRoom = room * 100 / total;
 
         var split = _slide;
         var saved = (AreaLeft, AreaWidth, AreaTop, AreaBottom);
@@ -438,20 +441,51 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
         }
         _slide = split;
         (AreaLeft, AreaWidth, AreaTop, AreaBottom) = saved;
-        _inPanel = false;
+        (_inPanel, _panelRoom) = (false, 0);
     }
 
     /// <summary>Paragraphs and bullets. In a panel without a heading they stand in the middle of its height, beside the diagram they explain.</summary>
     private void Text()
     {
         var top = Headline();
-        var paras = (_slide.Field("body")?.Lines ?? []).Concat(ItemParas()).ToList();
+        var paras = TextParas();
         if (paras.Count == 0) return;
         var blocks = paras.Select(p => TextLayout.Typeset(p, Body, AreaWidth - (p.Bullet ? BulletIndent : 0), Wrap.Pretty, fonts)).ToList();
         var height = ParasHeight(paras, blocks);
         // Centered beside a diagram, unless the panel has a heading: then the words follow it.
         var y = _inPanel && _slide.Field("point") is null ? top + MathF.Max(0, (AreaBottom - top - height) / 2) : top;
         DrawParas(paras, blocks, AreaLeft, y, AreaWidth, _p.Fg);
+    }
+
+    /// <summary>The least share of a split's width a panel keeps beside a code panel that asks for more.</summary>
+    private const float PanelLeast = 0.3f;
+
+    /// <summary>A split's width for 100 of its <c>widths</c>, while its panels are laid out: what a code panel's KW302 counts in.</summary>
+    private float _panelRoom;
+
+    /// <summary>Equal shares, a code panel first given the width its widest line needs at its full size.</summary>
+    private List<float> CodeFirst(IReadOnlyList<Slide> panels, float room)
+    {
+        var equal = room / panels.Count;
+        var needs = panels.Select(p => p.Kind.Name == "code" && p.Code is { Lines.Count: > 0 } code
+            ? code.Lines.Max(l => fonts.Measure(FaceKind.Mono, Mono.Size, l)) + 2 * CodePad : 0).ToList();
+        var asking = needs.Count(n => n > equal);
+        if (asking == 0 || asking == panels.Count) return panels.Select(_ => 1f).ToList();
+        var others = panels.Count - asking;
+        var most = MathF.Max(equal, (room - others * room * PanelLeast) / asking);
+        var given = needs.Select(n => n > equal ? MathF.Min(n, most) : 0).ToList();
+        var rest = (room - given.Sum()) / others;
+        return given.Select(g => g > 0 ? g : rest).ToList();
+    }
+
+    /// <summary>The body and the items as written: a body after the bullets closes them, one before leads them.</summary>
+    private List<Para> TextParas()
+    {
+        var body = _slide.Field("body");
+        var items = ItemParas().ToList();
+        if (body is null) return items;
+        var before = items.TakeWhile(p => p.Span.Start < body.Span.Start).ToList();
+        return [.. before, .. body.Lines, .. items.Skip(before.Count)];
     }
 
     /// <summary>The items as bullets, each followed by what is under it: how text draws the outline. A key item is set strong.</summary>
@@ -892,8 +926,11 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
     private void Code()
     {
         var top = Headline();
-        if (_slide.Code is { } code) DrawCode(code, AreaLeft, top, AreaWidth, Mono, 40);
+        if (_slide.Code is { } code) DrawCode(code, AreaLeft, top, AreaWidth, Mono, CodePad);
     }
+
+    /// <summary>The margin inside a code slide's (or code panel's) surface.</summary>
+    private const float CodePad = 40;
 
     /// <summary>Code inside an item (a card, a side of a compare): smaller, on the same surface.</summary>
     private static readonly TextStyle ItemCode = new(24, Leading: 1.5f);
@@ -902,12 +939,29 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
 
     private static float CodeHeight(CodeListing code, TextStyle style, float pad) => code.Lines.Count * style.LineHeight + 2 * pad;
 
+    /// <summary>How small code may be set to fit its widest line: still read from the back of a room.</summary>
+    private const float CodeLeast = 20;
+
     /// <summary>
-    /// A code block on its surface, colored by the language its fence names. Lines never wrap; a line
-    /// too wide is reported. The whole block is one text box in the PPTX, its colors kept per run.
+    /// The size a listing is set at in its width: its own, or smaller until its widest line fits, down to
+    /// <see cref="CodeLeast"/>. A whole listing shrinks together, so its columns stay aligned.
+    /// </summary>
+    private TextStyle FitCode(CodeListing code, TextStyle style, float width, float pad)
+    {
+        var room = width - 2 * pad;
+        var widest = code.Lines.Count == 0 ? 0 : code.Lines.Max(l => fonts.Measure(FaceKind.Mono, style.Size, l));
+        if (widest <= room) return style;
+        return style with { Size = MathF.Max(MathF.Min(style.Size, CodeLeast), MathF.Floor(style.Size * room / widest * 2) / 2) };
+    }
+
+    /// <summary>
+    /// A code block on its surface, colored by the language its fence names. Lines never wrap: the block is
+    /// set smaller to fit its widest line, and a line still too wide is reported. The whole block is one text
+    /// box in the PPTX, its colors kept per run.
     /// </summary>
     private float DrawCode(CodeListing code, float x, float top, float width, TextStyle style, float pad)
     {
+        style = FitCode(code, style, width, pad);
         var height = CodeHeight(code, style, pad);
         _out.Elements.Add(new RectElement(x, top, width, height, _p.Surface, 6));
         var lines = CodeHighlighter.Highlight(code.Lines, code.Language);
@@ -936,8 +990,10 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
             {
                 var over = lineWidth - (width - 2 * pad);
                 var chars = (int)MathF.Ceiling(over / (style.Size * 0.6f));
-                _out.Diagnostics.Add(Diagnostic.Error("KW302", $"This code line is {over:0} px too wide (about {chars} characters).",
-                    code.LineSpans[i], "Code does not wrap: break the line, or shorten names."));
+                _out.Diagnostics.Add(Diagnostic.Error("KW302", $"This code line is {over:0} px too wide even at {style.Size:0.#} px, the smallest code is set (about {chars} characters).",
+                    code.LineSpans[i], "Code does not wrap: move a comment at the line's end onto its own line above, break the line, or shorten names."
+                    + (_inPanel && _panelRoom > 0 && width >= AreaWidth
+                        ? $" Or give its panel about {MathF.Ceiling((width + over) / _panelRoom * 100):0} of 100 in `widths`." : "")));
             }
             Check(y + style.LineHeight + pad, code.LineSpans[i]);
             y += style.LineHeight;
@@ -991,7 +1047,7 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
             Draw(caption, imageX, y + h + 20, _p.Muted, _slide.Field("caption")!.Span);
         }
 
-        var paras = (_slide.Field("body")?.Lines ?? []).Concat(ItemParas()).ToList();
+        var paras = TextParas();
         var blocks = paras.Select(p => TextLayout.Typeset(p, Body, textW - (p.Bullet ? BulletIndent : 0), Wrap.Pretty, fonts)).ToList();
         DrawParas(paras, blocks, textX, top, textW, _p.Fg);
     }
@@ -1786,7 +1842,7 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
     private float ItemDrawingHeight => 200 * _grow;
 
     private float ParasHeight(IReadOnlyList<Para> paras, List<TextBlock> blocks) =>
-        paras.Zip(blocks).Sum(pb => IsDrawing(pb.First) ? ItemDrawingHeight + 24 : pb.First.Code is { } code ? CodeHeight(code, ItemCode, ItemCodePad)
+        paras.Zip(blocks).Sum(pb => IsDrawing(pb.First) ? ItemDrawingHeight + 24 : pb.First.Code is { } code ? CodeHeight(code, FitCode(code, ItemCode, pb.Second.Room, ItemCodePad), ItemCodePad)
             : pb.First.ImagePath is null ? pb.Second.Height : ItemImageHeight)
         + paras.Take(blocks.Count).Skip(1).Count(p => !p.Joined) * (blocks.Count > 0 ? blocks[0].Style.Size * 0.35f : 0);
 

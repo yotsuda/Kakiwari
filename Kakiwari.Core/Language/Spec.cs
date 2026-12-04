@@ -190,7 +190,7 @@ public static class Spec
         new("text", "quote", "A quotation, large, with who said it. The point is the quotation.",
             Shows.None, [By],
             Example: "slide text/quote\n  point Typography exists to honor content\n  by Robert Bringhurst"),
-        new("text", "code", "A code listing. Lines do not wrap: a line too wide is reported (KW302).",
+        new("text", "code", "A code listing. Lines do not wrap: a listing a little too wide is set smaller as a whole, down to 20 px; a line wider still is reported (KW302).",
             Shows.Code,
             Example: "slide text/code\n  point A slide is a few lines\n  ```kakiwari\n  slide text/statement\n    point Measure, don't guess\n  ```"),
 
@@ -296,7 +296,7 @@ public static class Spec
 
         // ---- layout
         new("layout", "split", "Two or three panels side by side, each any kind: a diagram on one side and text on the other, a chart beside a table.",
-            Shows.None, [new("widths", "How the width is shared, one number per panel, as `60 40`. Equal if left out.")],
+            Shows.None, [new("widths", "How the width is shared, one number per panel, as `60 40`. Left out, equal, except that a code panel first gets what its widest line needs.")],
             MinItems: 2, MaxItems: 3, ItemDoc: "`panel <kind>`, then that kind's content indented under it, as on a slide of that kind. A `point` in a panel is its heading.",
             Panel: false,
             Example: "slide layout/split\n  point A good slide is all three at once\n  widths 55 45\n  panel relation/venn\n    center Kakiwari\n    - Clear\n    - Measured\n    - Editable\n  panel text/plain\n    body Miss one and the slide fails.\n    - Unclear: not read\n    - Broken: not trusted"),

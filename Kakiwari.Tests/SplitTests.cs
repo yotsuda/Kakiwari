@@ -21,6 +21,17 @@ public class SplitTests
             - two
         """;
 
+    [Theory]
+    [InlineData("slide text/plain\n  point p\n  body After\n  - one\n  - two\n", false)]
+    [InlineData("slide text/plain\n  point p\n  - one\n  - two\n  body After\n", true)]
+    [InlineData("slide layout/split\n  point p\n  panel relation/venn\n    - A\n    - B\n  panel text/plain\n    - one\n    - two\n    body After\n", true)]
+    public void A_body_stands_where_it_is_written_among_the_bullets(string text, bool below)
+    {
+        var words = Compile(text).Slides[0].Elements.OfType<TextElement>().ToList();
+        var body = words.Single(t => t.Text == "After").Baseline;
+        Assert.Equal(below, body > words.Single(t => t.Text == "two").Baseline);
+    }
+
     [Fact]
     public void Split_sample_is_clean()
     {

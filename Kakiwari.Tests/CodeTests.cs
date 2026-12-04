@@ -74,6 +74,49 @@ public class CodeTests
         Assert.Equal(5, c.Tree.Text.GetLinePosition(d.Span.Start).Line);
     }
 
+    private const string Listing = """
+        ```python
+        def validate(pem: str, trust_store: Path) -> None:
+            chain = load_chain(pem)
+            verify_path(chain, trust_store)   # same check as the gateway
+        ```
+        """;
+
+    private static string SplitWith(string widths, string code) =>
+        $"slide layout/split\n  point p\n{widths}  panel text/code\n{string.Join("\n", code.TrimEnd().Split('\n').Select(l => "    " + l.TrimEnd('\r')))}\n  panel text/plain\n    - one\n    - two\n";
+
+    private static List<float> CodeSizes(Compilation c) =>
+        c.Slides[0].Elements.OfType<TextElement>().Where(t => t.Face == FaceKind.Mono).Select(t => t.Size).Distinct().ToList();
+
+    [Fact]
+    public void A_listing_a_little_too_wide_is_set_smaller_as_a_whole()
+    {
+        // 55 of 100 is too narrow for the commented line at the full size, wide enough at a smaller one.
+        var c = Compilation.Create(SplitWith("  widths 55 45\n", Listing));
+        Assert.DoesNotContain(c.Diagnostics, d => d.Code == "KW302");
+        var size = Assert.Single(CodeSizes(c));                   // every line at one size: columns stay aligned
+        Assert.True(size < SlideLayouter.Mono.Size, $"{size}");
+    }
+
+    [Fact]
+    public void A_code_panel_without_widths_takes_what_its_widest_line_needs()
+    {
+        var code = string.Join("\n", Listing.Split('\n').Where(l => !l.Contains('#')));
+        var c = Compilation.Create(SplitWith("", code));
+        Assert.DoesNotContain(c.Diagnostics, d => d.Code == "KW302");
+        Assert.Equal([SlideLayouter.Mono.Size], CodeSizes(c));
+        // Halves would have set it smaller.
+        Assert.True(CodeSizes(Compilation.Create(SplitWith("  widths 1 1\n", code)))[0] < SlideLayouter.Mono.Size);
+    }
+
+    [Fact]
+    public void A_line_too_wide_even_set_smaller_names_the_share_its_panel_needs()
+    {
+        var c = Compilation.Create(SplitWith("  widths 40 60\n", "```\nx = " + new string('y', 70) + "\n```\n"));
+        var d = Assert.Single(c.Diagnostics, d => d.Code == "KW302");
+        Assert.Contains("`widths`", d.Hint);
+    }
+
     [Fact]
     public void Code_sample_is_clean()
     {

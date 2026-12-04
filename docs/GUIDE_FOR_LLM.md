@@ -519,7 +519,9 @@ Code goes in a ``` fence with its language (```csharp, ```python, ```ts, ```powe
 ```json, ```sql, ```bash, ```kakiwari, ```http, ```diff); a fence with no language is shown plain.
 `text/code` for one listing, or a fence under an item of `list/cards` or `relation/compare` to show
 before and after. To show what a change removed and added, one ```diff block says it best: lines
-starting with `-` are tinted red, `+` green. Code does not wrap; a line wider than its box is an error (KW302).
+starting with `-` are tinted red, `+` green. Code does not wrap: a listing a little too wide is set
+smaller as a whole (down to 20 px), and a line wider still is an error (KW302). A comment at a line's
+end is the usual culprit: put it on its own line above.
 
 A ```svg fence under an item is a small drawing, not code: the short wave and the long one on a
 `relation/compare`, a picture on each `list/cards` card or `process/steps` step. It sits under the
@@ -545,8 +547,10 @@ slide relation/compare
 
 To put two things on one slide (a diagram and its explanation, a chart beside a table), use
 `layout/split` with two or three `panel <kind>` items: each panel is written exactly as a slide of
-that kind would be, indented under its `panel` line. `widths 60 40` shares the width (equal if
-left out); a `point` inside a panel is its heading. Every panel is measured in its own column.
+that kind would be, indented under its `panel` line. `widths 60 40` shares the width (left out:
+equal, except that a `text/code` panel first gets what its widest line needs); a `point` inside a
+panel is its heading. Every panel is measured in its own column. In `text/plain`, `body` and the
+bullets stand in the order written: a `body` after the bullets sums them up.
 
 ```kakiwari
 slide layout/split

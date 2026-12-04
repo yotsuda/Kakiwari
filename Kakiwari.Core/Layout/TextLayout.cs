@@ -29,6 +29,8 @@ public sealed class TextBlock
 {
     public required IReadOnlyList<LaidLine> Lines { get; init; }
     public required TextStyle Style { get; init; }
+    /// <summary>The measure the block was set to: the room a code listing among the lines has to fit.</summary>
+    public float Room { get; init; }
     public float Height => Lines.Count * Style.LineHeight;
     public float Width => Lines.Count == 0 ? 0 : Lines.Max(l => l.Width);
     /// <summary>The last line holds only a word or two and no narrower measure would fix it.</summary>
@@ -94,9 +96,9 @@ public static class TextLayout
     public static TextBlock Typeset(Para para, TextStyle style, float maxWidth, Wrap wrap, FontSet fonts)
     {
         var groups = Groups(para, style, fonts);
-        if (groups.Count == 0) return new TextBlock { Lines = [new LaidLine([], 0)], Style = style };
+        if (groups.Count == 0) return new TextBlock { Lines = [new LaidLine([], 0)], Style = style, Room = maxWidth };
 
-        if (wrap == Wrap.None) return new TextBlock { Lines = [Line(groups, style, fonts)], Style = style };
+        if (wrap == Wrap.None) return new TextBlock { Lines = [Line(groups, style, fonts)], Style = style, Room = maxWidth };
 
         var lines = Greedy(groups, maxWidth, style, fonts, out var torn);
         var orphan = false;
@@ -127,7 +129,7 @@ public static class TextLayout
             orphan = IsShort(lines[^1], style);
         }
 
-        return new TextBlock { Lines = lines, Style = style, Orphan = orphan, Torn = torn };
+        return new TextBlock { Lines = lines, Style = style, Orphan = orphan, Torn = torn, Room = maxWidth };
     }
 
     /// <summary>The natural width of a line of text, unwrapped.</summary>
