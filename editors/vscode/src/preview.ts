@@ -18,7 +18,7 @@ export interface PreviewSlide {
     /** A built slide's parts, in fractions of the slide, with the click each comes at (0: from the start). */
     parts?: { step: number; x: number; y: number; w: number; h: number }[];
     /** The slide's `@todo` notes, pinned to the block before each. */
-    todos?: { text: string; x: number; y: number }[];
+    todos?: { text: string; x: number; y: number; line: number; character: number }[];
 }
 
 /** One kind a slide could become, drawn, as the layout gallery shows it. */
@@ -223,8 +223,9 @@ ${faces}
   .slide .part b { position: absolute; left: -12px; top: -12px; min-width: 18px; height: 18px; padding: 0 3px; box-sizing: border-box;
                    border-radius: 9px; background: var(--vscode-focusBorder, #0078d4); color: #fff; font-size: 11px; font-weight: bold;
                    text-align: center; line-height: 18px; box-shadow: 0 1px 2px rgba(0,0,0,.3); }
-  .slide .todo { position: absolute; max-width: 40%; padding: 1px 6px; border-radius: 3px; font-size: 11px;
+  .slide .todo { position: absolute; max-width: 40%; padding: 1px 6px; border-radius: 3px; font-size: 11px; pointer-events: auto; cursor: pointer;
                  background: #f2b134; color: #222; box-shadow: 0 1px 3px rgba(0,0,0,.3); transform: translateY(-100%); }
+  .slide .todo:hover { filter: brightness(1.08); box-shadow: 0 1px 5px rgba(0,0,0,.45); }
   main.no-overlays .overlay { display: none; }
   .slide .skip { font-style: italic; }
   .slide .switch { margin-left: auto; background: none; color: inherit; border: 1px solid var(--vscode-panel-border);
@@ -446,6 +447,12 @@ ${faces}
           note.style.left = pct(t.x);
           note.style.top = pct(Math.max(t.y, 0.04));
           note.textContent = '✎ ' + t.text;
+          // A click on the note goes to its @todo in the editor.
+          note.addEventListener('click', e => {
+            e.stopPropagation();
+            clickedAt = Date.now();
+            vscode.postMessage({ type: 'reveal', line: t.line, character: t.character });
+          });
           overlay.appendChild(note);
         }
         frame.appendChild(overlay);

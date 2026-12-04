@@ -42,6 +42,29 @@ public class LspTests
     private const string Text = "deck T\n  goal g\n  audience a\n\nslide text/statement\n  point one\n\nslide text/statement\n  point two\n";
 
     [Fact]
+    public void A_todo_is_done_by_its_quick_fix_and_its_note_knows_where_it_is()
+    {
+        foreach (var (line, done) in new[] { ("  - one more example @todo(a second one)\n", "  - one more example\n"), ("  - 例を足す@todo\n", "  - 例を足す\n") })
+        {
+            var deck = "slide list/cards\n  point Light\n" + line;
+            var c = Compilation.Create(deck);
+            var action = System.Text.Json.JsonSerializer.SerializeToElement(Server.Actions(c, 0, deck.Length, "file:///d.kwr").ToList())
+                .EnumerateArray().Single(a => a.GetProperty("diagnostics")[0].GetProperty("code").GetString() == "KW212");
+            var edit = action.GetProperty("edit").GetProperty("changes").GetProperty("file:///d.kwr")[0];
+            var range = edit.GetProperty("range");
+            int At(System.Text.Json.JsonElement e) => c.Tree.Text.GetPosition(new Kakiwari.Syntax.LinePosition(e.GetProperty("line").GetInt32(), e.GetProperty("character").GetInt32()));
+            var after = deck[..At(range.GetProperty("start"))] + edit.GetProperty("newText").GetString() + deck[At(range.GetProperty("end"))..];
+            Assert.Equal("slide list/cards\n  point Light\n" + done, after);
+            Assert.DoesNotContain(Compilation.Create(after).Diagnostics, d => d.Code == "KW212");
+            // The preview's note says where its @todo is, for a click on it to go there.
+            var todo = System.Text.Json.JsonSerializer.SerializeToElement(Server.Todos(c, c.Deck.Slides[0], c.Slides[0]))[0];
+            Assert.Equal(2, todo.GetProperty("line").GetInt32());
+            Assert.Equal('@', line[todo.GetProperty("character").GetInt32()]);
+        }
+    }
+
+
+    [Fact]
     public void A_mark_follows_a_space_or_Japanese_and_one_glued_to_a_word_is_reported()
     {
         // Straight after Japanese: a mark (no address has a kana before its @).

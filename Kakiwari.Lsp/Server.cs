@@ -483,7 +483,7 @@ public sealed class Server(JsonRpc rpc)
     /// The slide's <c>@todo</c> notes, each pinned to the block written just before it (the block whose
     /// source starts last before the mark), or to the top right corner when no block is drawn for it.
     /// </summary>
-    internal static List<object> Todos(Compilation compilation, Kakiwari.Language.Slide slide, SlideLayout layout)
+    public static List<object> Todos(Compilation compilation, Kakiwari.Language.Slide slide, SlideLayout layout)
     {
         var todos = new List<object>();
         foreach (var d in compilation.Diagnostics.Where(d => d.Code == "KW212" && slide.Node.Span.Contains(d.Span.Start)))
@@ -491,7 +491,8 @@ public sealed class Server(JsonRpc rpc)
             var text = d.Message.StartsWith("To do: ", StringComparison.Ordinal) ? d.Message["To do: ".Length..] : "@todo";
             var near = layout.Regions.Where(r => r.Span.Start <= d.Span.Start).OrderBy(r => r.Span.Start).LastOrDefault();
             var (x, y) = near.W > 0 ? (near.X / SlideLayout.Width, near.Y / SlideLayout.Height) : (0.75, 0.02);
-            todos.Add(new { text, x, y });
+            var at = compilation.Tree.Text.GetLinePosition(d.Span.Start);
+            todos.Add(new { text, x, y, line = at.Line, character = at.Character });
         }
         return todos;
     }
@@ -530,13 +531,14 @@ public sealed class Server(JsonRpc rpc)
         var source = c.Tree.Text;
         foreach (var d in c.Diagnostics.Where(d => d.Fixes.Count > 0 && d.Span.Start <= to && d.Span.End >= from))
         {
-            var text = source.Text.Substring(d.Span.Start, d.Span.Length);
             var preferred = true;
             foreach (var fix in d.Fixes)
             {
+                var from0 = Math.Max(0, d.Span.Start - fix.Before);
+                var text = source.Text[from0..d.Span.End];
                 var match = System.Text.RegularExpressions.Regex.Match(text, fix.Pattern);
                 if (!match.Success) continue;
-                var span = new TextSpan(d.Span.Start + match.Index, match.Length);
+                var span = new TextSpan(from0 + match.Index, match.Length);
                 yield return new
                 {
                     title = fix.Title,

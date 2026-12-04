@@ -652,7 +652,7 @@ public sealed class Binder
             else if (mark.Name == "todo")
             {
                 _diagnostics.Add(Diagnostic.Warning("KW212", mark.Arg is { Length: > 0 } note ? $"To do: {note}" : "Something is left to do here.", mark.Span,
-                    "Finish it and remove the `@todo`."));
+                    "Finish it and remove the `@todo`.") with { Fixes = [new Fix("Done: remove this @todo", @"\s?@todo(?:\([^)]*\))?", "", Before: 1)] });
             }
             if (spec is not null && spec.TakesArg is false && mark.Arg is not null)
                 _diagnostics.Add(Diagnostic.Error("KW206", $"`@{mark.Name}` takes nothing in brackets.", mark.Span, $"Write `@{mark.Name}`."));

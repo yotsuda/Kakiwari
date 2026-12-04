@@ -27,7 +27,8 @@ public sealed record Diagnostic(Severity Severity, string Code, string Message, 
 /// <summary>
 /// A quick fix: in the finding's span, the first match of <see cref="Pattern"/> (a regular expression) replaced
 /// by <see cref="Replacement"/> (with its <c>$1</c> groups). The layout, which does not hold the source, says
-/// what to change; the editor finds it.
+/// what to change; the editor finds it. <see cref="Before"/> characters before the span are searched too (the
+/// space before a mark that is taken out with it).
 /// </summary>
-public sealed record Fix(string Title, string Pattern, string Replacement);
+public sealed record Fix(string Title, string Pattern, string Replacement, int Before = 0);
 
