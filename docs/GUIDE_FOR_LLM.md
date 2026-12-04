@@ -472,6 +472,28 @@ Code goes in a ``` fence with its language (```csharp, ```python, ```ts, ```powe
 before and after. To show what a change removed and added, one ```diff block says it best: lines
 starting with `-` are tinted red, `+` green. Code does not wrap; a line too wide is KW302.
 
+A ```svg fence under an item is a small drawing, not code: the short wave and the long one on a
+`relation/compare`, a picture on each `list/cards` card or `process/steps` step. It sits under the
+item's heading, over its words, in a frame of one size for every item (fitted to the item's width
+and 200 px high), so the drawings side by side line up. `currentColor` in it is the item's color
+(its `@color`, the key's emphasis, the card's hue), so one drawing can be written once and colored
+by its item. It is checked as a drawing slide is (KW320 – KW326).
+
+````kakiwari
+slide relation/compare
+  point Blue and red light differ in the length of their waves
+  - Blue light @color(blue)
+    Short waves, scattered by the air
+    ```svg
+    <svg viewBox="0 0 300 100"><path d="M0 50 Q 15 10 30 50 T 60 50 T 90 50 T 120 50 T 150 50 T 180 50 T 210 50 T 240 50 T 270 50 T 300 50" stroke="currentColor" stroke-width="5" fill="none"/></svg>
+    ```
+  - Red light @color(red)
+    Long waves, going straight on
+    ```svg
+    <svg viewBox="0 0 300 100"><path d="M0 50 Q 37 10 75 50 T 150 50 T 225 50 T 300 50" stroke="currentColor" stroke-width="5" fill="none"/></svg>
+    ```
+````
+
 To put two things on one slide (a diagram and its explanation, a chart beside a table), use
 `layout/split` with two or three `panel <kind>` items: each panel is written exactly as a slide of
 that kind would be, indented under its `panel` line. `widths 60 40` shares the width (equal if

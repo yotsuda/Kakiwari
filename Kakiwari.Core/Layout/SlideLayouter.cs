@@ -631,7 +631,7 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
             if (!key) _out.Elements.Add(new RectElement(x, top, colW, bar, hue));
             var ink = key ? _p.OnAccent : TextOf(item, _p.Fg);
             var y = Draw(head, x + pad, top + bar + pad + inset, ink, item.Head.Span);
-            DrawParas(item.Body, body, x + pad, y + 20, inner, ink);
+            DrawParas(item.Body, body, x + pad, y + 20, inner, ink, key ? _p.OnAccent : hue);
             Region(item.Span, x, top, colW, cardH);
         }
         Check(top + cardH, laid.First(c => c.height == laid.Max(d => d.height)).item.Span);
@@ -661,7 +661,7 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
             var head = TextLayout.Typeset(items[i].Head, heading, colW, Wrap.Balance, fonts);
             var y = Draw(head, x, top + 2 * r + 32, TextOf(items[i], _p.Fg), items[i].Head.Span);
             var body = items[i].Body.Select(p => TextLayout.Typeset(p, Body, colW - (p.Bullet ? BulletIndent : 0), Wrap.Pretty, fonts)).ToList();
-            y = DrawParas(items[i].Body, body, x, y + 16, colW, _p.Muted);
+            y = DrawParas(items[i].Body, body, x, y + 16, colW, _p.Muted, AccentOf(items[i]));
             Region(items[i].Span, x, top, colW, y - top);
             Check(y, items[i].Span);
         }
@@ -688,7 +688,7 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
             var y = Draw(head, x, top, own ?? (favored ? _p.Accent : _p.Muted), items[i].Head.Span);
             _out.Elements.Add(new RectElement(x, y + 12, colW, 6, own ?? (favored ? _p.Accent : _p.Line)));
             var body = items[i].Body.Select(p => TextLayout.Typeset(p, Body, colW - (p.Bullet ? BulletIndent : 0), Wrap.Pretty, fonts)).ToList();
-            y = DrawParas(items[i].Body, body, x, y + 44, colW, _p.Fg);
+            y = DrawParas(items[i].Body, body, x, y + 44, colW, _p.Fg, own ?? (favored ? _p.Accent : _p.Fg));
             Region(items[i].Span, x, top, colW, y - top);
             Check(y, items[i].Span);
         }
@@ -1591,13 +1591,38 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
     private const float BulletIndent = 32;
 
     /// <summary>An item's text: lines, bullets, and pictures (<c>![alt](path)</c>, filling the width, cropped to a fixed height).</summary>
-    private float DrawParas(IReadOnlyList<Para> paras, List<TextBlock> blocks, float x, float y, float width, Rgb color)
+    /// <param name="ink">The item's own color, what <c>currentColor</c> in its drawing is (else the text's).</param>
+    private float DrawParas(IReadOnlyList<Para> paras, List<TextBlock> blocks, float x, float y, float width, Rgb color, Rgb? ink = null)
     {
-        for (var i = 0; i < paras.Count; i++)
+        _itemColor = ink;
+        try { return DrawItemParas(paras, blocks, x, y, width, color); }
+        finally { _itemColor = null; }
+    }
+
+    /// <summary>The item being drawn's own color, for <c>currentColor</c> in its drawing.</summary>
+    private Rgb? _itemColor;
+
+    private float DrawItemParas(IReadOnlyList<Para> paras, List<TextBlock> blocks, float x, float y, float width, Rgb color)
+    {
+        // A drawing comes first, under the heading, whatever its place among the lines: so items side by side
+        // show theirs at one height, in frames of one size, and their words under them.
+        var order = Enumerable.Range(0, paras.Count).OrderBy(i => IsDrawing(paras[i]) ? 0 : 1).ToList();
+        for (var k = 0; k < order.Count; k++)
         {
+            var i = order[k];
+            if (IsDrawing(paras[i]))
+            {
+                using var drawn = Part(paras[i].Span);
+                if (k > 0) y += 24;
+                DrawingIn(paras[i].Code!, x, y, width, ItemDrawingHeight);
+                y += ItemDrawingHeight;
+                Check(y, paras[i].Span);
+                continue;
+            }
             // Each paragraph is part of the item it comes from (a bullet of plain text, a line of a card).
             using var part = Part(paras[i].Span);
-            if (i > 0 && !paras[i].Joined) y += blocks[i].Style.Size * 0.35f;
+            if (k > 0 && IsDrawing(paras[order[k - 1]])) y += 24;
+            else if (k > 0 && !paras[i].Joined) y += blocks[i].Style.Size * 0.35f;
             if (paras[i].Code is null && paras[i].ImagePath is null && (paras[i].Joined || i + 1 < paras.Count && paras[i + 1].Joined))
                 ReportBrokenAgain(paras[i], blocks[i], width - (paras[i].Bullet ? BulletIndent : 0));
             if (paras[i].Code is { } code)
@@ -1626,8 +1651,14 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
         return y;
     }
 
+    /// <summary>An item's ```svg fence: a small drawing, not code.</summary>
+    private static bool IsDrawing(Para p) => p.Code is { Language: "svg" };
+
+    /// <summary>The frame an item's drawing is fitted into: one height for all, the item's width.</summary>
+    private const float ItemDrawingHeight = 200;
+
     private static float ParasHeight(IReadOnlyList<Para> paras, List<TextBlock> blocks) =>
-        paras.Zip(blocks).Sum(pb => pb.First.Code is { } code ? CodeHeight(code, ItemCode, ItemCodePad)
+        paras.Zip(blocks).Sum(pb => IsDrawing(pb.First) ? ItemDrawingHeight + 24 : pb.First.Code is { } code ? CodeHeight(code, ItemCode, ItemCodePad)
             : pb.First.ImagePath is null ? pb.Second.Height : ItemImageHeight)
         + paras.Take(blocks.Count).Skip(1).Count(p => !p.Joined) * (blocks.Count > 0 ? blocks[0].Style.Size * 0.35f : 0);
 

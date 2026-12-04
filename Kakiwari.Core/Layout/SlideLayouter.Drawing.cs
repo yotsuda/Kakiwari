@@ -543,7 +543,7 @@ public sealed partial class SlideLayouter
         if (state.Reported.Add("palette " + v) && Binder.NotInPalette(v, deck.Theme.Hues, span) is { } outside) _out.Diagnostics.Add(outside);
         if (area && _p.Area(v) is { } tone) return tone;
         if (v is "none" or "transparent") return null;
-        if (v is "currentColor") return _p.Fg;
+        if (v is "currentColor") return _itemColor ?? _p.Fg;
         if (v is "black") return new Rgb(0, 0, 0);
         if (v is "white") return new Rgb(255, 255, 255);
         if (v.Length == 4 && v[0] == '#' && Rgb.TryParse($"#{v[1]}{v[1]}{v[2]}{v[2]}{v[3]}{v[3]}", out var shortHex)) return shortHex;

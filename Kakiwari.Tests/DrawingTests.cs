@@ -241,6 +241,26 @@ public class DrawingTests
         Assert.Contains(lines, l => l.StartsWith("→昼の空は青い"));
     }
 
+    private const string Waves = "slide relation/compare\n  point Blue and red differ in the length of their waves\n"
+        + "  - Blue light @color(blue)\n    short waves\n    ```svg\n    <svg viewBox=\"0 0 300 100\"><path d=\"M0 50 Q 15 10 30 50 T 60 50 T 90 50 T 120 50 T 150 50 T 180 50 T 210 50 T 240 50 T 270 50 T 300 50\" stroke=\"currentColor\" stroke-width=\"4\" fill=\"none\"/></svg>\n    ```\n"
+        + "  - Red light @color(red)\n    long waves\n    ```svg\n    <svg viewBox=\"0 0 300 100\"><path d=\"M0 50 Q 37 10 75 50 T 150 50 T 225 50 T 300 50\" stroke=\"currentColor\" stroke-width=\"4\" fill=\"none\"/></svg>\n    ```\n";
+
+    [Fact]
+    public void Items_side_by_side_carry_small_drawings_in_their_own_color()
+    {
+        var c = Compilation.Create(Waves);
+        Assert.DoesNotContain(c.Diagnostics, d => d.Severity != Severity.Info && d.Code != "KW401");
+        var hues = c.Deck.Theme.Hues;
+        var waves = c.Slides[0].Elements.OfType<ShapeElement>().ToList();
+        Assert.Equal(2, waves.Count);
+        Assert.Equal([hues.Color("blue"), hues.Color("red")], waves.Select(w => w.Stroke).ToList());   // currentColor: the item's color
+        Assert.Equal(waves[0].Box.Y, waves[1].Box.Y, 1);                                            // at one height, side by side
+        // The drawing sits under the heading and over the words, though written after them.
+        var words = c.Slides[0].Elements.OfType<TextElement>().First(t => t.Text.StartsWith("short"));
+        Assert.True(waves[0].Box.Y + waves[0].Box.H < words.Box.Y);
+        Assert.DoesNotContain(c.Slides[0].Elements.OfType<TextElement>(), t => t.Text.Contains("<svg"));   // not set as code
+    }
+
     [Fact]
     public void A_compared_side_keeps_its_own_color()
     {
