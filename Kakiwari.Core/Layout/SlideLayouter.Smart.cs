@@ -457,7 +457,7 @@ public sealed partial class SlideLayouter
 
     /// <summary>
     /// The shared words set <paramref name="width"/> wide, in the middle of where every circle overlaps (on the
-    /// vertical through the circles' middle, halfway down the overlap), or nothing if their letters reach past
+    /// vertical through the circles' middle, at the overlap's centroid), or nothing if their letters reach past
     /// any circle farther than <paramref name="allowed"/> (negative: if they do not keep that far inside).
     /// </summary>
     private (List<TextBlock> Blocks, float Y)? FitShared(TextValue center, (float X, float Y)[] centers, float r, TextStyle style, float width, float allowed)
@@ -469,7 +469,22 @@ public sealed partial class SlideLayouter
         var blocks = center.Lines.Select(p => TextLayout.Typeset(p, style, width, Wrap.Balance, fonts)).ToList();
         if (blocks.Any(b => b.Broken)) return null;
         var lines = blocks.SelectMany(b => b.Lines).ToList();
-        var y0 = (top + bottom) / 2 - blocks.Sum(b => b.Height) / 2;
+        // Down to where the overlap's area balances: three circles meet in a curved triangle, narrow at its point and
+        // wide at its base, and the words read as in its middle at its centroid, which stands below halfway down.
+        var (moment, area) = (0f, 0f);
+        for (var y = top; y <= bottom; y += 2)
+        {
+            var (left, right) = (float.MinValue, float.MaxValue);
+            foreach (var (x, cy) in centers)
+            {
+                var half = MathF.Sqrt(MathF.Max(0, r * r - (y - cy) * (y - cy)));
+                (left, right) = (MathF.Max(left, x - half), MathF.Min(right, x + half));
+            }
+            var across = MathF.Max(0, right - left);
+            (moment, area) = (moment + y * across, area + across);
+        }
+        var middle = area > 0 ? moment / area : (top + bottom) / 2;
+        var y0 = middle - blocks.Sum(b => b.Height) / 2;
         var lead = (style.LineHeight - style.Size) / 2;
         var reach = lines.Select((l, i) => centers.Max(c => Reach(c, r, gx - l.Width / 2, y0 + i * style.LineHeight + lead,
             gx + l.Width / 2, y0 + (i + 1) * style.LineHeight - lead))).Max();
