@@ -36,5 +36,5 @@
 
 - **Marketplace は同じ版を二度受け付けない。** 途中で落ちたら、版を上げて出し直す。
 - 失敗したプラットフォームがあっても、ほかは止めない（fail-fast: false）。落ちた理由をログで見る。
-- Linux と macOS のテストは CI（`ci.yml`、ubuntu）で走る。macOS は手元で試せていない。
+- テストは CI（`ci.yml`）で Windows・Ubuntu・macOS の 3 つで走る。macOS は手元に機械がないので、CI だけが確かめる。
 - 手元で入れて試すのは `tools/Package-And-Install.ps1`（このマシン向け、.NET が要る版）。
