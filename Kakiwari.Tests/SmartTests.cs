@@ -285,9 +285,13 @@ public class SmartTests
         var circles = c.Slides[0].Elements.OfType<EllipseElement>().ToList();
         Assert.Equal(3, circles.Count);
         Assert.All(circles, e => Assert.True(e.Alpha < 1));
-        Assert.All(circles, e => Assert.InRange(e.Cy + e.R, 0, SlideLayouter.SafeBottom + 1));
+        // Nothing in the band under the frame: the circles take it too, short of the slide's foot.
+        Assert.InRange(circles.Max(e => e.Cy + e.R), SlideLayouter.SafeBottom, SlideLayouter.H - 56 + 1);
         Assert.DoesNotContain(c.Diagnostics, d => d.Code == "KW301");
         Assert.Contains(c.Slides[0].Elements, e => e is TextElement t && t.Text == "Both");
+        // A source set in the band: they keep to the frame.
+        var sourced = Compile("slide relation/venn\n  point p\n  source Somewhere, 2026\n  center Both\n  - A\n  - B\n  - C\n");
+        Assert.All(sourced.Slides[0].Elements.OfType<EllipseElement>(), e => Assert.InRange(e.Cy + e.R, 0, SlideLayouter.SafeBottom + 1));
     }
 
     [Theory]

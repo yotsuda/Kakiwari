@@ -54,13 +54,42 @@ public sealed partial class SlideLayouter
     }
 
     /// <summary>
-    /// Two or three translucent circles that overlap. Each set's name and words sit in the part of its circle that
+    /// Two or three translucent circles that overlap (the band under the frame too, when nothing is set in it). Each set's name and words sit in the part of its circle that
     /// is its own, as wide as that part is across; the <c>center</c> field, what they share, stands in the middle of
     /// where all of them meet. The circles are drawn as far apart as the shared words allow: those may reach past
     /// the overlap as far as the sets' words reach past their circles (and stay <see cref="SharedInset"/> inside
     /// when those do not), so all the words sit alike and the overlap is no larger than its words.
     /// </summary>
     private void Venn()
+    {
+        // Nothing in the band under the frame (no source, footer or logo; the page number stands at the far right):
+        // the circles may take it too, down to the theme's first ornament there. A venn is round and centered, and the
+        // band is most of what is left empty under it.
+        var (frameBottom, limit) = (AreaBottom, _bottomLimit);
+        AreaBottom = BandBottom();
+        _bottomLimit = MathF.Max(limit, AreaBottom);
+        try { VennInArea(); }
+        finally { (AreaBottom, _bottomLimit) = (frameBottom, limit); }
+    }
+
+    /// <summary>How far down a centered diagram may reach: into the band under the frame when nothing is set in it.</summary>
+    private float BandBottom()
+    {
+        var theme = deck.Theme;
+        if (_inPanel || _slide.Field("source") is not null || theme.Footer is not null || theme.LogoPath is not null || theme.LogoInversePath is not null)
+            return AreaBottom;
+        var limit = H - 56f;
+        foreach (var e in _out.Elements.Take(_out.Backdrop))
+        {
+            // A rule across the page (a notebook's lines) is no ornament to stop at: the circles are seen through.
+            var b = e.Box;
+            if (MathF.Min(b.W, b.H) <= 4 || b.Y + b.H <= AreaBottom || b.Y >= limit) continue;
+            if (b.X < AreaLeft + AreaWidth && b.X + b.W > AreaLeft) limit = MathF.Max(AreaBottom, b.Y - 16);
+        }
+        return limit;
+    }
+
+    private void VennInArea()
     {
         var top = Headline();
         var items = _slide.Items.Take(3).ToList();

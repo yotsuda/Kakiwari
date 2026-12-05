@@ -28,7 +28,7 @@ public class DiagramTests
         var r = circles[0].R;
         var (outerLeft, overlapLeft, overlapRight, outerRight) = (circles[0].Cx - r, circles[1].Cx - r, circles[0].Cx + r, circles[1].Cx + r);
         var fonts = FontSet.Default;
-        var words = c.Slides[0].Elements.OfType<TextElement>().Where(t => MathF.Abs(t.Baseline - circles[0].Cy) < r && t.Text.Trim().Length > 0)
+        var words = c.Slides[0].Elements.OfType<TextElement>().Where(t => MathF.Abs(t.Baseline - circles[0].Cy) < r && t.X > outerLeft && t.X < outerRight && t.Text.Trim().Length > 0)
             .Select(t => (t.Text, Left: t.X, Right: t.X + fonts.Measure(t.Face, t.Size, t.Text))).ToList();
         // The shared words, and the sets' words on either side of the middle.
         var middle = (circles[0].Cx + circles[1].Cx) / 2;
