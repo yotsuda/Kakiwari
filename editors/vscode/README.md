@@ -1,4 +1,4 @@
-# Kakiwari
+# Kakiwari Slide Typesetter
 
 Slides an AI can typeset. You write what each slide says and which layout idiom says it;
 Kakiwari measures the real text in the real font, lays it out, and reports what does not
