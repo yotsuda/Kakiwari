@@ -366,8 +366,47 @@ public sealed partial class SlideLayouter
             var room = MathF.Max(least, 2 * (MathF.Min(lx - left, right - lx) - margin));
             var label = TextLayout.Typeset(items[k].Head, labelStyle, room, Wrap.Balance, fonts);
             var body = items[k].Body.Select(p => TextLayout.Typeset(p, Small, room, Wrap.Pretty, fonts)).ToList();
+            // A phrase a little wider than the room is not broken inside: the room widens a step at a time to hold it.
+            while (body.Any(b => b.Broken) && room < 1.3f * radius)
+            {
+                room += 8;
+                body = items[k].Body.Select(p => TextLayout.Typeset(p, Small, room, Wrap.Pretty, fonts)).ToList();
+            }
             var h = label.Height + body.Sum(b => 8 + b.Height);
             var y = ly - h / 2;
+            // Line by line the words stay in the set's own part: where another circle reaches in at a line's height
+            // (the top circle over a lower one's name), the block moves across as little as keeps every line clear.
+            {
+                const float clear = 12;
+                (float Left, float Right)? Chord(float y0)
+                {
+                    if (!Own(k, lx, y0)) return null;
+                    var (a, b) = (lx, lx);
+                    while (a > lx - 2 * radius && Own(k, a - 2, y0)) a -= 2;
+                    while (b < lx + 2 * radius && Own(k, b + 2, y0)) b += 2;
+                    return (a, b);
+                }
+                var (lo, hi) = (float.MinValue, float.MaxValue);
+                var top = y;
+                foreach (var (block, gap) in body.Select(b => (b, 8f)).Prepend((label, 0f)))
+                {
+                    top += gap;
+                    var lead = (block.Style.LineHeight - block.Style.Size) / 2;
+                    foreach (var line in block.Lines)
+                    {
+                        if (Chord(top + lead) is { } upper && Chord(top + block.Style.LineHeight - lead) is { } lower)
+                        {
+                            lo = MathF.Max(lo, MathF.Max(upper.Left, lower.Left) + clear + line.Width / 2);
+                            hi = MathF.Min(hi, MathF.Min(upper.Right, lower.Right) - clear - line.Width / 2);
+                        }
+                        top += block.Style.LineHeight;
+                    }
+                }
+                // When no place keeps every line clear (a name pressed by the circle above, the last lines by the
+                // circle's own curve below), halfway: the lines reach out alike on either side.
+                if (lo <= hi) lx = Math.Clamp(lx, lo, hi);
+                else if (lo > float.MinValue && hi < float.MaxValue) lx = (lo + hi) / 2;
+            }
             placed.Add((items[k], label, body, lx, y, room));
             // How far the words reach past the circle: the farthest corner of each line's letters.
             var yy = y;
