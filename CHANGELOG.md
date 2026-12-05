@@ -4,6 +4,15 @@ Notable changes to Kakiwari are recorded here, newest first. Release notes are t
 this file: the topmost section is the version being tagged, and the release workflow
 attaches that section to the GitHub Release as it is.
 
+## 0.1.1
+
+- `[layout]` **KW404 counts by the deck's language.** A slide is warned about past about 260
+  characters in a Japanese deck and 400 in any other `lang`; English decks were warned far too
+  early. The warning now says the limit.
+- `[editor]` **A CodeLens over each `section` line**: its number, its pages, how many slides are
+  presented, and its share of the brief's `time`.
+- `[editor]` Named "Kakiwari Slide Typesetter" on the Marketplace.
+
 ## 0.1.0
 
 The first release.
