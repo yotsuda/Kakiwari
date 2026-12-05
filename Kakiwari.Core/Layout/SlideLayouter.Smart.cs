@@ -127,11 +127,17 @@ public sealed partial class SlideLayouter
 
         for (var k = 0; k < sets.Placed.Count; k++)
         {
-            var (item, label, body, lx, ly, room) = sets.Placed[k];
+            var (item, label, body, lx, ly, room, shifts) = sets.Placed[k];
             using var part = Part(item.Span);
-            var y = Draw(label, lx - room / 2, ly, _p.Fg, item.Head.Span, centerIn: room);
-            foreach (var (block, para) in body.Zip(item.Body))
-                y = Draw(block, lx - room / 2, y + 8, _p.Muted, para.Span, centerIn: room);
+            // Line by line, each at its own shift: a line the circle's curve would cut moves across on its own.
+            var y = ly;
+            var n = 0;
+            foreach (var (block, gap, color, span) in body.Zip(item.Body).Select(bp => (bp.First, 8f, _p.Muted, bp.Second.Span)).Prepend((label, 0f, _p.Fg, item.Head.Span)))
+            {
+                y += gap;
+                foreach (var line in block.Lines)
+                    y = Draw(new TextBlock { Lines = [line], Style = block.Style, Room = block.Room }, lx + shifts[n++] - room / 2, y, color, span, centerIn: room);
+            }
             if (label.Lines.Count > 2 || label.Broken)
                 _out.Diagnostics.Add(Diagnostic.Warning("KW307", "This label does not fit in its circle.", item.Head.Span, "Shorten it to a word or two."));
             Region(item.Span, centers[k].X - radius, centers[k].Y - radius, 2 * radius, 2 * radius);
@@ -334,7 +340,7 @@ public sealed partial class SlideLayouter
     /// the other circles and its own edge), as wide as that part is across there, never narrower than 0.9 r. The
     /// names share one size, the largest at which each fits whole: two lines at most, no word broken (バリア|ンス).
     /// </summary>
-    private (List<(Item Item, TextBlock Label, List<TextBlock> Body, float X, float Y, float Room)> Placed, float Over) PlaceSets(
+    private (List<(Item Item, TextBlock Label, List<TextBlock> Body, float X, float Y, float Room, List<float> Shifts)> Placed, float Over) PlaceSets(
         List<Item> items, float radius, (float X, float Y)[] centers)
     {
         const float margin = 16;
@@ -347,7 +353,7 @@ public sealed partial class SlideLayouter
             .FirstOrDefault(s => items.All(i => TextLayout.Typeset(i.Head, s, least, Wrap.Balance, fonts) is { Broken: false, Lines.Count: <= 2 }))
             ?? Body with { Bold = true, Leading = 1.25f };
 
-        var placed = new List<(Item, TextBlock, List<TextBlock>, float, float, float)>();
+        var placed = new List<(Item, TextBlock, List<TextBlock>, float, float, float, List<float>)>();
         var over = float.MinValue;
         for (var k = 0; k < items.Count; k++)
         {
@@ -374,19 +380,19 @@ public sealed partial class SlideLayouter
             }
             var h = label.Height + body.Sum(b => 8 + b.Height);
             var y = ly - h / 2;
-            // Line by line the words stay in the set's own part: where another circle reaches in at a line's height
-            // (the top circle over a lower one's name), the block moves across as little as keeps every line clear.
+            // Line by line, each line stands in the middle of the set's own part at its height: another circle reaching
+            // in (the top circle over a lower one's name) or the circle's own curve (its last lines) moves it across.
+            const float clear = 12;
+            (float Left, float Right)? Chord(float x, float y0)
             {
-                const float clear = 12;
-                (float Left, float Right)? Chord(float y0)
-                {
-                    if (!Own(k, lx, y0)) return null;
-                    var (a, b) = (lx, lx);
-                    while (a > lx - 2 * radius && Own(k, a - 2, y0)) a -= 2;
-                    while (b < lx + 2 * radius && Own(k, b + 2, y0)) b += 2;
-                    return (a, b);
-                }
-                var (lo, hi) = (float.MinValue, float.MaxValue);
+                if (!Own(k, x, y0)) return null;
+                var (a, b) = (x, x);
+                while (a > x - 2 * radius && Own(k, a - 2, y0)) a -= 2;
+                while (b < x + 2 * radius && Own(k, b + 2, y0)) b += 2;
+                return (a, b);
+            }
+            var lines = new List<(float Width, float Y0, float Y1, float Lo, float Hi)>();
+            {
                 var top = y;
                 foreach (var (block, gap) in body.Select(b => (b, 8f)).Prepend((label, 0f)))
                 {
@@ -394,32 +400,20 @@ public sealed partial class SlideLayouter
                     var lead = (block.Style.LineHeight - block.Style.Size) / 2;
                     foreach (var line in block.Lines)
                     {
-                        if (Chord(top + lead) is { } upper && Chord(top + block.Style.LineHeight - lead) is { } lower)
-                        {
-                            lo = MathF.Max(lo, MathF.Max(upper.Left, lower.Left) + clear + line.Width / 2);
-                            hi = MathF.Min(hi, MathF.Min(upper.Right, lower.Right) - clear - line.Width / 2);
-                        }
+                        var (y0, y1) = (top + lead, top + block.Style.LineHeight - lead);
+                        var (lineLo, lineHi) = (float.MinValue, float.MaxValue);
+                        if (Chord(lx, y0) is { } upper && Chord(lx, y1) is { } lower)
+                            (lineLo, lineHi) = (MathF.Max(upper.Left, lower.Left) + clear + line.Width / 2, MathF.Min(upper.Right, lower.Right) - clear - line.Width / 2);
+                        lines.Add((line.Width, y0, y1, lineLo, lineHi));
                         top += block.Style.LineHeight;
                     }
                 }
-                // When no place keeps every line clear (a name pressed by the circle above, the last lines by the
-                // circle's own curve below), halfway: the lines reach out alike on either side.
-                if (lo <= hi) lx = Math.Clamp(lx, lo, hi);
-                else if (lo > float.MinValue && hi < float.MaxValue) lx = (lo + hi) / 2;
             }
-            placed.Add((items[k], label, body, lx, y, room));
+            var shifts = lines.Select(l => l.Lo > float.MinValue && l.Hi < float.MaxValue ? (l.Lo + l.Hi) / 2 - lx : 0).ToList();
+            placed.Add((items[k], label, body, lx, y, room, shifts));
             // How far the words reach past the circle: the farthest corner of each line's letters.
-            var yy = y;
-            foreach (var (block, gap) in body.Select(b => (b, 8f)).Prepend((label, 0f)))
-            {
-                yy += gap;
-                var lead = (block.Style.LineHeight - block.Style.Size) / 2;
-                foreach (var line in block.Lines)
-                {
-                    over = MathF.Max(over, Reach(centers[k], radius, lx - line.Width / 2, yy + lead, lx + line.Width / 2, yy + block.Style.LineHeight - lead));
-                    yy += block.Style.LineHeight;
-                }
-            }
+            foreach (var (l, shift) in lines.Zip(shifts))
+                over = MathF.Max(over, Reach(centers[k], radius, lx + shift - l.Width / 2, l.Y0, lx + shift + l.Width / 2, l.Y1));
         }
         return (placed, over);
     }
