@@ -556,12 +556,13 @@ public sealed partial class SlideLayouter
 
         for (var k = 0; k < laid.Count; k++)
         {
-            var (item, label, text, _) = laid[k];
+            var (item, label, text, h) = laid[k];
             using var part = Part(item.Span);
             var (x, y) = (centers[k].X - boxW / 2, centers[k].Y - boxH / 2);
             var key = E(item) == Emphasis.Key;
             _out.Elements.Add(new RectElement(x, y, boxW, boxH, key ? _p.Accent : _p.Surface, 10));
-            var ly = Draw(label, x + pad, y + pad, key ? _p.OnAccent : TextOf(item, _p.Fg), item.Head.Span, centerIn: inner);
+            // The boxes share the tallest one's height; a box with less to say holds it in its middle, top to bottom.
+            var ly = Draw(label, x + pad, y + pad + (boxH - h) / 2, key ? _p.OnAccent : TextOf(item, _p.Fg), item.Head.Span, centerIn: inner);
             for (var t = 0; t < text.Count; t++)
                 ly = Draw(text[t], x + pad, ly + (t == 0 ? 6 : 8), key ? _p.OnAccent : _p.Muted, item.Body[t].Span, centerIn: inner);
             Region(item.Span, x, y, boxW, boxH);

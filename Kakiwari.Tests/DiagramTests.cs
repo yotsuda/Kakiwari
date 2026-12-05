@@ -7,6 +7,22 @@ public class DiagramTests
 {
     private static Compilation Compile(string text) => Compilation.Create(text);
 
+    [Theory]
+    [InlineData("process/cycle")]
+    [InlineData("relation/radial")]
+    public void Boxes_of_one_height_hold_less_words_in_their_middle(string kind)
+    {
+        // One stage says much, the others little: every box takes the tallest height, and a short one centers its words.
+        var c = Compile($"slide {kind}\n  point p\n  - 分割\n    データを訓練・検証・テストに分ける、長い説明がここに続いて何行にもなる\n  - 訓練\n    短い\n  - 評価\n    短い\n");
+        var boxes = c.Slides[0].Elements.OfType<RectElement>().Where(r => r.W > 200 && r.H > 60 && r.Fill != c.Slides[0].Background).ToList();
+        var words = c.Slides[0].Elements.OfType<TextElement>().ToList();
+        var shortBox = boxes.Single(b => words.Any(t => t.Text == "訓練" && t.X > b.X && t.X < b.X + b.W && t.Baseline > b.Y && t.Baseline < b.Y + b.H));
+        var inside = words.Where(t => t.X > shortBox.X && t.X < shortBox.X + shortBox.W && t.Baseline > shortBox.Y && t.Baseline < shortBox.Y + shortBox.H).ToList();
+        var above = inside.Min(t => t.Baseline - t.Size * 0.88f) - shortBox.Y;
+        var below = shortBox.Y + shortBox.H - inside.Max(t => t.Baseline + t.Size * 0.12f);
+        Assert.True(MathF.Abs(above - below) < 12, $"{above} above, {below} below");
+    }
+
     [Fact]
     public void A_timeline_event_s_text_wrapping_in_its_column_is_not_a_line_broken_again()
     {

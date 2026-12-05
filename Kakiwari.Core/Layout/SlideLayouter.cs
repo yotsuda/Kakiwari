@@ -1226,14 +1226,15 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
         // The filled box: the node marked `@key`, or, when none is, the root.
         static IEnumerable<Item> All(Item n) => n.Children.SelectMany(All).Prepend(n);
         var treeKey = roots.SelectMany(All).Any(n => E(n) == Emphasis.Key);
-        foreach (var (n, (label, text, _, level)) in boxes)
+        foreach (var (n, (label, text, h, level)) in boxes)
         {
             using var part = Part(n.Span);
             var x = centers[n] - slot / 2;
             var y = levelY[level];
             var root = treeKey ? E(n) == Emphasis.Key : level == 0;
             _out.Elements.Add(new RectElement(x, y, slot, levelH[level], root ? _p.Accent : _p.Surface, 8));
-            var ly = Draw(label, x + pad, y + pad, root ? _p.OnAccent : TextOf(n, _p.Fg), n.Head.Span, centerIn: inner);
+            // A level's boxes share its tallest one's height; a box with less to say holds it in its middle.
+            var ly = Draw(label, x + pad, y + pad + (levelH[level] - h) / 2, root ? _p.OnAccent : TextOf(n, _p.Fg), n.Head.Span, centerIn: inner);
             var ty = ly + 6;
             for (var i = 0; i < text.Count; i++)
             {
@@ -1298,12 +1299,13 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
 
         for (var i = 0; i < laid.Count; i++)
         {
-            var (item, label, text, _) = laid[i];
+            var (item, label, text, h) = laid[i];
             using var part = Part(item.Span);
             var (x, y) = (centers[i].X - boxW / 2, centers[i].Y - boxH / 2);
             _out.Elements.Add(new RectElement(x, y, boxW, boxH, _p.Surface, 12));
             _out.Elements.Add(new RectElement(x, y, 8, boxH, AccentOf(item)));
-            var ly = Draw(label, x + pad, y + pad, TextOf(item, _p.Fg), item.Head.Span, centerIn: inner);
+            // The boxes share the tallest one's height; a box with less to say holds it in its middle, top to bottom.
+            var ly = Draw(label, x + pad, y + pad + (boxH - h) / 2, TextOf(item, _p.Fg), item.Head.Span, centerIn: inner);
             for (var t = 0; t < text.Count; t++)
                 ly = Draw(text[t], x + pad, ly + (t == 0 ? 6 : textStyle.Size * 0.35f), _p.Muted, item.Body[t].Span, centerIn: inner);
             Region(item.Span, x, y, boxW, boxH);
