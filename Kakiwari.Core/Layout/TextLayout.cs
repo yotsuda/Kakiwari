@@ -142,8 +142,17 @@ public static class TextLayout
 
     private static bool IsShort(LaidLine line, TextStyle style) => line.Width < style.Size * 2.6f;
 
+    /// <summary>
+    /// How much wider than its measure a line may come out and still count as fitting: a hair, below anything seen.
+    /// A width worked out to exactly a run of words (five characters' room for a five-character word) comes out a
+    /// fraction above or below it as one machine or another does the arithmetic; without it, Linux broke words
+    /// that Windows kept whole.
+    /// </summary>
+    private const float FitSlack = 0.5f;
+
     private static List<LaidLine> Greedy(List<Group> groups, float maxWidth, TextStyle style, FontSet fonts, out string? torn)
     {
+        maxWidth += FitSlack;
         torn = null;
         var lines = new List<LaidLine>();
         var current = new List<Group>();
