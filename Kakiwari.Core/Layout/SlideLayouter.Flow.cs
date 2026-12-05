@@ -60,7 +60,8 @@ public sealed partial class SlideLayouter
             foreach (var (from, to, edge) in edges)
                 if (edge.Label is { } label && layerOf[to] > layerOf[from])
                     extra[layerOf[from]] = MathF.Max(extra[layerOf[from]], 2 * TextLayout.NaturalWidth(label, Small, fonts) + 48 - 80);
-            var room = AreaWidth - layers.Count * MathF.Min(340, labelStyle.Size * 5 + 2 * pad) - gaps.Sum();
+            // Five characters and 2 px: a machine that measures letters a hair wider still keeps a five-character word whole.
+            var room = AreaWidth - layers.Count * MathF.Min(340, labelStyle.Size * 5 + 2 + 2 * pad) - gaps.Sum();
             var scale = extra.Sum() > MathF.Max(0, room) ? MathF.Max(0, room) / extra.Sum() : 1;
             for (var g = 0; g < gaps.Length; g++) gaps[g] += extra[g] * scale;
         }
