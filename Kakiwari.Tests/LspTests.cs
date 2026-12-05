@@ -295,6 +295,32 @@ public class LspTests
         Assert.Equal([0, 3, 6], lenses.Select(l => l.GetProperty("range").GetProperty("start").GetProperty("line").GetInt32()));
     }
 
+    [Theory]
+    [InlineData("en-US", "Section 1 · pp. 1–2 · 2 slides · about 7 min", "Section 2 · p. 3 · 1 slide · about 3 min")]
+    [InlineData("ja", "セクション 1 · pp. 1–2 · 2 枚 · 約 7 分", "セクション 2 · p. 3 · 1 枚 · 約 3 分")]
+    public async Task Each_section_line_shows_its_pages_slides_and_time(string locale, string first, string second)
+    {
+        var (rpc, client) = Start();
+        await rpc.InvokeWithParameterObjectAsync<JsonElement>("initialize", new { capabilities = new { }, locale });
+        const string uri = "file:///c:/decks/sections.kwr";
+        await rpc.NotifyWithParameterObjectAsync("textDocument/didOpen", new
+        {
+            textDocument = new
+            {
+                uri, languageId = "kakiwari", version = 1,
+                text = "deck d\n  time 10m\n\nsection A\n\nslide text/statement\n  point a\n\nslide text/statement\n  point b\n\nslide text/statement @skip\n  point s\n\n"
+                    + "section B\n\nslide text/statement\n  point c\n\nsection C\n",
+            },
+        });
+        Take(client.Diagnostics);
+        var lenses = (await rpc.InvokeWithParameterObjectAsync<JsonElement>("textDocument/codeLens", new { textDocument = new { uri } })).EnumerateArray()
+            .Select(l => (Line: l.GetProperty("range").GetProperty("start").GetProperty("line").GetInt32(), Title: l.GetProperty("command").GetProperty("title").GetString()))
+            .ToDictionary(l => l.Line, l => l.Title);
+        Assert.Equal(first, lenses[3]);
+        Assert.Equal(second, lenses[14]);
+        Assert.Equal(locale == "ja" ? "セクション 3 · 発表するスライドなし" : "Section 3 · no slides presented", lenses[19]);
+    }
+
     [Fact]
     public async Task Open_edit_and_complete()
     {

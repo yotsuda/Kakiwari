@@ -33,7 +33,7 @@
 - VS Code 拡張: 色分け、プレビュー（スライドをドラッグで並べ替え、Ctrl+Z で戻せる）。開発時はサーバーを一時フォルダへ複製して起動する（ビルドがロックされない）
 - MCP サーバー（kakiwari-mcp）: readGuide / readDeck / proposeDeck / renderSlides（`steps` で @build の段ごと）/ export（pptx・html・pdf）
 - 書体の同梱（fonts/、OFL）、コードの色分け、1 ファイルの HTML 書き出し
-- slide 行の CodeLens: 発表でのページ（`p. 3 / 12`、スライドに印刷される番号）。`@skip` は「skipped · not presented」
+- slide 行の CodeLens: 発表でのページ（`p. 3 / 12`、スライドに印刷される番号）。`@skip` は「skipped · not presented」。section 行の CodeLens: 番号・ページの範囲・発表する枚数・`time` の割り当て（DESIGN 5.10）
 - 画面の言葉は英語が元で、表示言語が日本語なら日本語（VS Code 拡張・CodeLens・HTML の再生。DESIGN 7）
 - 動きのテーマ: `deck` の `motion calm | lively | none`。部分の出方は型が決める（棒は軸から伸び、扇は開き、カードは浮き上がる）。HTML の再生と PPTX で動く（DESIGN 5.3）
 - 色: brief か theme の `colors` に役割（background・surface・text・subtext・line・emphasis・on-emphasis・color2〜6）を `#RRGGBB` か色の名前（`emphasis orange`）で書く。`palette` は無くした。書いていない役割は書いたものに合わせて作る。プリセットのテーマ 12（brief の `theme`。テーマが中身の四角 Frame と見出しの置き方 top/side を決める。DESIGN 5.3γ・5.3θ）とパレット 12（各 8 色: background・text・emphasis・color2〜5・inv-emphasis。`tone inverse` は地と文字を入れ替えたページ、DESIGN 5.3δ）。書いた色は全ページで書いたとおりに描く（描く側で深めない。DESIGN 5.3y）。色の名前は 6 色の中にその色合いがあればそれ、なければ標準の色。エディタは `colors` の行で Ctrl+Shift+↑/↓（または上の CodeLens の一覧）でプリセット（paper・field・classic・calm・vivid・ink。8 色）を書き込み、色を手で替えると `@fixed` でない同じ組の色を作り直す。`#RRGGBB` には色の四角とピッカー（DESIGN 5.3s）

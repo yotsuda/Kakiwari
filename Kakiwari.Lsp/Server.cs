@@ -749,7 +749,8 @@ public sealed class Server(JsonRpc rpc)
     /// <summary>The outline is the story: sections, and under each the slides with their points.</summary>
     /// <summary>
     /// Above each <c>slide</c> line, its page in the talk: the number printed on it, out of the pages
-    /// presented. A slide marked <c>@skip</c> has no page and says so.
+    /// presented. A slide marked <c>@skip</c> has no page and says so. Above each <c>section</c> line, the
+    /// section's number, pages, slides and share of the deck's time.
     /// </summary>
     [JsonRpcMethod("textDocument/codeLens")]
     public async Task<object> CodeLens(JsonElement p)
@@ -764,12 +765,32 @@ public sealed class Server(JsonRpc rpc)
             var pages = c.Printed.Count;
             var page = 0;
             var lenses = new List<object>();
+            var pageOf = new Dictionary<Slide, int>();
             foreach (var slide in c.Deck.Slides)
             {
-                var title = slide.Handout ? $"p. {++page} / {pages} · " + _words["handout only · not presented"]
+                if (slide.Handout || !slide.Skipped) pageOf[slide] = ++page;
+                var title = slide.Handout ? $"p. {page} / {pages} · " + _words["handout only · not presented"]
                     : slide.Skipped ? _words["skipped · not presented"]
-                    : $"p. {++page} / {pages}";
+                    : $"p. {page} / {pages}";
                 lenses.Add(new { range = Range(text, slide.HeaderSpan), command = new { title, command = "" } });
+            }
+            // Over each `section` line: its number, the pages it runs over, the slides it presents and, with the
+            // deck's `time`, its share of the minutes (the player's pace: the same time for every slide).
+            var presentedAll = c.Deck.Slides.Count(s => !s.Skipped);
+            foreach (var section in c.Deck.Sections)
+            {
+                var own = c.Deck.Slides.Where(s => s.Section == section).ToList();
+                var numbered = own.Where(pageOf.ContainsKey).Select(s => pageOf[s]).ToList();
+                var presented = own.Count(s => !s.Skipped);
+                var parts = new List<string> { _words.Format("Section {0}", section.Ordinal) };
+                if (numbered.Count > 0) parts.Add(numbered.Count == 1 ? $"p. {numbered[0]}" : $"pp. {numbered.Min()}–{numbered.Max()}");
+                parts.Add(presented == 0 ? _words["no slides presented"] : presented == 1 ? _words.Format("{0} slide", 1) : _words.Format("{0} slides", presented));
+                if (c.Deck.Minutes is { } minutes && presented > 0)
+                {
+                    var share = (double)minutes * presented / presentedAll;
+                    parts.Add(share < 1 ? _words["under a minute"] : _words.Format("about {0} min", (int)Math.Round(share, MidpointRounding.AwayFromZero)));
+                }
+                lenses.Add(new { range = Range(text, new TextSpan(section.Span.Start, 0)), command = new { title = string.Join(" · ", parts), command = "" } });
             }
             // Over the brief's `theme` line: the theme, what it is for, and how to change it.
             if (c.Deck.Brief.TryGetValue("theme", out var themeValue) && Looks.Get(themeValue.Plain.Trim()) is { } look)
