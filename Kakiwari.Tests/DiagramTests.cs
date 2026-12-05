@@ -29,10 +29,12 @@ public class DiagramTests
         var (outerLeft, overlapLeft, overlapRight, outerRight) = (circles[0].Cx - r, circles[1].Cx - r, circles[0].Cx + r, circles[1].Cx + r);
         var fonts = FontSet.Default;
         var words = c.Slides[0].Elements.OfType<TextElement>().Where(t => MathF.Abs(t.Baseline - circles[0].Cy) < r && t.Text.Trim().Length > 0)
-            .Select(t => (Left: t.X, Right: t.X + fonts.Measure(t.Face, t.Size, t.Text))).ToList();
-        var left = words.Where(w => (w.Left + w.Right) / 2 < overlapLeft).ToList();
-        var right = words.Where(w => (w.Left + w.Right) / 2 > overlapRight).ToList();
-        var shared = words.Except(left).Except(right).ToList();
+            .Select(t => (t.Text, Left: t.X, Right: t.X + fonts.Measure(t.Face, t.Size, t.Text))).ToList();
+        // The shared words, and the sets' words on either side of the middle.
+        var middle = (circles[0].Cx + circles[1].Cx) / 2;
+        var shared = words.Where(w => w.Text == "汎化誤差").ToList();
+        var left = words.Except(shared).Where(w => (w.Left + w.Right) / 2 < middle).ToList();
+        var right = words.Except(shared).Where(w => (w.Left + w.Right) / 2 > middle).ToList();
         float[] gaps =
         [
             left.Min(w => w.Left) - outerLeft, shared.Min(w => w.Left) - left.Max(w => w.Right),
@@ -40,9 +42,9 @@ public class DiagramTests
         ];
         Assert.All(gaps, g => Assert.True(g >= 12, string.Join(", ", gaps)));
         Assert.True(gaps.Max() - gaps.Min() <= 16, string.Join(", ", gaps));
-        // The shared words keep their room inside the overlap, and no more: the sets' words stand as near their middles as that allows.
-        Assert.InRange(shared.Min(w => w.Left) - overlapLeft, 16, 32);
-        Assert.InRange(overlapRight - shared.Max(w => w.Right), 16, 32);
+        // The shared words keep their room inside the overlap, and no more on the nearer side: the sets' words stand as
+        // near their middles as that allows (the shared words stand off the middle by half the sets' difference in width).
+        Assert.InRange(MathF.Min(shared.Min(w => w.Left) - overlapLeft, overlapRight - shared.Max(w => w.Right)), 16, 32);
     }
 
     [Fact]

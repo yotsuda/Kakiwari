@@ -165,54 +165,82 @@ public sealed partial class SlideLayouter
     /// <summary>The room the shared words keep on either side inside the overlap of two circles.</summary>
     private const float Venn2Overlap = 24;
 
+    /// <summary>Two circles laid out: how far apart and how large, the gap, and each block's words and width.</summary>
+    private readonly record struct Venn2Layout(float S, float R, float Gap,
+        List<(TextBlock Label, List<TextBlock> Body, float Width)> Sets, List<TextBlock> Shared, float SharedWidth);
+
     /// <summary>
     /// Two circles side by side, their words in a row across the middle: the left set's, the shared, the right
     /// set's. The four gaps across the row are equal: from the left circle's edge to the left set's words, from those
     /// to the shared words, from those to the right set's words, and from those to the right circle's edge. The sets'
     /// words stand as near their circles' middles as that allows: the circles stand as far apart as leaves the shared
     /// words <see cref="Venn2Overlap"/> on either side inside the overlap (a set's words cannot stand at its circle's
-    /// middle with the gaps equal unless the circles do not meet; how far off they stand is half the shared words'
-    /// width and half that room, whatever their own width). The sets' words share one width, the wider of the two,
-    /// so both sides match. The shared words keep their size first (40, 32, then 24 px), as long as every gap is 12 px or more.
+    /// middle with the gaps equal unless the circles do not meet). The shared words stand off the overlap's middle by
+    /// half the difference of the two sets' widths, so the gaps stay equal; the overlap is widened by as much.
+    /// Two circles fill the height and leave their words room: the descriptions are set as body text (32 px, not the
+    /// 24 of notes), and all the words larger, as the sparse kinds are (up to 1.5 times, under the headline), at the
+    /// largest size that leaves every gap at least a line of words wide, the descriptions set narrower if that lets
+    /// them be larger. Failing that, the descriptions in small text the same way; failing that, the usual size, the
+    /// shared words stepping down (40, 32, then 24 px) until every gap is at least 12 px.
     /// </summary>
     private void Venn2(List<Item> items, TextValue? center, float top, float available)
     {
-        const float leastGap = 12;
+        const float leastGap = 12, roomyGap = 40;
         var cx = AreaCenter;
         var cy = top + available / 2;
         float Radius(float s) => MathF.Min(available / 2 * 0.985f, AreaWidth / (2 * (1 + s)) * 0.98f);
-        float Widest(IEnumerable<TextBlock> blocks) => blocks.SelectMany(b => b.Lines).Select(l => l.Width).DefaultIfEmpty(0).Max();
+        static float Widest(IEnumerable<TextBlock> blocks) => blocks.SelectMany(b => b.Lines).Select(l => l.Width).DefaultIfEmpty(0).Max();
 
-        (float S, float R, float Gap, TextStyle Label, List<(TextBlock Label, List<TextBlock> Body)> Sets, float W, List<TextBlock> Shared) Lay(TextStyle? sharedStyle)
+        Venn2Layout Lay(int sharedSize, float across, bool bodyText)
         {
+            // The sets' descriptions: body text when there is room for it, else the small text of notes.
+            var describe = bodyText ? Body : Small;
+            TextStyle? sharedStyle = center is null ? null : (sharedSize switch { 0 => Sub, 1 => Body, _ => Small }) with { Bold = true, Leading = 1.25f };
             var s = 0.62f;
-            (float, float, float, TextStyle, List<(TextBlock, List<TextBlock>)>, float, List<TextBlock>) laid = default;
+            Venn2Layout laid = default;
             for (var pass = 0; pass < 4; pass++)
             {
                 var r = Radius(s);
                 var least = r * 0.9f;
+                var room = r * across;
                 var labelStyle = new[] { Sub, Body }.Select(st => st with { Bold = true, Leading = 1.25f })
                     .FirstOrDefault(st => items.All(i => TextLayout.Typeset(i.Head, st, least, Wrap.Balance, fonts) is { Broken: false, Lines.Count: <= 2 }))
                     ?? Body with { Bold = true, Leading = 1.25f };
-                var sets = items.Select(i => (TextLayout.Typeset(i.Head, labelStyle, least, Wrap.Balance, fonts),
-                    i.Body.Select(p => TextLayout.Typeset(p, Small, least, Wrap.Pretty, fonts)).ToList())).ToList();
-                var w = sets.Max(st => Widest(st.Item2.Prepend(st.Item1)));
-                var shared = center is null || sharedStyle is null ? [] : center.Lines.Select(p => TextLayout.Typeset(p, sharedStyle, r * 1.2f, Wrap.Balance, fonts)).ToList();
+                var sets = items.Select(i =>
+                {
+                    var label = TextLayout.Typeset(i.Head, labelStyle, MathF.Max(room, least * 0.7f), Wrap.Balance, fonts);
+                    var body = i.Body.Select(p => TextLayout.Typeset(p, describe, room, Wrap.Pretty, fonts)).ToList();
+                    return (label, body, Widest(body.Prepend(label)));
+                }).ToList();
+                var shared = sharedStyle is null ? [] : center!.Lines.Select(p => TextLayout.Typeset(p, sharedStyle, r * 1.2f, Wrap.Balance, fonts)).ToList();
                 var wc = Widest(shared);
-                // The overlap 2r(1 − s) holds the shared words and their room; the row 2r(1 + s) the three blocks and four gaps.
-                s = Math.Clamp(1 - (wc + 2 * Venn2Overlap) / (2 * r), 0.2f, 0.94f);
+                var (wa, wb) = (sets[0].Item3, sets[1].Item3);
+                // The overlap 2r(1 − s) holds the shared words, their shift and their room; the row 2r(1 + s) the three blocks and four gaps.
+                s = Math.Clamp(1 - (wc + MathF.Abs(wa - wb) + 2 * Venn2Overlap) / (2 * r), 0.2f, 0.94f);
                 r = Radius(s);
-                var gap = (2 * r * (1 + s) - 2 * w - wc) / 4;
-                laid = (s, r, gap, labelStyle, sets, w, shared);
+                laid = new(s, r, (2 * r * (1 + s) - wa - wb - wc) / 4, sets, shared, wc);
             }
             return laid;
         }
 
-        var sizes = center is null ? [null] : new TextStyle?[] { Sub with { Bold = true, Leading = 1.25f }, Body with { Bold = true, Leading = 1.25f }, Small with { Bold = true, Leading = 1.25f } };
-        var chosen = sizes.Select(Lay).FirstOrDefault(l => l.Gap >= leastGap);
-        var fits = chosen.Sets is not null;
-        if (!fits) chosen = Lay(sizes[^1]);
-        var (spread, radius, gap, _, laidSets, width, sharedBlocks) = chosen;
+        // A set's words whole: its name in two lines at most, no word broken; the whole within the circle's height.
+        static bool Whole(Venn2Layout l) => l.Sets.All(st => st.Label is { Broken: false, Lines.Count: <= 2 } && !st.Body.Any(b => b.Broken)
+            && st.Label.Height + st.Body.Sum(b => 8 + b.Height) <= 1.3f * l.R);
+
+        var usual = _grow;
+        var lastSize = center is null ? 0 : 2;
+        Venn2Layout? chosen = null;
+        foreach (var bodyText in new[] { true, false })
+            for (var f = 1.5f; f > 0.99f && chosen is null; f -= 0.05f)
+            {
+                _grow = f;
+                foreach (var across in new[] { 0.9f, 0.8f, 0.7f })
+                    if (Lay(0, across, bodyText) is var l && l.Gap >= roomyGap && Whole(l)) { chosen = l; break; }
+            }
+        _grow = usual;
+        chosen ??= Enumerable.Range(0, lastSize + 1).Select(i => (Venn2Layout?)Lay(i, 0.9f, false)).FirstOrDefault(l => l!.Value.Gap >= leastGap);
+        var fits = chosen is not null;
+        var (spread, radius, gap, laidSets, sharedBlocks, sharedWidth) = chosen ?? Lay(lastSize, 0.9f, false);
 
         float[] xs = [cx - spread * radius, cx + spread * radius];
         for (var k = 0; k < 2; k++)
@@ -221,22 +249,24 @@ public sealed partial class SlideLayouter
             _out.Elements.Add(new EllipseElement(xs[k], cy, radius, VennTint(items[k], k)) { Alpha = 0.28f });
             Check(cy + radius, items[k].Span);
         }
+        // Along the row: one gap in from the left edge, the left set's words, a gap, the shared words, a gap, the right set's.
+        var x = xs[0] - radius + gap;
         for (var k = 0; k < 2; k++)
         {
             using var part = Part(items[k].Span);
-            var (label, body) = laidSets[k];
-            // One gap in from the circle's outer edge.
-            var lx = k == 0 ? cx - spread * radius - radius + gap + width / 2 : cx + spread * radius + radius - gap - width / 2;
+            var (label, body, width) = laidSets[k];
+            var left = k == 0 ? x : xs[1] + radius - gap - width;
             var y = cy - (label.Height + body.Sum(b => 8 + b.Height)) / 2;
-            y = Draw(label, lx - width / 2, y, _p.Fg, items[k].Head.Span, centerIn: width);
+            y = Draw(label, left, y, _p.Fg, items[k].Head.Span, centerIn: width);
             foreach (var (block, para) in body.Zip(items[k].Body))
-                y = Draw(block, lx - width / 2, y + 8, _p.Muted, para.Span, centerIn: width);
+                y = Draw(block, left, y + 8, _p.Muted, para.Span, centerIn: width);
             if (label.Lines.Count > 2 || label.Broken)
                 _out.Diagnostics.Add(Diagnostic.Warning("KW307", "This label does not fit in its circle.", items[k].Head.Span, "Shorten it to a word or two."));
             Region(items[k].Span, xs[k] - radius, cy - radius, 2 * radius, 2 * radius);
         }
         if (center is null) return;
-        DrawCentered(sharedBlocks, cx, cy - sharedBlocks.Sum(b => b.Height) / 2, center.Span);
+        var sharedX = x + laidSets[0].Width + gap + sharedWidth / 2;
+        DrawCentered(sharedBlocks, sharedX, cy - sharedBlocks.Sum(b => b.Height) / 2, center.Span);
         if (!fits)
             _out.Diagnostics.Add(Diagnostic.Warning("KW307", "What the sets share does not fit where the circles overlap.", center.Span,
                 "Shorten `center` to a word or two."));
@@ -244,6 +274,7 @@ public sealed partial class SlideLayouter
             _out.Diagnostics.Add(Diagnostic.Info("KW307", "What the sets share fits the overlap only in small type.", center.Span,
                 "A word or two reads larger: shorten `center`."));
     }
+
 
     /// <summary>How far inside the overlap the shared words keep when the sets' words keep inside their circles.</summary>
     private const float SharedInset = 10;
