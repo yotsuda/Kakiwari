@@ -42,7 +42,7 @@
 - 空きが多いと大きく組む（steps・cards・stats・compare・timeline・chevron・cycle・plain、最大 1.5 倍、見出しより大きくしない）。表紙の ```svg は右半分の絵（DESIGN 5.3n）
 - 上付き・下付き: `^4^`・`~2~`、書いた ⁴・₂ も同じに。`@key` の横で `@color` のある項目は淡くなるだけ。線のグラデーション（DESIGN 5.3o）
 - 見出しの下の一行 `sub` がすべての型に。cards は縦に伸びる（DESIGN 5.3p）
-- テスト 417 件（Windows と Ubuntu の CI で回る。`.github/workflows/ci.yml`）
+- テスト 421 件（Windows と Ubuntu の CI で回る。`.github/workflows/ci.yml`）
 - リリースの準備は済み（0.1.0、CHANGELOG.md、8 つの VSIX と CLI をタグで作る `release.yml`、docs/RELEASE.md）。Marketplace に出すかはユーザーが決める
 - 印（`@key`, `@muted`, `@todo(…)`, `@build`, `@build(focus)`, `@step(n)`, `@skip`, `@handout`, `@was(…)`, `@callout(…)`, `@at(…)`）: 行の終わりに意味を書く（DESIGN 5.3i）。
   動きは HTML の再生で → で進み、PPTX ではクリックで表示するアニメーションになる。`@skip` は発表しない予備のスライド（PPTX では非表示スライド）。
@@ -77,6 +77,12 @@
   - venn の集合名を、語の中で割らずに全部同じ大きさで下げる
   - timeline の説明の折り返しを KW317 と誤って報告していた
   デッキに残るエラー（midterm-review の stats の KW303 など）は、原稿の問題として意図して残してある。
+- ベン図と箱の配置の詰め（2026-12-05、ml-lecture の 6・10 ページ目でユーザーと見ながら）: どれも DESIGN 5.3d に理由と経緯つき。
+  - 3 つの円: 共有の言葉は重なりの面積の重心、はみ出しは集合の言葉とそろえる、集合の言葉は行ごとにその円だけの部分の中央、上の円の説明は横に広く組む
+  - 2 つの円（`Venn2`）: 横の余白 4 か所を同じに、重なりの縁は内側の余白の真ん中を通す、文字は最大 1.5 倍・説明は本文の大きさ
+  - 帯（ページ番号・出典・フッター・ロゴ）に何も無ければ、円は帯の中まで大きくする
+  - 高さをそろえた箱（cycle・radial・tree の段・matrix の行）は、中身の少ない箱で中身を上下中央に
+  - Marketplace の図の画像（editors/vscode/media/diagrams.png）は、これらを入れたビルドで作り直した
 
 ## 2. コマンド
 
@@ -99,4 +105,5 @@ code --extensionDevelopmentPath=C:\MyProj\Kakiwari\editors\vscode C:\MyProj\Kaki
 ## 3. 次の一手の候補
 
 DESIGN.md §8。和文の分かち書き、VS Code の languageModelTools への登録、flow の長い辺が途中の箱を横切る問題。
-venn は見出しが 2 行だと円が小さく、上の円の名前と説明が縁からはみ出す（ml-lecture の 6 枚目）。説明の量に合わせて名前の位置を決め直す余地がある。
+3 つの円の venn は、円だけの部分が小さく、名前が置ける幅より長いと左右にはみ出す（ml-lecture の「バリアンス」で 6px ずつ）。
+文字を大きく組む仕組みは 3 つの円では入らなかった（試すと 1 枚 200ms 遅く、この内容では収まらない）。
