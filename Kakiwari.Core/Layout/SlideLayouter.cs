@@ -1347,6 +1347,13 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
                 slots[q] = it;
         foreach (var it in items.Take(4).Where(it => !slots.Contains(it)))
             slots[Array.IndexOf(slots, null)] = it;
+        var laid = slots.Select(item => item is null ? default : (
+            Head: TextLayout.Typeset(item.Head, heading, cellW - 2 * pad, Wrap.Balance, fonts),
+            Body: item.Body.Select(p => TextLayout.Typeset(p, Body, cellW - 2 * pad - (p.Bullet ? BulletIndent : 0), Wrap.Pretty, fonts)).ToList())).ToList();
+        float Tall(int i) => slots[i] is { } it ? laid[i].Head.Height + (laid[i].Body.Count > 0 ? 12 + ParasHeight(it.Body, laid[i].Body) : 0) : 0;
+        // The quadrants of a row hold their words as low as centers the fullest of them: the space is shared above and
+        // below, and the headings of a row stay on one line.
+        float[] drop = [MathF.Max(0, (cellH - 2 * pad - MathF.Max(Tall(0), Tall(1))) / 2), MathF.Max(0, (cellH - 2 * pad - MathF.Max(Tall(2), Tall(3))) / 2)];
         for (var i = 0; i < 4; i++)
         {
             if (slots[i] is not { } item) continue;
@@ -1355,11 +1362,10 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
             var cy = y + (i / 2) * (cellH + gap);
             var key = E(item) == Emphasis.Key;
             _out.Elements.Add(new RectElement(x, cy, cellW, cellH, key ? _p.Accent : _p.Surface, 8));
-            var head = TextLayout.Typeset(item.Head, heading, cellW - 2 * pad, Wrap.Balance, fonts);
-            var body = item.Body.Select(p => TextLayout.Typeset(p, Body, cellW - 2 * pad - (p.Bullet ? BulletIndent : 0), Wrap.Pretty, fonts)).ToList();
+            var (head, body) = laid[i];
             var saved = _bottomLimit;
             _bottomLimit = cy + cellH - pad;   // a quadrant overflows at its own edge
-            var ty = Draw(head, x + pad, cy + pad, key ? _p.OnAccent : TextOf(item, _p.Fg), item.Head.Span);
+            var ty = Draw(head, x + pad, cy + pad + drop[i / 2], key ? _p.OnAccent : TextOf(item, _p.Fg), item.Head.Span);
             if (body.Count > 0) DrawParas(item.Body, body, x + pad, ty + 12, cellW - 2 * pad, key ? _p.OnAccent : _p.Muted);
             _bottomLimit = saved;
             Region(item.Span, x, cy, cellW, cellH);
