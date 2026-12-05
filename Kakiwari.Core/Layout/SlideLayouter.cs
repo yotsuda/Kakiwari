@@ -2032,9 +2032,11 @@ public sealed partial class SlideLayouter(Deck deck, FontSet fonts, string? base
         var chars = _slide.Items.Sum(i => i.Head.Plain.Length + i.Body.Sum(b => b.Plain.Length)
                                           - (_slide.Kind.Name == "gantt" && i.Text.Count > 0 ? i.Text[0].Plain.Length : 0))
                     + _slide.Rows.Sum(r => r.Sum(c => c.Plain.Length));
-        if (chars > 260)
+        // A Japanese character carries what several English letters do: 260 of them say about as much as 400 in English.
+        var most = deck.Lang == "ja" ? 260 : 400;
+        if (chars > most)
         {
-            _out.Diagnostics.Add(Diagnostic.Warning("KW404", $"{chars} characters of text on one slide.", _slide.HeaderSpan,
+            _out.Diagnostics.Add(Diagnostic.Warning("KW404", $"{chars} characters of text on one slide (about {most} at most).", _slide.HeaderSpan,
                 "A slide is looked at, not read: keep the words that carry the point and move the rest into `note`."));
         }
     }

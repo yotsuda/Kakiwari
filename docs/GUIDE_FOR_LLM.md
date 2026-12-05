@@ -586,7 +586,8 @@ presenter's view lights it at that click (lines without a step are always shown)
 
 Lines you break yourself are kept, but a box may still wrap a long one again: KW317 says so and
 how many characters fit. Emoji and rare symbols are not in the slide fonts (KW318). KW404 warns when the
-text of a slide's items and table rows passes about 260 characters, in any language; the note
+text of a slide's items and table rows passes about 260 characters in Japanese, 400 in any other
+`lang` (an English word takes several letters to say what a Japanese character or two does); the note
 does not count. A note has
 no limit; it goes to PowerPoint's speaker notes and the presenter's view, not into the PDF.
 

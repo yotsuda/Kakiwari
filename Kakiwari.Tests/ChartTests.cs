@@ -96,6 +96,16 @@ public class ChartTests
     }
 
     [Fact]
+    public void Too_much_text_is_counted_against_the_decks_language()
+    {
+        // 300 letters: past what a Japanese slide holds, within an English one's 400.
+        var items = string.Join("\n", Enumerable.Range(0, 10).Select(i => "  - " + new string('a', 29) + i));
+        bool Warned(string lang) => Compile($"deck d\n  lang {lang}\n\nslide text/plain\n  point p\n{items}\n").Diagnostics.Any(d => d.Code == "KW404");
+        Assert.True(Warned("ja"));
+        Assert.False(Warned("en"));
+    }
+
+    [Fact]
     public void Crowded_labels_are_reported()
     {
         var many = string.Join("\n", Enumerable.Range(1, 12).Select(i => $"  - a long category name number {i} {i}"));
