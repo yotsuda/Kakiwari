@@ -20,9 +20,9 @@ public class DiagramTests
     }
 
     [Fact]
-    public void Two_circles_leave_the_four_gaps_across_alike()
+    public void Two_circles_leave_their_gaps_alike_and_the_shared_words_in_the_middle()
     {
-        // From the left edge: the left set's words, the shared words, the right set's words, the right edge.
+        // Across the row: the left edge, the left set's words, the shared words, the right set's words, the right edge.
         var c = Compile("slide relation/venn\n  point p\n  center 汎化誤差\n  - バイアス^2^\n    モデルが単純すぎて、真の関数からずれる\n  - バリアンス\n    データが変わるたびに、予測が大きく揺れる\n");
         var circles = c.Slides[0].Elements.OfType<EllipseElement>().OrderBy(e => e.Cx).ToList();
         var r = circles[0].R;
@@ -40,11 +40,17 @@ public class DiagramTests
             left.Min(w => w.Left) - outerLeft, shared.Min(w => w.Left) - left.Max(w => w.Right),
             right.Min(w => w.Left) - shared.Max(w => w.Right), outerRight - right.Max(w => w.Right),
         ];
-        Assert.All(gaps, g => Assert.True(g >= 12, string.Join(", ", gaps)));
-        Assert.True(gaps.Max() - gaps.Min() <= 16, string.Join(", ", gaps));
-        // The shared words keep their room inside the overlap, and no more on the nearer side: the sets' words stand as
-        // near their middles as that allows (the shared words stand off the middle by half the sets' difference in width).
-        Assert.InRange(MathF.Min(shared.Min(w => w.Left) - overlapLeft, overlapRight - shared.Max(w => w.Right)), 16, 32);
+        var all = string.Join(", ", gaps);
+        Assert.All(gaps, g => Assert.True(g >= 12, all));
+        // A side's two gaps alike (the sides differ by half the difference of the sets' widths).
+        Assert.Equal(gaps[0], gaps[1], 2f);
+        Assert.Equal(gaps[2], gaps[3], 2f);
+        // The shared words in the middle of the overlap, as far from its edges as the wider set's words are from the
+        // edge they come near: each edge runs down the middle of the gap it crosses.
+        var (inLeft, inRight) = (shared.Min(w => w.Left) - overlapLeft, overlapRight - shared.Max(w => w.Right));
+        Assert.Equal(inLeft, inRight, 2f);
+        var clear = MathF.Min(overlapLeft - left.Max(w => w.Right), right.Min(w => w.Left) - overlapRight);
+        Assert.Equal(inLeft, clear, 4f);
     }
 
     [Fact]
