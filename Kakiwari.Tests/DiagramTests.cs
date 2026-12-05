@@ -238,6 +238,44 @@ public class DiagramTests
         Assert.True(lowest > boxes.Max(b => b.Y + b.H));
     }
 
+    [Theory]
+    [InlineData("right")]
+    [InlineData("down")]
+    public void An_edge_that_skips_layers_runs_between_the_boxes_it_passes_not_under_them(string direction)
+    {
+        var c = Compile($"slide process/flow\n  point p\n  direction {direction}\n  - Intake #a\n  - Review #b\n  - Approve #c\n  - Issue #d\n" +
+                        "  edge a -> b\n  edge b -> c\n  edge c -> d\n  edge a -> d urgent\n  edge a -> c");
+        var boxes = c.Slides[0].Elements.OfType<RectElement>().Where(r => r.Radius >= 10).ToList();
+        var lines = c.Slides[0].Elements.OfType<LineElement>().ToList();
+        Assert.Equal(5, lines.Count(l => l.Arrow));
+        foreach (var b in boxes)
+            Assert.DoesNotContain(lines, l => Through(l, b));
+        // A straight run stays on one line: the lanes stand beside the boxes, not between them.
+        Assert.Single(boxes.Select(b => MathF.Round(direction == "down" ? b.X + b.W / 2 : b.Y + b.H / 2)).Distinct());
+
+        // Does the segment pass through the box's inside (not merely meet its edge)?
+        static bool Through(LineElement l, RectElement b) =>
+            MathF.Max(l.X1, l.X2) > b.X + 1 && MathF.Min(l.X1, l.X2) < b.X + b.W - 1 &&
+            MathF.Max(l.Y1, l.Y2) > b.Y + 1 && MathF.Min(l.Y1, l.Y2) < b.Y + b.H - 1;
+    }
+
+    [Fact]
+    public void Lanes_that_meet_end_to_end_in_a_gap_take_tracks_of_their_own()
+    {
+        // Running down, a -> d and b -> e both pass beside the boxes; in the gap above d one turns in to d
+        // and the other turns onto the lane beside d. On one track the two would read as one straight line.
+        var c = Compile("slide process/flow\n  point p\n  direction down\n  - A #a\n  - B #b\n  - C #c\n  - D #d\n  - E #e\n" +
+                        "  edge a -> b\n  edge b -> c\n  edge c -> d\n  edge a -> d\n  edge d -> e\n  edge b -> e");
+        var boxes = c.Slides[0].Elements.OfType<RectElement>().Where(r => r.Radius >= 10).ToList();
+        var right = boxes.Max(b => b.X + b.W);
+        var beside = c.Slides[0].Elements.OfType<LineElement>().Where(l => l.X1 == l.X2 && l.X1 > right).ToList();
+        Assert.True(beside.Count >= 3);
+        foreach (var (s, t) in beside.SelectMany((s, i) => beside.Skip(i + 1).Select(t => (s, t))))
+            if (MathF.Abs(s.X1 - t.X1) < 1)
+                Assert.True(MathF.Min(MathF.Max(s.Y1, s.Y2), MathF.Max(t.Y1, t.Y2)) < MathF.Max(MathF.Min(s.Y1, s.Y2), MathF.Min(t.Y1, t.Y2)) - 4,
+                    $"two lines beside the boxes meet at x {s.X1:0}");
+    }
+
     [Fact]
     public void A_long_edge_label_widens_its_own_gap_and_never_starves_the_boxes()
     {

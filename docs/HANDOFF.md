@@ -42,7 +42,7 @@
 - 空きが多いと大きく組む（steps・cards・stats・compare・timeline・chevron・cycle・plain、最大 1.5 倍、見出しより大きくしない）。表紙の ```svg は右半分の絵（DESIGN 5.3n）
 - 上付き・下付き: `^4^`・`~2~`、書いた ⁴・₂ も同じに。`@key` の横で `@color` のある項目は淡くなるだけ。線のグラデーション（DESIGN 5.3o）
 - 見出しの下の一行 `sub` がすべての型に。cards は縦に伸びる（DESIGN 5.3p）
-- テスト 424 件（Windows・Ubuntu・macOS の CI で回る。`.github/workflows/ci.yml`）
+- テスト 427 件（Windows・Ubuntu・macOS の CI で回る。`.github/workflows/ci.yml`）
 - リリース: 0.1.0 を 2026-12-05 に GitHub Release と Marketplace（`yotsuda.kakiwari`、表示名 Kakiwari Slide Typesetter）に出した。
   0.1.1 は同じ日（表示名、英語の KW404、section の CodeLens）。手順は docs/RELEASE.md、ノートは CHANGELOG.md
 - 印（`@key`, `@muted`, `@todo(…)`, `@build`, `@build(focus)`, `@step(n)`, `@skip`, `@handout`, `@was(…)`, `@callout(…)`, `@at(…)`）: 行の終わりに意味を書く（DESIGN 5.3i）。
@@ -105,6 +105,7 @@ code --extensionDevelopmentPath=C:\MyProj\Kakiwari\editors\vscode C:\MyProj\Kaki
 
 ## 3. 次の一手の候補
 
-DESIGN.md §8。和文の分かち書き、VS Code の languageModelTools への登録、flow の長い辺が途中の箱を横切る問題。
+DESIGN.md §8。和文の分かち書き。VS Code の languageModelTools への登録は、拡張が `mcpServerDefinitionProviders` で MCP サーバーを出しているので、ほぼ重なる（急がない）。
+flow の段をまたぐ辺は 2026-12-06 に通り道で直した（DESIGN 5.3 の flow）。残り: 縦に流す flow で、通り道の並べ替えが最後の上向きの掃き出しで決まり、別の辺の通り道が同じ x で上下に並ぶことがある（読めるが、曲がり角でしか区別できない）。
 3 つの円の venn は、円だけの部分が小さく、名前が置ける幅より長いと左右にはみ出す（ml-lecture の「バリアンス」で 6px ずつ）。
 文字を大きく組む仕組みは 3 つの円では入らなかった（試すと 1 枚 200ms 遅く、この内容では収まらない）。
