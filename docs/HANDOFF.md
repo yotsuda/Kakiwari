@@ -42,8 +42,9 @@
 - 空きが多いと大きく組む（steps・cards・stats・compare・timeline・chevron・cycle・plain、最大 1.5 倍、見出しより大きくしない）。表紙の ```svg は右半分の絵（DESIGN 5.3n）
 - 上付き・下付き: `^4^`・`~2~`、書いた ⁴・₂ も同じに。`@key` の横で `@color` のある項目は淡くなるだけ。線のグラデーション（DESIGN 5.3o）
 - 見出しの下の一行 `sub` がすべての型に。cards は縦に伸びる（DESIGN 5.3p）
-- テスト 421 件（Windows と Ubuntu の CI で回る。`.github/workflows/ci.yml`）
-- リリースの準備は済み（0.1.0、CHANGELOG.md、8 つの VSIX と CLI をタグで作る `release.yml`、docs/RELEASE.md）。Marketplace に出すかはユーザーが決める
+- テスト 424 件（Windows・Ubuntu・macOS の CI で回る。`.github/workflows/ci.yml`）
+- リリース: 0.1.0 を 2026-12-05 に GitHub Release と Marketplace（`yotsuda.kakiwari`、表示名 Kakiwari Slide Typesetter）に出した。
+  0.1.1 は同じ日（表示名、英語の KW404、section の CodeLens）。手順は docs/RELEASE.md、ノートは CHANGELOG.md
 - 印（`@key`, `@muted`, `@todo(…)`, `@build`, `@build(focus)`, `@step(n)`, `@skip`, `@handout`, `@was(…)`, `@callout(…)`, `@at(…)`）: 行の終わりに意味を書く（DESIGN 5.3i）。
   動きは HTML の再生で → で進み、PPTX ではクリックで表示するアニメーションになる。`@skip` は発表しない予備のスライド（PPTX では非表示スライド）。
   プレビューには、段の番号（部分を点線で囲んで何回目のクリックで出るか）と `@todo` のメモを重ねる（見出しの「段・メモ」で消せる。スライドには描かれない）
