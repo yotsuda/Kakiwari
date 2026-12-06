@@ -156,7 +156,7 @@ public sealed partial class SlideLayouter
 
         for (var k = 0; k < sets.Placed.Count; k++)
         {
-            var (item, label, body, lx, ly, room, shifts) = sets.Placed[k];
+            var (item, label, body, lx, ly, room, shifts, spill) = sets.Placed[k];
             using var part = Part(item.Span);
             // Line by line, each at its own shift: a line the circle's curve would cut moves across on its own.
             var y = ly;
@@ -169,6 +169,9 @@ public sealed partial class SlideLayouter
             }
             if (label.Lines.Count > 2 || label.Broken)
                 _out.Diagnostics.Add(Diagnostic.Warning("KW307", "This label does not fit in its circle.", item.Head.Span, "Shorten it to a word or two."));
+            else if (spill >= 1)
+                _out.Diagnostics.Add(Diagnostic.Warning("KW307", $"A line of these words is {spill:0} px wider than this set's own part of its circle: it runs into the overlap or out of the circle.", item.Span,
+                    "Shorten the widest line (a shorter word, or a break where you want it), or use `relation/compare`."));
             Region(item.Span, centers[k].X - radius, centers[k].Y - radius, 2 * radius, 2 * radius);
         }
 
@@ -369,7 +372,7 @@ public sealed partial class SlideLayouter
     /// the other circles and its own edge), as wide as that part is across there, never narrower than 0.9 r. The
     /// names share one size, the largest at which each fits whole: two lines at most, no word broken (バリア|ンス).
     /// </summary>
-    private (List<(Item Item, TextBlock Label, List<TextBlock> Body, float X, float Y, float Room, List<float> Shifts)> Placed, float Over) PlaceSets(
+    private (List<(Item Item, TextBlock Label, List<TextBlock> Body, float X, float Y, float Room, List<float> Shifts, float Spill)> Placed, float Over) PlaceSets(
         List<Item> items, float radius, (float X, float Y)[] centers)
     {
         const float margin = 16;
@@ -382,7 +385,7 @@ public sealed partial class SlideLayouter
             .FirstOrDefault(s => items.All(i => TextLayout.Typeset(i.Head, s, least, Wrap.Balance, fonts) is { Broken: false, Lines.Count: <= 2 }))
             ?? Body with { Bold = true, Leading = 1.25f };
 
-        var placed = new List<(Item, TextBlock, List<TextBlock>, float, float, float, List<float>)>();
+        var placed = new List<(Item, TextBlock, List<TextBlock>, float, float, float, List<float>, float)>();
         var over = float.MinValue;
         for (var k = 0; k < items.Count; k++)
         {
@@ -439,7 +442,10 @@ public sealed partial class SlideLayouter
                 }
             }
             var shifts = lines.Select(l => l.Lo > float.MinValue && l.Hi < float.MaxValue ? (l.Lo + l.Hi) / 2 - lx : 0).ToList();
-            placed.Add((items[k], label, body, lx, y, room, shifts));
+            // How much wider the widest line is than the set's own part across at its height (its 12 px of clearance
+            // aside): a word wider than the part is not shrunk or broken, it is pointed out.
+            var spill = lines.Where(l => l.Lo > float.MinValue && l.Hi < float.MaxValue).Select(l => l.Lo - l.Hi - 2 * clear).DefaultIfEmpty(0).Max();
+            placed.Add((items[k], label, body, lx, y, room, shifts, spill));
             // How far the words reach past the circle: the farthest corner of each line's letters.
             foreach (var (l, shift) in lines.Zip(shifts))
                 over = MathF.Max(over, Reach(centers[k], radius, lx + shift - l.Width / 2, l.Y0, lx + shift + l.Width / 2, l.Y1));

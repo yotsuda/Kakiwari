@@ -107,6 +107,19 @@ public class DiagramTests
         Assert.Contains(words, t => t.Text.StartsWith("モデルが単純すぎて", StringComparison.Ordinal));
     }
 
+    [Fact]
+    public void A_venn_name_wider_than_its_own_part_is_pointed_out_not_shrunk()
+    {
+        // The lecture's slide with its kicker: the circles are smaller, and バリアンス, whole at the names' size,
+        // is wider than the lower left circle's own part (it touched the circle's edge and the top circle).
+        var c = Compile("deck d\n  theme notebook\n\nslide relation/venn\n  kicker ③ バイアスとバリアンス\n  point 誤差は、偏り（バイアス）とばらつき（バリアンス）とノイズの和になる\n  center 汎化誤差\n"
+            + "  - バイアス^2^\n    モデルが単純すぎて、真の関数からずれる\n  - バリアンス\n    データが変わるたびに、予測が大きく揺れる\n  - ノイズ σ^2^\n    どんなモデルでも消せない\n");
+        var wide = Assert.Single(c.Diagnostics, d => d.Code == "KW307");
+        Assert.Contains("wider than this set's own part", wide.Message);
+        var names = c.Slides[0].Elements.OfType<TextElement>().Where(t => t.Text is "バリアンス" or "バイアス").Select(t => t.Size).Distinct();
+        Assert.Single(names);                                   // still the names' one size
+    }
+
     private const string Tree = """
         slide hierarchy/tree
           point p
