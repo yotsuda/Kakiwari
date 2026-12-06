@@ -1,9 +1,9 @@
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { exec } from 'child_process';
 import * as vscode from 'vscode';
 import { LanguageClient, LanguageClientOptions, ServerOptions } from 'vscode-languageclient/node';
+import { addMcpToClaudeCode, offerMcpToChat, offerMcpToClaudeCode, removeMcpFromClaudeCode } from './mcp';
 import { Presenter } from './present';
 import { Alternative, Preview, PreviewMessage } from './preview';
 
@@ -14,6 +14,9 @@ const latest = new Map<string, PreviewMessage>();
 
 export async function activate(context: vscode.ExtensionContext): Promise<void> {
     offerMcpToChat(context);
+    // Asked a moment after the start, so that the start waits for nothing.
+    const asking = setTimeout(() => void offerMcpToClaudeCode(context), 5000);
+    context.subscriptions.push({ dispose: () => clearTimeout(asking) });
     const server = serverPath(context);
     if (!server) {
         void vscode.window.showErrorMessage(
@@ -40,7 +43,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
         vscode.commands.registerCommand('kakiwari.exportPdf', () => exportAs('pdf')),
         vscode.commands.registerCommand('kakiwari.present', () => present(context)),
         vscode.commands.registerCommand('kakiwari.newDeck', () => newDeck()),
-    vscode.commands.registerCommand('kakiwari.installMcp', () => installMcp(context)),
+        vscode.commands.registerCommand('kakiwari.addMcpServer', () => addMcpToClaudeCode(context)),
+        vscode.commands.registerCommand('kakiwari.removeMcpServer', () => removeMcpFromClaudeCode(context)),
         vscode.commands.registerCommand('kakiwari.nextKind', () => stepKind(1, 'kind')),
         vscode.commands.registerCommand('kakiwari.previousKind', () => stepKind(-1, 'kind')),
         vscode.commands.registerCommand('kakiwari.nextCategory', () => stepKind(1, 'category')),
@@ -452,117 +456,6 @@ async function stepKind(step: number, by: 'kind' | 'category'): Promise<void> {
     if (ok) {
         const p = at.range.start.translate(0, offset);
         editor.selection = new vscode.Selection(p, p);
-    }
-}
-
-/**
- * "Add the MCP Server to Claude Code": the MCP server this extension carries (mcp/) copied to a place of
- * its own that outlives the extension's updates (%LOCALAPPDATA%\Kakiwari\mcp, as tools/Deploy-Mcp.ps1 uses),
- * and registered with Claude Code for the user. A file a running server holds is renamed aside, not
- * overwritten (Windows will not overwrite it): running servers keep their files, the next start runs the new.
- */
-/** Where the MCP server runs from: a place of its own that outlives the extension's updates (tools/Deploy-Mcp.ps1 uses it too). */
-function mcpPlace(context: vscode.ExtensionContext): { source: string; target: string; exe: string; exeName: string } {
-    const exeName = process.platform === 'win32' ? 'kakiwari-mcp.exe' : 'kakiwari-mcp';
-    const home = process.env.LOCALAPPDATA ?? path.join(os.homedir(), process.platform === 'darwin' ? 'Library/Application Support' : '.local/share');
-    const target = path.join(home, 'Kakiwari', 'mcp');
-    return { source: path.join(context.extensionPath, 'server'), target, exe: path.join(target, exeName), exeName };
-}
-
-/**
- * The MCP server in its place, copied there from the extension when the extension's is newer (or it is not there
- * yet): for VS Code's own chat, which asks for it as an MCP server definition. Undefined if the extension has none.
- */
-function deployedMcp(context: vscode.ExtensionContext): string | undefined {
-    const { source, target, exe, exeName } = mcpPlace(context);
-    const inside = path.join(source, exeName);
-    if (!fs.existsSync(inside)) return fs.existsSync(exe) ? exe : undefined;
-    try {
-        if (!fs.existsSync(exe) || fs.statSync(inside).mtimeMs > fs.statSync(exe).mtimeMs + 1000)
-            copyAside(source, target, new Date().toISOString().replace(/\D/g, '').slice(0, 14));
-    } catch { /* the one there serves */ }
-    return fs.existsSync(exe) ? exe : undefined;
-}
-
-/**
- * Kakiwari's MCP server offered to VS Code's own chat (its agent), as Claude Code has it once registered: a deck it
- * creates is opened here. Only where VS Code knows MCP server definitions (1.101 and later).
- */
-function offerMcpToChat(context: vscode.ExtensionContext): void {
-    const lm = vscode.lm as typeof vscode.lm | undefined;
-    if (!lm || typeof lm.registerMcpServerDefinitionProvider !== 'function') return;
-    context.subscriptions.push(lm.registerMcpServerDefinitionProvider('kakiwari.mcp', {
-        provideMcpServerDefinitions: () => {
-            const exe = deployedMcp(context);
-            const cli = codeCommand();
-            return exe ? [new vscode.McpStdioServerDefinition('Kakiwari', exe, cli ? ['--open-in-code', cli] : [])] : [];
-        },
-    }));
-}
-
-async function installMcp(context: vscode.ExtensionContext): Promise<void> {
-    const { source, target, exe, exeName } = mcpPlace(context);
-    if (!fs.existsSync(path.join(source, exeName))) {
-        void vscode.window.showErrorMessage(vscode.l10n.t('Kakiwari: this extension has no MCP server inside it (build it with tools/Package-And-Install.ps1).'));
-        return;
-    }
-    try {
-        await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: vscode.l10n.t('Kakiwari: adding the MCP server…') }, async () => {
-            copyAside(source, target, new Date().toISOString().replace(/\D/g, '').slice(0, 14));
-        });
-    } catch (e) {
-        void vscode.window.showErrorMessage(vscode.l10n.t('Kakiwari: could not add the MCP server: {0}', String(e)));
-        return;
-    }
-    // With the VS Code command, the server opens each deck it creates here (its `--open-in-code`).
-    const cli = codeCommand();
-    const add = `claude mcp add --scope user kakiwari -- "${exe}"` + (cli ? ` --open-in-code "${cli}"` : '');
-    const run = (command: string) => new Promise<boolean>(resolve => exec(command, { windowsHide: true }, error => resolve(!error)));
-    // Registered before (another place, an older name): taken off first, so the add does not fail on the name.
-    await run('claude mcp remove --scope user kakiwari');
-    if (await run(add)) {
-        void vscode.window.showInformationMessage(vscode.l10n.t('Kakiwari: the MCP server is in {0} and registered with Claude Code. A Claude Code started from now on uses it (in one already open: /mcp, then Reconnect).', target));
-        return;
-    }
-    const copy = vscode.l10n.t('Copy the command');
-    const picked = await vscode.window.showWarningMessage(
-        vscode.l10n.t('Kakiwari: the MCP server is in {0}, but the claude command was not found. Register it by running this:', target) + `\n${add}`, copy);
-    if (picked === copy) await vscode.env.clipboard.writeText(add);
-}
-
-/**
- * The command line of the VS Code running this extension (`bin/code.cmd`, `bin/code-insiders`, …): found from where
- * VS Code is, a few folders above its app, by the name its product gives it. Undefined if there is none.
- */
-function codeCommand(): string | undefined {
-    let name = 'code';
-    try { name = JSON.parse(fs.readFileSync(path.join(vscode.env.appRoot, 'product.json'), 'utf8')).applicationName ?? name; } catch { /* the usual name */ }
-    const file = process.platform === 'win32' ? `${name}.cmd` : name;
-    for (let dir = vscode.env.appRoot, n = 0; n < 5; dir = path.dirname(dir), n++) {
-        const candidate = path.join(dir, 'bin', file);
-        if (fs.existsSync(candidate)) return candidate;
-    }
-    return undefined;
-}
-
-/** Copies a folder's files over another's; a file in use there is renamed `*.old-<stamp>` first. Old ones nothing holds are deleted. */
-function copyAside(from: string, to: string, stamp: string): void {
-    fs.mkdirSync(to, { recursive: true });
-    for (const entry of fs.readdirSync(to, { withFileTypes: true })) {
-        if (entry.isFile() && /\.old-\d+$/.test(entry.name)) {
-            try { fs.unlinkSync(path.join(to, entry.name)); } catch { /* still held: next time */ }
-        }
-    }
-    for (const entry of fs.readdirSync(from, { withFileTypes: true })) {
-        const source = path.join(from, entry.name);
-        const target = path.join(to, entry.name);
-        if (entry.isDirectory()) { copyAside(source, target, stamp); continue; }
-        try {
-            fs.copyFileSync(source, target);
-        } catch {
-            fs.renameSync(target, `${target}.old-${stamp}`);
-            fs.copyFileSync(source, target);
-        }
     }
 }
 

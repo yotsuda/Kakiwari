@@ -748,6 +748,15 @@ trials12 の目隠しの採点で「12 ページ（締め）はテキストし�
 - 自分で使ってみた所感（2026-12-03）: はみ出す編集は拒否され、指摘に従って文を note へ移すと 0 件で書けた。
   一覧画像が 1 回で返るので、別に描画を頼む必要がない。
 
+#### Claude Code への登録（2026-12-06、Soro・Lily# と同じ形）
+
+- 黙って登録しない。登録は利用者全体の設定（`claude mcp add --scope user kakiwari`）に入り、関係のない作業の Claude Code にも道具の説明が毎回読み込まれる。
+  拡張が始まって 5 秒後に 1 度だけ尋ねる（配布版の動き方、拡張に MCP サーバーがある、`claude --version` が通る、`claude mcp get kakiwari` が通らない、まだ答えを聞いていない）。
+  `claude mcp get` が通れば手で登録済みとして覚え、尋ねない。ボタンは「追加する／今はしない／今後は尋ねない」。今はしない（と閉じる）は次の版まで、今後は尋ねないはずっと。
+- 覚える場所は globalState の `mcp.claudeCode.registered` と `mcp.claudeCode.asked`（`never` か見送った版）。登録済みなら、拡張が始まるとき拡張の中のサーバーが新しければ黙って置き場に写す（Claude Code の設定には触らない）。
+- コマンドは「Claude Code に MCP サーバーを追加する」と「Claude Code から MCP サーバーを外す」（`kakiwari.addMcpServer` / `kakiwari.removeMcpServer`）。外すと一覧から外し、置き場を消し、以後は尋ねない。
+- VS Code のチャットへの提供（`mcpServerDefinitionProviders`）は今までどおり自動。コードは `editors/vscode/src/mcp.ts`。
+
 #### 書いたデッキを VS Code で開く（2026-12-04）
 
 VS Code の外の AI（Claude Code など）が MCP でデッキを書いても、AI は頼まれないかぎり VS Code では開かない。シェルを使えない AI もいる。そこで AI に任せず、サーバーが開く: `kakiwari_proposeDeck` が新しいデッキを初めて書いたとき、`code --reuse-window <パス>` で今の VS Code の窓に開く。書き直しのたびには開かない（開いている VS Code はファイルの変更を拾い、プレビューも追う）。

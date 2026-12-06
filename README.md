@@ -74,8 +74,9 @@ pwsh tools/Package-And-Install.ps1   # build the VS Code extension and install i
 pwsh tools/Deploy-Mcp.ps1            # place the MCP server and print the command to register it
 ```
 
-In VS Code, **File > New File… > Kakiwari Deck** starts a deck, and the command
-**Add the MCP Server to Claude Code** registers the MCP server.
+In VS Code, **File > New File… > Kakiwari Deck** starts a deck. Where Claude Code is installed, the
+extension asks once whether to add the MCP server to it; **Add the MCP Server to Claude Code** adds it
+at any time, **Remove the MCP Server from Claude Code** takes it off again.
 
 ## Documents
 

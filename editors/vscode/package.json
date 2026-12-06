@@ -121,8 +121,13 @@
         "category": "Kakiwari"
       },
       {
-        "command": "kakiwari.installMcp",
-        "title": "%command.installMcp%",
+        "command": "kakiwari.addMcpServer",
+        "title": "%command.addMcpServer%",
+        "category": "Kakiwari"
+      },
+      {
+        "command": "kakiwari.removeMcpServer",
+        "title": "%command.removeMcpServer%",
         "category": "Kakiwari"
       },
       {

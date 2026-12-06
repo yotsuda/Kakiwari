@@ -53,8 +53,10 @@ HTML.
 
 - In **VS Code's chat**, Kakiwari's MCP server is offered as a tool as soon as the extension is
   installed (VS Code 1.101 or later).
-- For **Claude Code**, run the command **Kakiwari: Add the MCP Server to Claude Code**. A deck
-  Claude creates opens here with its preview.
+- **Claude Code**: where it is installed, Kakiwari asks once whether to add the server to it; nothing is added
+  without your saying so. **Kakiwari: Add the MCP Server to Claude Code** in the Command Palette adds it
+  at any time, **Kakiwari: Remove the MCP Server from Claude Code** takes it off again. A deck Claude
+  creates opens here with its preview.
 - The preview's ✨ button (Ctrl+I) asks the AI about the deck in front of you.
 
 ## Requirements
