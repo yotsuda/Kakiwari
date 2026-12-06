@@ -100,8 +100,10 @@ pwsh tools\Deploy-Mcp.ps1
 code --extensionDevelopmentPath=C:\MyProj\Kakiwari\editors\vscode C:\MyProj\Kakiwari
 ```
 
-拡張は、同梱のサーバー（無ければ `Kakiwari.Lsp/bin/Debug/net10.0`）を一時フォルダへ複製して起動する。
-だから開いたままでもビルドや入れ直しができる。終わったら「Developer: Reload Window」。
+拡張は、同梱のサーバー（無ければ `Kakiwari.Lsp/bin/Debug/net10.0`）を一時フォルダ（`kakiwari-lsp-shadow/<pid>-<時刻>`）へ複製して起動する。
+だから開いたままでもビルドや入れ直しができる。掃除するのは持ち主のウィンドウ（拡張ホストの pid）がもう無い写しだけ
+（2026-12-06。全部消していたので、同時に立ち上がった 2 つのウィンドウが互いの写しを消した。Soro で見つかった）。
+リリース版（.NET 同梱、`coreclr` がある）は写さずその場で起動する（139 MB を毎回写していた）。終わったら「Developer: Reload Window」。
 
 ## 3. 次の一手の候補
 

@@ -108,7 +108,12 @@ public static class DeckTools
         public static void Keep(string path, string text)
         {
             var file = FileOf(path);
-            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+            var dir = Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+            // A proposal past its day is forgotten when its deck is asked about; one whose deck never is
+            // would stay for good, so each keep also clears those.
+            foreach (var old in dir.EnumerateFiles("*.kwr"))
+                if (DateTime.UtcNow - old.LastWriteTimeUtc > TimeSpan.FromDays(1))
+                    try { old.Delete(); } catch (IOException) { /* another server is at it */ }
             File.WriteAllText(file, text);
         }
 

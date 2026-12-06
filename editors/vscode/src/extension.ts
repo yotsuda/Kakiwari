@@ -697,15 +697,32 @@ function serverPath(context: vscode.ExtensionContext): string | undefined {
     if (configured && fs.existsSync(configured)) return configured;
 
     // The server shipped in the extension, or in development the repository's own build (two folders up
-    // from editors/vscode). Either runs from a copy, so that a build or a reinstall can overwrite the
-    // original while open windows keep using the server.
+    // from editors/vscode).
     const shipped = path.join(context.extensionPath, 'server');
     const build = path.join(context.extensionPath, '..', '..', 'Kakiwari.Lsp', 'bin', 'Debug', 'net10.0');
     const source = [shipped, build].find(dir => fs.existsSync(path.join(dir, exe)));
     if (!source) return undefined;
+
+    // A release carries its own .NET (coreclr beside the server) and a new version installs into a folder
+    // of its own: it runs where it is. A build of this machine (the repository's, or a VSIX made from it by
+    // tools/Package-And-Install.ps1) is overwritten by the next build or reinstall, so it runs from a copy
+    // and open windows keep using theirs.
+    const runtime = process.platform === 'win32' ? 'coreclr.dll' : process.platform === 'darwin' ? 'libcoreclr.dylib' : 'libcoreclr.so';
+    if (fs.existsSync(path.join(source, runtime))) {
+        fontsDir = path.join(source, 'fonts');
+        return path.join(source, exe);
+    }
+
+    // Only the copies whose window is gone are cleared. Two windows that start together (VS Code restoring
+    // them) would otherwise each clear the other's copy before its server has started and holds it.
     const shadowRoot = path.join(os.tmpdir(), 'kakiwari-lsp-shadow');
+    const alive = (pid: number): boolean => {
+        try { process.kill(pid, 0); return true; } catch (e) { return (e as NodeJS.ErrnoException).code === 'EPERM'; }
+    };
     for (const old of fs.existsSync(shadowRoot) ? fs.readdirSync(shadowRoot) : []) {
-        try { fs.rmSync(path.join(shadowRoot, old), { recursive: true, force: true }); } catch { /* still running elsewhere */ }
+        const owner = Number(old.split('-')[0]);
+        if (Number.isInteger(owner) && owner > 0 && owner !== process.pid && alive(owner)) continue;
+        try { fs.rmSync(path.join(shadowRoot, old), { recursive: true, force: true }); } catch { /* still held: the next start clears it */ }
     }
     const shadow = path.join(shadowRoot, `${process.pid}-${Date.now()}`);
     fs.cpSync(source, shadow, { recursive: true });
