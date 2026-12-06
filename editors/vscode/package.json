@@ -36,6 +36,7 @@
     "japanese"
   ],
   "activationEvents": [
+    "onStartupFinished",
     "onLanguage:kakiwari",
     "onMcpCollection:kakiwari.mcp"
   ],

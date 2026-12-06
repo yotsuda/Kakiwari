@@ -13,27 +13,13 @@ let preview: Preview | undefined;
 const latest = new Map<string, PreviewMessage>();
 
 export async function activate(context: vscode.ExtensionContext): Promise<void> {
+    // The extension starts with VS Code (onStartupFinished), so that a user who has just installed it, or who has
+    // installed Claude Code since, is asked about the MCP server then, not only once a deck is opened. What is heavy
+    // (the language server, its copy, the fonts) waits for a deck.
     offerMcpToChat(context);
     // Asked a moment after the start, so that the start waits for nothing.
     const asking = setTimeout(() => void offerMcpToClaudeCode(context), 5000);
     context.subscriptions.push({ dispose: () => clearTimeout(asking) });
-    const server = serverPath(context);
-    if (!server) {
-        void vscode.window.showErrorMessage(
-            vscode.l10n.t('Kakiwari: the language server (kakiwari-lsp) was not found. Build Kakiwari.Lsp, or set kakiwari.server.path.'));
-        return;
-    }
-
-    const serverOptions: ServerOptions = { command: server, args: [] };
-    const clientOptions: LanguageClientOptions = {
-        documentSelector: [{ language: 'kakiwari' }],
-    };
-    client = new LanguageClient('kakiwari', 'Kakiwari', serverOptions, clientOptions);
-
-    client.onNotification('kakiwari/preview', (message: PreviewMessage) => {
-        latest.set(message.uri, merge(latest.get(message.uri), message));
-        preview?.update(message);
-    });
 
     context.subscriptions.push(
         vscode.commands.registerCommand('kakiwari.openPreview', () => openPreview(context)),
@@ -67,7 +53,39 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
         vscode.workspace.onDidChangeTextDocument(e => onColorEdited(e)),
     );
 
-    await client.start();
+    const isDeck = (d: vscode.TextDocument) => d.languageId === 'kakiwari';
+    if (vscode.workspace.textDocuments.some(isDeck)) {
+        await startServer(context);
+        return;
+    }
+    const waiting = vscode.workspace.onDidOpenTextDocument(d => {
+        if (!isDeck(d)) return;
+        waiting.dispose();
+        void startServer(context);
+    });
+    context.subscriptions.push(waiting);
+}
+
+let starting: Promise<void> | undefined;
+
+/** The language server, started once: when the first deck is open. Its copy and the fonts are made ready then too. */
+function startServer(context: vscode.ExtensionContext): Promise<void> {
+    return starting ??= (async () => {
+        const server = serverPath(context);
+        if (!server) {
+            void vscode.window.showErrorMessage(
+                vscode.l10n.t('Kakiwari: the language server (kakiwari-lsp) was not found. Build Kakiwari.Lsp, or set kakiwari.server.path.'));
+            return;
+        }
+        const serverOptions: ServerOptions = { command: server, args: [] };
+        const clientOptions: LanguageClientOptions = { documentSelector: [{ language: 'kakiwari' }] };
+        client = new LanguageClient('kakiwari', 'Kakiwari', serverOptions, clientOptions);
+        client.onNotification('kakiwari/preview', (message: PreviewMessage) => {
+            latest.set(message.uri, merge(latest.get(message.uri), message));
+            preview?.update(message);
+        });
+        await client.start();
+    })();
 }
 
 // ---- colors ---------------------------------------------------------------------------------------
