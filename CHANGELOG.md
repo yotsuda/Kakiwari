@@ -15,6 +15,9 @@ attaches that section to the GitHub Release as it is.
   yellow in a deck.
 - `[editor]` The language server starts when a deck is opened, not with VS Code; two VS Code
   windows no longer race for its copy, and an installed extension runs it where it is.
+- `[layout]` **Japanese lines break between phrases BudouX's model finds** as well as those the
+  rules find: a phrase that starts with kana (誰が / どう / 気づくか) is a place to break, and so is
+  a Latin word's phrase in a headline (自分のデータで / λ を変え). BudouX's Japanese model (Apache-2.0) is built in.
 - `[layout]` **A flow edge that skips layers runs between the boxes it passes**, not under them,
   and edges that meet in one gap take tracks of their own.
 - `[layout]` **KW307 in a venn of three**: a name wider than its set's own part of the circle is

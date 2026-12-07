@@ -72,6 +72,8 @@ public static class TextLayout
         public Atom? Space { get; init; }
         public int Keep { get; init; } = -1;
         public string? Color { get; init; }
+        /// <summary>Where it starts in the paragraph's text.</summary>
+        public int Offset { get; init; }
     }
 
     /// <summary>Atoms that must stay on one line; <see cref="SpaceBefore"/> is the space that precedes it, if any.</summary>
@@ -277,6 +279,7 @@ public static class TextLayout
     private static List<Group> Groups(Para para, TextStyle style, FontSet fonts)
     {
         var atoms = new List<Atom>();
+        var offset = 0;
         for (var n = 0; n < para.Inlines.Count; n++)
         {
             var inline = para.Inlines[n];
@@ -304,9 +307,11 @@ public static class TextLayout
                     kind = AtomKind.Latin;
                 }
                 var t = text[start..i];
-                atoms.Add(new Atom(t, inline.Style, kind, fonts.Measure(face, SizeOf(inline.Style, style), t)) { Keep = kind == AtomKind.Space ? -1 : keep, Color = inline.Color });
+                atoms.Add(new Atom(t, inline.Style, kind, fonts.Measure(face, SizeOf(inline.Style, style), t)) { Keep = kind == AtomKind.Space ? -1 : keep, Color = inline.Color, Offset = offset + start });
             }
+            offset += text.Length;
         }
+        var phrases = atoms.Count(a => a.Kind == AtomKind.Cjk) > 1 ? Phrases.Starts(string.Concat(para.Inlines.Select(i => i.Text))) : null;
 
         // Each word or character learns how freely a line may break before it; groups end where it is free.
         var groups = new List<Group>();
@@ -315,7 +320,7 @@ public static class TextLayout
         foreach (var a in atoms)
         {
             if (a.Kind == AtomKind.Space) { space ??= a; continue; }
-            var level = current.Count == 0 && groups.Count == 0 ? Free : Level(current.Count > 0 ? current[^1] : groups[^1].Atoms[^1], a, space is not null);
+            var level = current.Count == 0 && groups.Count == 0 ? Free : Level(current.Count > 0 ? current[^1] : groups[^1].Atoms[^1], a, space is not null, phrases);
             if (level == Free && current.Count > 0) { groups.Add(Make(current, current[0].Space)); current = []; }
             current.Add(a with { Level = level, Space = space });
             space = null;
@@ -334,8 +339,9 @@ public static class TextLayout
     /// between a kanji and its kana ending (気|づく). A Latin word or a number in Japanese text is a word of
     /// its phrase, space or no space: it keeps its particle and its counter (CSS から, 10 社, 4つ), and a line
     /// breaks before it after a particle (受注が|10 社). A short strong run stays on one line if it can.
+    /// Between kana and kanji the rules are weighed against BudouX's model (<see cref="Phrases"/>).
     /// </summary>
-    private static int Level(Atom before, Atom after, bool spaced)
+    private static int Level(Atom before, Atom after, bool spaced, bool[]? phrases)
     {
         var b = before.Text[^1];
         var a = after.Text[0];
@@ -358,14 +364,19 @@ public static class TextLayout
             level = Free;
         // `の` between two nouns ties them into one noun phrase (空気の粒, 光の色): a line breaks there only
         // when the phrase is too long for its line, after another particle (光と|空気の粒が) if it can.
-        else if (IsHiragana(b) && !IsHiragana(a))
-            level = b == 'の' && !char.IsDigit(a) ? Phrase : Particles.Contains(b) ? Free : Phrase;
-        else if (IsHiragana(b) && Particles.Contains(b))
-            level = Phrase;
-        else if (!IsHiragana(a) && IsKatakana(b) != IsKatakana(a))
+        else if (b == 'の' && !IsHiragana(a) && !char.IsDigit(a))
             level = Phrase;
         else
-            level = Char;
+        {
+            level = IsHiragana(b) && !IsHiragana(a) ? (Particles.Contains(b) ? Free : Phrase)
+                : IsHiragana(b) && Particles.Contains(b) ? Phrase
+                : !IsHiragana(a) && IsKatakana(b) != IsKatakana(a) ? Phrase
+                : Char;
+            // The model reads phrases the kana rules cannot see, such as one that starts with kana (誰が|どう|気づくか).
+            // Where it finds a phrase the line breaks freely; where the rules alone would, and it finds none, only at need.
+            if (phrases is not null)
+                level = phrases[after.Offset] ? Free : level == Free ? Phrase : level;
+        }
         return level == Free && before.Keep >= 0 && before.Keep == after.Keep ? Phrase : level;
     }
 

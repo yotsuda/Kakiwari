@@ -23,6 +23,13 @@ of Google Inc. License: `fonts/LICENSE-NotoSansJP.txt`.
 Copyright (c) 2019 - Present, Microsoft Corporation, with Reserved Font Name Cascadia Code.
 License: `fonts/LICENSE-CascadiaMono.txt`.
 
+## BudouX (included, ported) — Apache License 2.0
+
+Japanese text is divided into phrases with BudouX's Japanese model. `Kakiwari.Core/Layout/budoux-ja.json`
+is the `ja` model of BudouX 0.10.5, unchanged, and `Kakiwari.Core/Layout/Phrases.cs` is a C# port of
+its parser. Copyright 2021 Google LLC. https://github.com/google/budoux. Licensed under the
+Apache License, Version 2.0, the same license as Kakiwari (`LICENSE`).
+
 ## .NET packages (referenced)
 
 The compiler, the language server and the MCP server reference these NuGet packages and the

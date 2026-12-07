@@ -298,6 +298,30 @@ public class TextLayoutTests
         }
     }
 
+    [Fact]
+    public void A_headline_does_not_part_a_latin_word_from_its_verb_when_the_model_sees_a_phrase()
+    {
+        // ml-lecture: 課題：自分のデータで λ を / 変え、… — the rules saw no phrase before λ.
+        foreach (var width in Enumerable.Range(0, 17).Select(k => 900f + k * 50))
+        {
+            var lines = Lines("課題：自分のデータで λ を変え、検証誤差の曲線を描いて提出する", width, Wrap.Balance, 72);
+            Assert.DoesNotContain(lines, l => l.EndsWith("λ を", StringComparison.Ordinal));
+        }
+    }
+
+    [Fact]
+    public void Phrases_come_from_the_model_where_the_kana_rules_see_none()
+    {
+        // A phrase that starts with kana (どう) is a free break; one character at a run's start is not (は|み出し).
+        var starts = Phrases.Starts("誰がどう気づくか");
+        Assert.True(starts["誰が".Length]);
+        Assert.False(starts["誰がどう気".Length]);
+        Assert.False(Phrases.Starts("はみ出し")[1]);
+        // The line fills up to どう instead of leaving 誰がどう気づくか whole for the next line.
+        var lines = Lines("これを見て、誰がどう気づくか", 295, Wrap.Pretty, 28);
+        Assert.Equal(["これを見て、誰がどう", "気づくか"], lines);
+    }
+
     [Theory]
     [InlineData("プレビュー", 40f)]
     [InlineData("直して再挑戦", 30f)]

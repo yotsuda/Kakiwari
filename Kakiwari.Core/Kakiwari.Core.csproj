@@ -9,6 +9,8 @@
   <ItemGroup>
     <!-- The HTML player, written as ordinary files and built in (HtmlWriter reads them). -->
     <EmbeddedResource Include="Render\Player\*" LogicalName="Kakiwari.Player.%(Filename)%(Extension)" />
+    <!-- BudouX's Japanese phrase model (Apache License 2.0), read by Layout/Phrases.cs. -->
+    <EmbeddedResource Include="Layout\budoux-ja.json" LogicalName="Kakiwari.Layout.budoux-ja.json" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Kakiwari.Tests" />
