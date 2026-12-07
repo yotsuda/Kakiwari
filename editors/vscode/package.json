@@ -210,6 +210,11 @@
         "when": "editorLangId == kakiwari"
       }
     ],
+    "configurationDefaults": {
+      "[kakiwari]": {
+        "editor.unicodeHighlight.allowedLocales": { "_os": true, "_vscode": true, "ja": true, "zh-hans": true, "zh-hant": true }
+      }
+    },
     "configuration": {
       "title": "Kakiwari",
       "properties": {
