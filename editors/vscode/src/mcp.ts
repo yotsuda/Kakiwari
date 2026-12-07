@@ -1,4 +1,4 @@
-import { exec } from 'child_process';
+import { exec, spawn } from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -16,7 +16,11 @@ function place(context: vscode.ExtensionContext): { source: string; target: stri
     return { source: path.join(context.extensionPath, 'server'), target, exe: path.join(target, exeName), exeName };
 }
 
-/** Copies a folder's files over another's; a file in use there is renamed `*.old-<stamp>` first (Windows will not write over it). Old ones nothing holds are deleted. */
+/**
+ * Makes a folder hold what another holds: its files copied over; a file in use there is renamed `*.old-<stamp>` first
+ * (Windows will not write over it), and old ones nothing holds are deleted. What the other does not hold is taken away
+ * (see `left`): the place is the server's alone.
+ */
 function copyAside(from: string, to: string, stamp: string): void {
     fs.mkdirSync(to, { recursive: true });
     for (const entry of fs.readdirSync(to, { withFileTypes: true })) {
@@ -35,6 +39,25 @@ function copyAside(from: string, to: string, stamp: string): void {
             fs.copyFileSync(source, target);
         }
     }
+    for (const name of left(from, to)) {
+        const gone = path.join(to, name);
+        try {
+            fs.rmSync(gone, { recursive: true, force: true });
+        } catch {
+            try { fs.renameSync(gone, `${gone}.old-${stamp}`); } catch { /* held, and not to be renamed: next time */ }
+        }
+    }
+}
+
+/**
+ * What a folder holds that the one it is copied from does not (but what was renamed aside): to be taken away.
+ * (Files an earlier build left in the place can keep today's server from starting: Soro's found a `hostfxr.dll` of a
+ * build that carried .NET itself, looked there for the rest of that .NET, and ended.)
+ */
+function left(from: string, to: string): string[] {
+    if (!fs.existsSync(to)) return [];
+    const kept = new Set(fs.readdirSync(from));
+    return fs.readdirSync(to).filter(name => !kept.has(name) && !/\.old-\d+$/.test(name));
 }
 
 const stamp = (): string => new Date().toISOString().replace(/\D/g, '').slice(0, 14);
@@ -45,7 +68,7 @@ function deployed(context: vscode.ExtensionContext): string | undefined {
     const inside = path.join(source, exeName);
     if (!fs.existsSync(inside)) return fs.existsSync(exe) ? exe : undefined;
     try {
-        if (!fs.existsSync(exe) || fs.statSync(inside).mtimeMs > fs.statSync(exe).mtimeMs + 1000) copyAside(source, target, stamp());
+        if (!fs.existsSync(exe) || fs.statSync(inside).mtimeMs > fs.statSync(exe).mtimeMs + 1000 || left(source, target).length > 0) copyAside(source, target, stamp());
     } catch { /* the one there serves */ }
     return fs.existsSync(exe) ? exe : undefined;
 }
@@ -89,6 +112,22 @@ const run = (command: string): Promise<boolean> => new Promise(resolve => exec(c
 const REGISTERED = 'mcp.claudeCode.registered', ASKED = 'mcp.claudeCode.asked';
 const NAME = 'kakiwari';
 
+/** Whether the server, started as it is registered, answers: true, or what it said instead (the first lines of it). */
+function starts(exe: string, args: string[]): Promise<true | string> {
+    return new Promise(resolve => {
+        let said = '', over = false;
+        const done = (result: true | string): void => { if (over) return; over = true; clearTimeout(timer); try { child.kill(); } catch { /* gone */ } resolve(result); };
+        const child = spawn(exe, args, { windowsHide: true });
+        const timer = setTimeout(() => done(said.trim().split(/\r?\n/).slice(0, 4).join(' ') || 'no answer in 10 seconds'), 10000);
+        child.stderr.on('data', (chunk: Buffer) => { said += chunk.toString(); });
+        child.stdout.on('data', (chunk: Buffer) => { if (chunk.toString().includes('"result"')) done(true); });
+        child.on('error', error => done(String(error)));
+        child.on('exit', code => done(said.trim().split(/\r?\n/).filter(line => line.trim()).slice(0, 4).join(' ') || `it ended with ${code}`));
+        child.stdin.on('error', () => { /* it ended before it was written to */ });
+        child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2024-11-05', capabilities: {}, clientInfo: { name: 'kakiwari-vscode', version: '1' } } }) + '\n');
+    });
+}
+
 /** "Add the MCP Server to Claude Code": the server put in its place, and registered with Claude Code for the user. */
 export async function addMcpToClaudeCode(context: vscode.ExtensionContext): Promise<void> {
     const { source, target, exe, exeName } = place(context);
@@ -105,6 +144,13 @@ export async function addMcpToClaudeCode(context: vscode.ExtensionContext): Prom
         return;
     }
     const cli = codeCommand();
+    // It is started once before it is registered, with the same arguments: a server that does not start is registered
+    // for nothing, and Claude Code says of it only that the connection was closed.
+    const started = await starts(exe, cli ? ['--open-in-code', cli] : []);
+    if (started !== true) {
+        void vscode.window.showErrorMessage(vscode.l10n.t('Kakiwari: the MCP server is in {0}, but it does not start, so it was not registered with Claude Code: {1}', target, started));
+        return;
+    }
     const add = `claude mcp add --scope user ${NAME} -- "${exe}"` + (cli ? ` --open-in-code "${cli}"` : '');
     // Registered before (another place): taken off first, so the add does not fail on the name.
     await run(`claude mcp remove --scope user ${NAME}`);

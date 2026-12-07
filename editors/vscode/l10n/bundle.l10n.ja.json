@@ -27,6 +27,7 @@
   "Kakiwari: this extension has no MCP server inside it (build it with tools/Package-And-Install.ps1).": "Kakiwari: この拡張には MCP サーバーが入っていません（tools/Package-And-Install.ps1 で作り直してください）。",
   "Kakiwari: adding the MCP server…": "Kakiwari: MCP サーバーを追加しています…",
   "Kakiwari: the MCP server is in {0} and registered with Claude Code. A Claude Code started from now on uses it (in one already open: /mcp, then Reconnect).": "Kakiwari: MCP サーバーを {0} に置き、Claude Code に登録しました。これから起動する Claude Code で使えます（すでに開いているものでは /mcp から Reconnect）。",
+  "Kakiwari: the MCP server is in {0}, but it does not start, so it was not registered with Claude Code: {1}": "Kakiwari: MCP サーバーを {0} に置きましたが、起動しないので、Claude Code には登録していません: {1}",
   "Kakiwari: the MCP server is in {0}, but the claude command was not found. Register it by running this:": "Kakiwari: MCP サーバーを {0} に置きましたが、claude コマンドが見つかりません。次を実行して登録してください:",
   "Copy the command": "コマンドをコピー",
   "Kakiwari: the MCP server is removed from Claude Code. (A Claude Code that is open keeps it until it is started again.)": "Kakiwari: MCP サーバーを Claude Code から外しました。（開いている Claude Code は、起動し直すまで使い続けます。）",

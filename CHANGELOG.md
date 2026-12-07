@@ -4,6 +4,20 @@ Notable changes to Kakiwari are recorded here, newest first. Release notes are t
 this file: the topmost section is the version being tagged, and the release workflow
 attaches that section to the GitHub Release as it is.
 
+## 0.1.2
+
+- `[editor]` **Asks once whether to add Kakiwari's MCP server to Claude Code**, shortly after the
+  extension is installed (Add / Not Now / Don't Ask Again). The server is started once before it is
+  registered, and one that does not start is not registered: the message says what it said. The
+  commands "Add the MCP Server to Claude Code" and "Remove the MCP Server from Claude Code" do it
+  by hand.
+- `[editor]` The language server starts when a deck is opened, not with VS Code; two VS Code
+  windows no longer race for its copy, and an installed extension runs it where it is.
+- `[layout]` **A flow edge that skips layers runs between the boxes it passes**, not under them,
+  and edges that meet in one gap take tracks of their own.
+- `[layout]` **KW307 in a venn of three**: a name wider than its set's own part of the circle is
+  pointed out, never shrunk.
+
 ## 0.1.1
 
 - `[layout]` **KW404 counts by the deck's language.** A slide is warned about past about 260

@@ -761,6 +761,8 @@ trials12 の目隠しの採点で「12 ページ（締め）はテキストし�
 - VS Code のチャットへの提供（`mcpServerDefinitionProviders`）は今までどおり自動。コードは `editors/vscode/src/mcp.ts`。
 - 尋ねるのは拡張を入れた直後（ユーザーの決定）。そのため拡張は VS Code と一緒に始まる（`onStartupFinished`）。重いもの（言語サーバー、その写し、フォント）は .kwr が開いているか開かれたときに初めて起こす（`startServer`）。
   `claude --version` が通らないあいだは何も覚えないので、あとから Claude Code を入れた人にも、次に VS Code を始めたときに尋ねる。
+- 登録の前に、登録と同じ引数（`--open-in-code`）でサーバーを 1 度起こし、MCP の initialize を 1 行送る。10 秒以内に `"result"` が返らなければ登録せず、stderr の初めの数行（なければ「no answer in 10 seconds」か「it ended with <code>」）を添えて知らせる。起動しないサーバーを登録すると、Claude Code は「接続が閉じられた」としか言わないから。
+  置き場に写すとき、拡張の中にないファイルは置き場から除く（Soro では、前の版が残した `hostfxr.dll` のために今のサーバーが起動しなかった）。
 
 #### 書いたデッキを VS Code で開く（2026-12-04）
 
