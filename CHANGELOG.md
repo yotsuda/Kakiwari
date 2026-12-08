@@ -10,7 +10,9 @@ attaches that section to the GitHub Release as it is.
   extension is installed (Add / Not Now / Don't Ask Again). The server is started once before it is
   registered, and one that does not start is not registered: the message says what it said. The
   commands "Add the MCP Server to Claude Code" and "Remove the MCP Server from Claude Code" do it
-  by hand.
+  by hand. The extension checks Claude Code's list each time it starts: a server taken off it in a
+  terminal (`claude mcp remove`) is forgotten and asked about once again, unless the question was
+  turned down for good or for this version.
 - `[editor]` Full-width spaces and other Japanese and Chinese characters are no longer boxed in
   yellow in a deck.
 - `[editor]` The language server starts when a deck is opened, not with VS Code; two VS Code

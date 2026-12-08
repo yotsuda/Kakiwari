@@ -766,6 +766,10 @@ trials12 の目隠しの採点で「12 ページ（締め）はテキストし�
   拡張が始まって 5 秒後に 1 度だけ尋ねる（配布版の動き方、拡張に MCP サーバーがある、`claude --version` が通る、`claude mcp get kakiwari` が通らない、まだ答えを聞いていない）。
   `claude mcp get` が通れば手で登録済みとして覚え、尋ねない。ボタンは「追加する／今はしない／今後は尋ねない」。今はしない（と閉じる）は次の版まで、今後は尋ねないはずっと。
 - 覚える場所は globalState の `mcp.claudeCode.registered` と `mcp.claudeCode.asked`（`never` か見送った版）。登録済みなら、拡張が始まるとき拡張の中のサーバーが新しければ黙って置き場に写す（Claude Code の設定には触らない）。
+- 覚えたことは Claude Code の一覧に合わせる（2026-12-08、ユーザーの決定。Soro・Lily#・Shosa と同じ）。登録済みと覚えていても、始まるたびに `claude --version` と `claude mcp get kakiwari` を走らせる。
+  `claude --version` が通らなければ何も覚えず何も忘れない。`get` が通れば今までどおり置き場を新しくする。通らなければ（端末で `claude mcp remove` された、Claude Code を入れ直した）
+  `registered` を忘れ、まだ答えていない人と同じに 1 度尋ねる。ただし `asked` が `never` かこの版なら尋ねない。拡張の「外す」コマンドで外したときは `never` なので尋ねない。
+  Lily# で見つかった: 登録済みと覚えたあと端末で外され、拡張は覚えたことしか見ないので二度と尋ねなかった。
 - コマンドは「Claude Code に MCP サーバーを追加する」と「Claude Code から MCP サーバーを外す」（`kakiwari.addMcpServer` / `kakiwari.removeMcpServer`）。外すと一覧から外し、置き場を消し、以後は尋ねない。
 - VS Code のチャットへの提供（`mcpServerDefinitionProviders`）は今までどおり自動。コードは `editors/vscode/src/mcp.ts`。
 - 尋ねるのは拡張を入れた直後（ユーザーの決定）。そのため拡張は VS Code と一緒に始まる（`onStartupFinished`）。重いもの（言語サーバー、その写し、フォント）は .kwr が開いているか開かれたときに初めて起こす（`startServer`）。
