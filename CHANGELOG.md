@@ -12,7 +12,8 @@ attaches that section to the GitHub Release as it is.
   commands "Add the MCP Server to Claude Code" and "Remove the MCP Server from Claude Code" do it
   by hand. The extension checks Claude Code's list each time it starts: a server taken off it in a
   terminal (`claude mcp remove`) is forgotten and asked about once again, unless the question was
-  turned down for good or for this version.
+  turned down for good or for this version. Once it is added, the message says to start a Claude
+  Code that is already open again (one open before it was added does not list it, even in /mcp).
 - `[editor]` Full-width spaces and other Japanese and Chinese characters are no longer boxed in
   yellow in a deck.
 - `[editor]` The language server starts when a deck is opened, not with VS Code; two VS Code

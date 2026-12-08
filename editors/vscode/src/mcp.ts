@@ -156,7 +156,7 @@ export async function addMcpToClaudeCode(context: vscode.ExtensionContext): Prom
     await run(`claude mcp remove --scope user ${NAME}`);
     if (await run(add)) {
         await context.globalState.update(REGISTERED, true);
-        void vscode.window.showInformationMessage(vscode.l10n.t('Kakiwari: the MCP server is in {0} and registered with Claude Code. A Claude Code started from now on uses it (in one already open: /mcp, then Reconnect).', target));
+        void vscode.window.showInformationMessage(vscode.l10n.t('Kakiwari: the MCP server is in {0} and registered with Claude Code. A Claude Code started from now on uses it. Start one that is already open again.', target));
         return;
     }
     const copy = vscode.l10n.t('Copy the command');
