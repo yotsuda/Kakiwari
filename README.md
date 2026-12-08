@@ -76,7 +76,8 @@ pwsh tools/Deploy-Mcp.ps1            # place the MCP server and print the comman
 
 In VS Code, **File > New File… > Kakiwari Deck** starts a deck. Where Claude Code is installed, the
 extension asks once whether to add the MCP server to it; **Add the MCP Server to Claude Code** adds it
-at any time, **Remove the MCP Server from Claude Code** takes it off again.
+at any time, **Remove the MCP Server from Claude Code** takes it off again. Uninstalling the extension
+takes the server's copy away, and its registration with Claude Code if it points there.
 
 ## Documents
 

@@ -14,6 +14,11 @@ attaches that section to the GitHub Release as it is.
   terminal (`claude mcp remove`) is forgotten and asked about once again, unless the question was
   turned down for good or for this version. Once it is added, the message says to start a Claude
   Code that is already open again (one open before it was added does not list it, even in /mcp).
+- `[editor]` **Uninstalling the extension cleans up after the MCP server**: its copy in
+  `%LOCALAPPDATA%\Kakiwari\mcp` is deleted, and its registration with Claude Code is removed if it
+  points at that copy (a registration of anything else is left alone).
+- `[editor]` The MCP server's copy is renewed whenever it was copied from another server (another
+  folder, size or time of its program), not only when the extension's program is newer than the copy.
 - `[editor]` Full-width spaces and other Japanese and Chinese characters are no longer boxed in
   yellow in a deck.
 - `[editor]` The language server starts when a deck is opened, not with VS Code; two VS Code

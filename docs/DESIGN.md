@@ -771,6 +771,13 @@ trials12 の目隠しの採点で「12 ページ（締め）はテキストし�
   `registered` を忘れ、まだ答えていない人と同じに 1 度尋ねる。ただし `asked` が `never` かこの版なら尋ねない。拡張の「外す」コマンドで外したときは `never` なので尋ねない。
   Lily# で見つかった: 登録済みと覚えたあと端末で外され、拡張は覚えたことしか見ないので二度と尋ねなかった。
 - コマンドは「Claude Code に MCP サーバーを追加する」と「Claude Code から MCP サーバーを外す」（`kakiwari.addMcpServer` / `kakiwari.removeMcpServer`）。外すと一覧から外し、置き場を消し、以後は尋ねない。
+- 拡張をアンインストールしたら後片付けをする（2026-12-08、ユーザーの決定。Soro・Lily#・Shosa と同じ）。置き場と登録が残ると、Claude Code はそれで動き続け、利用者は気づかない。
+  手で置き場を消しても、登録が残ったまま次の起動で写し直される。`package.json` の `vscode:uninstall`（`node ./out/uninstall.js`）を、VS Code が拡張を完全に外したあと（再起動のあと）に 1 度、`vscode` なしの Node で走らせる。
+  `claude mcp get kakiwari` の `Command:` が置き場の exe（大小と / \ を区別せずに比べる）なら `claude mcp remove --scope user kakiwari`。それ以外（自分のビルドなど）の登録は触らない。そのあと置き場を消す（開いている Claude Code がつかんでいるファイルは残る）。
+  置き場と claude の呼び出しは `src/mcpPlace.ts`（`vscode` なし）にまとめ、拡張と `src/uninstall.ts` の両方が使う。ビルドは esbuild の入口 2 つ（`out/extension.js`・`out/uninstall.js`）。
+  拡張の JS にはテストの仕組みがないので、LOCALAPPDATA を一時フォルダに、PATH の先頭に偽の `claude.cmd` を置いて、両方の分かれ道を確かめた。
+- 写し直す判断は置き場の `.copied-from`（写した元のフォルダと exe の大きさ・時刻）で決め、変わったら写す（Lily# と同じ）。前は「拡張の exe が置き場のより 1 秒以上新しい」で、
+  置き場の時刻は写した時刻なので、VSIX の展開で古い時刻を持つ新しい版を写さないことがあった。`tools/Deploy-Mcp.ps1` は印に触らないので、開発版を配置しても拡張は上書きしない。
 - VS Code のチャットへの提供（`mcpServerDefinitionProviders`）は今までどおり自動。コードは `editors/vscode/src/mcp.ts`。
 - 尋ねるのは拡張を入れた直後（ユーザーの決定）。そのため拡張は VS Code と一緒に始まる（`onStartupFinished`）。重いもの（言語サーバー、その写し、フォント）は .kwr が開いているか開かれたときに初めて起こす（`startServer`）。
   `claude --version` が通らないあいだは何も覚えないので、あとから Claude Code を入れた人にも、次に VS Code を始めたときに尋ねる。

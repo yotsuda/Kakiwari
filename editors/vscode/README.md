@@ -56,7 +56,8 @@ HTML.
 - **Claude Code**: where it is installed, Kakiwari asks once whether to add the server to it; nothing is added
   without your saying so. **Kakiwari: Add the MCP Server to Claude Code** in the Command Palette adds it
   at any time, **Kakiwari: Remove the MCP Server from Claude Code** takes it off again. A deck Claude
-  creates opens here with its preview.
+  creates opens here with its preview. Uninstalling the extension takes the server's copy away, and its
+  registration with Claude Code if it points there.
 - The preview's ✨ button (Ctrl+I) asks the AI about the deck in front of you.
 
 ## Requirements
